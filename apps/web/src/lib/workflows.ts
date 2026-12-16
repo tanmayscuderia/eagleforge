@@ -1,19 +1,26 @@
 /**
- * EagleForge — Workflow A orchestration: pricing workbook → live workspace.
+ * Eagle Live — Workflow A orchestration: pricing workbook → live workspace.
  *
- * 1. Ingest CSV (deterministic capability)
- * 2. Ask the model (via /api, Fireworks open-weight) for a typed plan —
- *    with a deterministic fallback plan when model access is unavailable
- *    (clearly labeled in the UI — honest states).
- * 3. Execute the plan in-browser (local compute, content-addressed cache).
- * 4. Compose the workspace spec; sliders recompute locally with node
- *    invalidation — no model call on parameter changes.
+ * Corrected pricing graph (audit P0):
+ *   discountedRevenue = listRevenue × (1 − discount/100)
+ *   grossProfit       = discountedRevenue − totalCost
+ *   grossMargin       = grossProfit / discountedRevenue × 100
+ * The model returns a validated composition {intent, plan, workspace,
+ * validationPlan}; a labeled deterministic fallback covers model-less mode.
  */
+import { PRICING_FIXTURE_CSV as fixtureCsv } from './pricingFixture';
 import type { ExecutionPlan, WorkspaceSpec } from '@eagle/contracts';
 import { profileTable } from '@eagle/capability-registry';
 import { routerConfig } from '../state/store';
 
-export async function ingestCsv(name: string, text: string, registry: import('@eagle/capability-registry').CapabilityRegistry): Promise<{ rows: Array<Record<string, unknown>>; summary: string }> {
+export const PRICING_FIXTURE_NAME = 'pricing.csv';
+export const PRICING_FIXTURE_CSV: string = fixtureCsv;
+
+export async function ingestCsv(
+  name: string,
+  text: string,
+  registry: import('@eagle/capability-registry').CapabilityRegistry,
+): Promise<{ rows: Array<Record<string, unknown>>; summary: string }> {
   const { output, validation } = await registry.invoke('eagle.data.import.v1', { text }, {
     workspaceId: 'w', sessionId: 's', runId: crypto.randomUUID(), nodeId: 'ingest',
   });
@@ -23,53 +30,7 @@ export async function ingestCsv(name: string, text: string, registry: import('@e
   return { rows, summary };
 }
 
-/** Deterministic fallback plan — the same shape the model would emit. */
-export function defaultPricingPlan(revision: number): ExecutionPlan {
-  return {
-    planId: crypto.randomUUID(),
-    workspaceId: 'pricing-studio',
-    revision,
-    inputs: {
-      discount: { type: 'number', value: 12, min: 0, max: 30, label: 'Customer discount %' },
-      marginTarget: { type: 'number', value: 25, min: 0, max: 60, label: 'Margin target %' },
-    },
-    nodes: [
-      {
-        id: 'listRevenueAfterDiscount', capabilityId: 'eagle.data.compute.v1', dependencies: [], validators: [],
-        input: {
-          a: { source: 'input', ref: 'totalListRevenue' },
-          b: { source: 'input', ref: 'discount' },
-          op: { source: 'literal', value: 'mul' },
-        },
-        timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
-        params: {},
-      },
-      {
-        id: 'discountPct', capabilityId: 'eagle.data.compute.v1', dependencies: [], validators: [],
-        input: {
-          a: { source: 'input', ref: 'totalCost' },
-          b: { source: 'input', ref: 'totalListRevenue' },
-          op: { source: 'literal', value: 'pct' },
-        },
-        timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
-        params: {},
-      },
-      {
-        id: 'byCategory', capabilityId: 'eagle.data.aggregate.v1', dependencies: [], validators: [],
-        input: {
-          rows: { source: 'input', ref: 'rows' },
-          groupBy: { source: 'literal', value: 'category' },
-          valueColumn: { source: 'literal', value: 'monthly_units' },
-          op: { source: 'literal', value: 'sum' },
-        },
-        timeoutMs: 5000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
-        params: {},
-      },
-    ],
-    createdAt: new Date().toISOString(),
-  };
-}
-
+/** Deterministic derived totals from the ingested table. */
 export function pricingDerived(rows: Array<Record<string, unknown>>): Record<string, unknown> {
   let totalListRevenue = 0;
   let totalCost = 0;
@@ -87,24 +48,96 @@ export function pricingDerived(rows: Array<Record<string, unknown>>): Record<str
     totalCost: Math.round(totalCost),
     totalUnits,
     blendedMargin: Math.round(blendedMargin * 100) / 100,
-    discountPct: Math.round(blendedMargin * 100) / 100,
-    listRevenueAfterDiscount: 0, // filled by the DAG
   };
 }
 
-export function pricingWorkspaceSpec(): WorkspaceSpec {
+/** Maximum discount that still satisfies a margin target, given list revenue and cost. */
+export function maxDiscountAtMargin(totalListRevenue: number, totalCost: number, marginTarget: number): number {
+  if (totalListRevenue <= 0 || marginTarget >= 100) return 0;
+  const factor = totalCost / (totalListRevenue * (1 - marginTarget / 100));
+  const d = (1 - factor) * 100;
+  return Math.max(0, Math.round(Math.min(100, d) * 100) / 100);
+}
+
+/** The corrected pricing graph — discount-adjusted revenue, gross profit, margin. */
+export function defaultPricingPlan(revision: number): ExecutionPlan {
+  return {
+    planId: crypto.randomUUID(),
+    workspaceId: 'pricing-studio',
+    revision,
+    inputs: {
+      discount: { type: 'number', value: 12, min: 0, max: 30, label: 'Customer discount %' },
+      marginTarget: { type: 'number', value: 25, min: 0, max: 60, label: 'Margin target %' },
+    },
+    nodes: [
+      {
+        id: 'discountedRevenue',
+        capabilityId: 'eagle.data.compute.v1',
+        dependencies: [],
+        validators: [],
+        input: {
+          a: { source: 'input', ref: 'totalListRevenue' },
+          b: { source: 'input', ref: 'discount' },
+          op: { source: 'literal', value: 'discMul' },
+        },
+        timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+      },
+      {
+        id: 'grossProfit',
+        capabilityId: 'eagle.data.compute.v1',
+        dependencies: ['discountedRevenue'],
+        validators: [],
+        input: {
+          a: { source: 'node', ref: 'node.discountedRevenue.output.value' },
+          b: { source: 'input', ref: 'totalCost' },
+          op: { source: 'literal', value: 'sub' },
+        },
+        timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+      },
+      {
+        id: 'grossMargin',
+        capabilityId: 'eagle.data.compute.v1',
+        dependencies: ['grossProfit', 'discountedRevenue'],
+        validators: [],
+        input: {
+          a: { source: 'node', ref: 'node.grossProfit.output.value' },
+          b: { source: 'node', ref: 'node.discountedRevenue.output.value' },
+          op: { source: 'literal', value: 'pct' },
+        },
+        timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+      },
+      {
+        id: 'byCategory',
+        capabilityId: 'eagle.data.aggregate.v1',
+        dependencies: [],
+        validators: [],
+        input: {
+          rows: { source: 'input', ref: 'rows' },
+          groupBy: { source: 'literal', value: 'category' },
+          valueColumn: { source: 'literal', value: 'monthly_units' },
+          op: { source: 'literal', value: 'sum' },
+        },
+        timeoutMs: 5000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+      },
+    ],
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function pricingWorkspaceSpec(revision: number): WorkspaceSpec {
   return {
     schema: 'eagle.workspace.v1',
-    revision: 1,
+    revision,
     title: 'Enterprise Pricing Studio',
     layout: { type: 'grid', columns: 12 },
     components: [
       { id: 'discount', type: 'slider', span: 4, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%' }, bindings: { value: { source: 'input', ref: 'discount' } }, actions: { change: 'workspace.update_input' } },
       { id: 'marginTarget', type: 'slider', span: 4, props: { label: 'Margin target', min: 0, max: 60, suffix: '%' }, bindings: { value: { source: 'input', ref: 'marginTarget' } }, actions: { change: 'workspace.update_input' } },
-      { id: 'rule', type: 'rulecheck', span: 4, props: { label: 'Margin ≥ target' } },
-      { id: 'listRev', type: 'metric', span: 4, props: { label: 'List revenue (monthly)', format: 'currency-inr' }, bindings: { value: { source: 'input', ref: 'totalListRevenue' } } },
-      { id: 'totalCost', type: 'metric', span: 4, props: { label: 'Cost of goods (monthly)', format: 'currency-inr' }, bindings: { value: { source: 'input', ref: 'totalCost' } } },
-      { id: 'blendedMargin', type: 'metric', span: 4, props: { label: 'Blended margin', format: 'percent' }, bindings: { value: { source: 'input', ref: 'blendedMargin' } } },
+      { id: 'rule', type: 'rulecheck', span: 4, props: { label: 'Margin ≥ target' }, bindings: { a: { source: 'node', ref: 'node.grossMargin.output.value' }, b: { source: 'input', ref: 'marginTarget' } } },
+      { id: 'listRev', type: 'metric', span: 3, props: { label: 'List revenue (monthly)', format: 'currency-inr' }, bindings: { value: { source: 'input', ref: 'totalListRevenue' } } },
+      { id: 'discRev', type: 'metric', span: 3, props: { label: 'Discounted revenue', format: 'currency-inr' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
+      { id: 'grossProfit', type: 'metric', span: 3, props: { label: 'Gross profit', format: 'currency-inr' }, bindings: { value: { source: 'node', ref: 'node.grossProfit.output.value' } } },
+      { id: 'grossMargin', type: 'metric', span: 3, props: { label: 'Gross margin', format: 'percent' }, bindings: { value: { source: 'node', ref: 'node.grossMargin.output.value' } } },
       { id: 'byCategory', type: 'barchart', span: 6, props: { label: 'Monthly units by category', labelKey: 'category', valueKey: 'sum_monthly_units' }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
       { id: 'table', type: 'table', span: 6, props: { label: 'Grouped data', maxRows: 8 }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export verified scenario (JSON)' } },
@@ -112,26 +145,113 @@ export function pricingWorkspaceSpec(): WorkspaceSpec {
   };
 }
 
-/** Ask the model for a plan via /api (Fireworks); null → deterministic fallback. */
-export async function modelPlan(objective: string, capabilities: string[], profileSummary: string): Promise<{ plan: ExecutionPlan | null; servedModel: string | null }> {
+/** Seeded inputs: derived totals + plan-defined defaults (audit P0: defaults initialized). */
+export function pricingInputs(rows: Array<Record<string, unknown>>, plan: ExecutionPlan): Record<string, unknown> {
+  const derived = pricingDerived(rows);
+  const defaults: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(plan.inputs)) defaults[k] = v.value;
+  return { ...derived, ...defaults };
+}
+
+/** Ask the model for a full composition envelope via /api (Fireworks); null → deterministic fallback. */
+export async function modelComposition(
+  objective: string,
+  capabilities: string[],
+  profileSummary: string,
+): Promise<{ composition: { plan: ExecutionPlan; workspace: WorkspaceSpec } | null; servedModel: string | null }> {
   const { routed } = await import('@eagle/intelligence-router');
   try {
-    const outcome = await routed<{ plan: ExecutionPlan }>(
+    const outcome = await routed<{
+      intent?: unknown;
+      plan: ExecutionPlan;
+      workspace: WorkspaceSpec;
+    }>(
       { apiBase: routerConfig.apiBase },
-      { taskType: 'plan', complexity: 'medium', requiresVision: false, requiresTools: false, inputTokenBudget: 2000, outputTokenBudget: 1500, sessionId: 'eagleforge' },
+      { taskType: 'compose_ui', complexity: 'medium', requiresVision: false, requiresTools: false, inputTokenBudget: 2400, outputTokenBudget: 1800, sessionId: 'eagleforge' },
       [
         {
           role: 'system',
           content:
-            'You emit ONLY JSON: {"plan":{planId,workspaceId,revision,inputs:{name:{type,value,min,max,label}},nodes:[{id,capabilityId,input:{field:{source,ref,value}},dependencies,validators,timeoutMs,retryLimit,cachePolicy,approvalRequired}]}}. Use ONLY the given capability ids and their EXACT input field names. Nodes reference user inputs as {"source":"input","ref":"<inputName>"} and earlier outputs as {"source":"node","ref":"node.<id>.output.<field>"}.',
+            'You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
+            'plan.nodes: [{id, capabilityId, input:{field:{source,ref,value}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. ' +
+            'input bindings: {"source":"input","ref":"<plan input name>"} or {"source":"node","ref":"node.<nodeId>.output.<field>"} or {"source":"literal","value":...}. ' +
+            'workspace.components: [{id, type, span, props, bindings:{name:{source,ref}}, actions}]. ' +
+            'Use ONLY the given capability ids and their EXACT input field names. Use ONLY workspace component types from this list: metric, slider, select, table, barchart, rulecheck, badge, text, dagview, export. Every component binding ref must point at a plan node output or plan input.',
         },
         { role: 'user', content: `Objective: ${objective}\n\nCapabilities:\n${capabilities.join('\n')}\n\nData profile: ${profileSummary}` },
       ],
-      { jsonSchemaHint: true, purpose: 'plan' },
+      { jsonSchemaHint: true, purpose: 'compose_ui' },
     );
-    if (outcome.data?.plan?.nodes?.length) return { plan: outcome.data.plan, servedModel: outcome.servedModel };
-    return { plan: null, servedModel: outcome.servedModel };
+    const c = outcome.data;
+    if (c?.plan?.nodes?.length && c.workspace?.components?.length) {
+      return { composition: { plan: c.plan, workspace: c.workspace }, servedModel: outcome.servedModel };
+    }
+    return { composition: null, servedModel: outcome.servedModel };
   } catch {
-    return { plan: null, servedModel: null };
+    return { composition: null, servedModel: null };
   }
+}
+
+/**
+ * Composition validation (audit P0 #10): every capability id, node id, dep,
+ * input ref, component type and binding ref must resolve — otherwise the
+ * composition is rejected wholesale and the labeled fallback is used.
+ */
+export function validateComposition(
+  comp: { plan: ExecutionPlan; workspace: WorkspaceSpec },
+  registry: import('@eagle/capability-registry').CapabilityRegistry,
+): { ok: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  const ALLOWED_TYPES = new Set(['metric', 'slider', 'select', 'table', 'barchart', 'rulecheck', 'badge', 'text', 'dagview', 'export']);
+
+  for (const n of comp.plan.nodes) {
+    if (ids.has(n.id)) errors.push(`duplicate node id: ${n.id}`);
+    ids.add(n.id);
+    if (!registry.get(n.capabilityId)) errors.push(`unknown capability: ${n.capabilityId}`);
+  }
+  for (const n of comp.plan.nodes) {
+    for (const dep of n.dependencies) if (!ids.has(dep)) errors.push(`node ${n.id}: unknown dependency ${dep}`);
+    const cap = registry.get(n.capabilityId);
+    if (cap) {
+      const props = (cap.inputSchema['properties'] ?? {}) as Record<string, unknown>;
+      for (const field of Object.keys(n.input)) {
+        if (!(field in props)) errors.push(`node ${n.id}: input field '${field}' not in ${n.capabilityId} schema`);
+        const b = n.input[field];
+        if (b.source === 'node' && !b.ref?.startsWith(`node.`)) errors.push(`node ${n.id}: malformed node binding '${b.ref}'`);
+        if (b.source === 'node') {
+          const target = b.ref?.replace(/^node\./, '').split('.')[0];
+          if (target && !ids.has(target)) errors.push(`node ${n.id}: binding references unknown node '${target}'`);
+        }
+        if (b.source === 'input' && !(b.ref && b.ref in comp.plan.inputs)) errors.push(`node ${n.id}: binding references unknown plan input '${b.ref}'`);
+      }
+    }
+  }
+  for (const c of comp.workspace.components) {
+    if (!ALLOWED_TYPES.has(c.type)) errors.push(`workspace: unknown component type '${c.type}'`);
+    for (const b of Object.values(c.bindings ?? {})) {
+      if (b.source === 'node') {
+        const target = b.ref.replace(/^node\./, '').split('.')[0];
+        if (!ids.has(target)) errors.push(`component ${c.id}: binding references unknown node '${target}'`);
+      } else if (b.source === 'input' && !(b.ref in comp.plan.inputs)) {
+        errors.push(`component ${c.id}: binding references unknown input '${b.ref}'`);
+      }
+    }
+  }
+  if (detectCycleShallow(comp.plan.nodes)) errors.push('plan contains a cycle');
+  return { ok: errors.length === 0, errors };
+}
+
+function detectCycleShallow(nodes: Array<{ id: string; dependencies: string[] }>): boolean {
+  const seen = new Set<string>(), stack = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (stack.has(id)) return true;
+    if (seen.has(id)) return false;
+    seen.add(id); stack.add(id);
+    const n = nodes.find((x) => x.id === id);
+    for (const d of n?.dependencies ?? []) if (visit(d)) return true;
+    stack.delete(id);
+    return false;
+  };
+  return nodes.some((n) => visit(n.id));
 }

@@ -1,12 +1,20 @@
 /**
- * EagleForge — app shell. Five areas: Home, Canvas, Lens, Control, Vault, Lab.
+ * EagleForge — app shell. Home, Canvas, Lens, Control, Vault, Lab.
+ * Execution runs on workspace build (audit P0), inputs merge plan defaults
+ * with live user values, and receipts distinguish execution from business
+ * verification.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useEagle, routerConfig } from './state/store';
-import { ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec, modelPlan } from './lib/workflows';
+import {
+  ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
+  pricingInputs, modelComposition, validateComposition,
+  PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
+} from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
-import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt } from './ui/icons';
+import { compile as compileWorld } from '@eagle/context-fabric';
+import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt, IconCheck } from './ui/icons';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -17,104 +25,180 @@ const AREAS = [
   { id: 'lab', label: 'Lab', Icon: IconLab },
 ] as const;
 
+function objectiveTextFor(c: { goal: string }): string { return c.goal; }
+
+function deviceLabel(): string {
+  const ua = navigator.userAgent;
+  if (/Mac/i.test(ua)) return 'macOS';
+  if (/Win/i.test(ua)) return 'Windows';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return 'this device';
+}
+
 export default function App() {
-  const { area, setArea, registry, world, setWorld, workspaceSpec, receipt, nodeStatuses, inputs, setInputs, setPlan, setReceipt, setWorkspaceSpec, modelStatus, setModelStatus, setNodeStatus } = useEagle();
+  const {
+    area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
+    receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
+    setPlan, setNodeStatus, executor, setPricingRows,
+  } = useEagle();
+
   const [objective, setObjective] = useState('Build an enterprise pricing calculator with a minimum margin of 25%');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<string[]>([]);
-  const addLog = (l: string) => setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 30));
+  const addLog = useCallback((l: string) => setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 40)), []);
 
   useMemo(() => registry.registerBuiltins(), [registry]);
+
+  const lastNodeOutputs = useRef(new Map<string, unknown>());
+  const revisionRef = useRef(0); // guards stale runs from committing
 
   const ingest = useCallback(async (name: string, text: string) => {
     setBusy(true);
     try {
       addLog(`ingesting ${name}…`);
       const { rows, summary } = await ingestCsv(name, text, registry);
+      setPricingRows(rows);
       addLog(`✓ ${summary}`);
-      setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'table', name, byteSize: new Blob([text]).size }], availableCapabilities: registry.all().map((c) => c.id) });
-      (useEagle.getState() as unknown as { pricingRows: Array<Record<string, unknown>> }).pricingRows = rows;
+      setWorld({
+        artifacts: [{ id: crypto.randomUUID(), kind: 'table', name, byteSize: new Blob([text]).size }],
+        availableCapabilities: registry.all().map((c) => c.id),
+      });
     } finally {
       setBusy(false);
     }
-  }, [registry, setWorld]);
+  }, [registry, setWorld, addLog, setPricingRows]);
 
   const onFile = useCallback(async (file: File) => {
-    const text = await file.text();
-    await ingest(file.name, text);
+    await ingest(file.name, await file.text());
   }, [ingest]);
 
   const loadFixture = useCallback(async () => {
-    const res = await fetch('/fixtures/pricing.csv');
-    const text = await res.text();
-    await ingest('pricing.csv (fixture)', text);
+    await ingest(PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV);
   }, [ingest]);
+
+  const runDag = useCallback(async () => {
+    const st = useEagle.getState();
+    if (!st.plan) return;
+    const expectedRevision = st.workspaceSpec?.revision ?? st.plan.revision;
+    const receipt = await st.executor.run(st.plan, st.registry, st.inputs, {
+      onNodeStatus: (id, status, result) => {
+        setNodeStatus(id, status);
+        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+      },
+    });
+    // stale-run guard: never commit a receipt for an older revision
+    const current = useEagle.getState();
+    if ((current.workspaceSpec?.revision ?? -1) !== expectedRevision) {
+      addLog('⏳ stale run discarded (workspace moved on)');
+      return;
+    }
+    // business verification: the workspace's rule components decide — not raw execution success
+    const resolveValue = (b?: { source: string; ref: string }): number => {
+      if (!b) return NaN;
+      if (b.source === 'input') return Number(current.inputs[b.ref]);
+      const parts = b.ref.replace(/^node\./, '').split('.');
+      let cur: unknown = lastNodeOutputs.current.get(parts[0]);
+      for (const seg of parts.slice(1)) {
+        if (seg === 'output') continue;
+        if (cur && typeof cur === 'object') cur = (cur as Record<string, unknown>)[seg];
+        else return NaN;
+      }
+      return Number(cur);
+    };
+    const rules = (current.workspaceSpec?.components ?? []).filter((c) => c.type === 'rulecheck');
+    const ruleResults = rules.map((c) => {
+      const a = resolveValue(c.bindings?.a);
+      const b = resolveValue(c.bindings?.b);
+      return { id: c.id, known: !isNaN(a) && !isNaN(b), pass: a >= b };
+    });
+    const businessVerified = rules.length === 0 ? true : ruleResults.every((r) => r.known && r.pass);
+    const verified = { ...receipt, businessVerified };
+    setReceipt(verified);
+    addLog(`${receipt.verified ? '✓ executed' : '⚠ execution incomplete'} · ${businessVerified ? '✓ business constraints verified' : ruleResults.some((r) => !r.known) ? '⚠ rule inputs unknown — cannot verify' : '⚠ business constraint NOT satisfied'} — ${receipt.nodes.length} nodes, ${receipt.nodes.filter((n) => n.cached).length} cached`);
+  }, [addLog, setReceipt, setNodeStatus]);
 
   const buildWorkspace = useCallback(async () => {
     setBusy(true);
     try {
-      const rows = (useEagle.getState() as unknown as { pricingRows?: Array<Record<string, unknown>> }).pricingRows ?? [];
-      if (!rows.length) { addLog('⚠ no dataset ingested yet'); return; }
-      addLog('asking Fireworks for a typed plan…');
-      const capabilities = registry.all().map((c) => `${c.id} — ${c.description} [input fields: ${Object.keys(c.inputSchema.properties ?? {}).join(', ')}]`);
-      const profile = `table with ${rows.length} rows; columns: ${Object.keys(rows[0]).join(', ')}`;
-      const { plan: modelPlanResult, servedModel } = await modelPlan(objective, capabilities, profile);
-      let plan = modelPlanResult;
-      if (plan) {
-        addLog(`✓ model plan received (served by ${servedModel})`);
-        setModelStatus('available');
+      const st = useEagle.getState();
+      const rows = st.pricingRows;
+      if (!rows.length) { addLog('\u26a0 no dataset ingested yet \u2014 load a CSV first'); return; }
+
+      // load-bearing context fabric: retrieval + compilation drive the request
+      addLog('retrieving relevant capabilities\u2026');
+      const caps = registry.retrieve(objective, { limit: 8 });
+      const compiled = compileWorld(st.world, { objective, relevantCapabilities: caps.map((c) => c.id) });
+      addLog(`context compiled: ${caps.length} capabilities, ${compiled.goal.length} chars bounded`);
+
+      addLog('asking Fireworks for a validated composition\u2026');
+      const capLines = caps.map((c) => `${c.id} \u2014 ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`);
+      const profileSummary = `table with ${rows.length} rows; columns: ${Object.keys(rows[0]).join(', ')}`;
+      const { composition, servedModel } = await modelComposition(objectiveTextFor(compiled), capLines, profileSummary);
+
+      let plan: import('@eagle/contracts').ExecutionPlan;
+      let spec: import('@eagle/contracts').WorkspaceSpec;
+      if (composition) {
+        const v = validateComposition(composition, registry);
+        if (v.ok) {
+          revisionRef.current += 1;
+          plan = { ...composition.plan, workspaceId: 'pricing-studio', revision: revisionRef.current };
+          spec = { ...composition.workspace, revision: revisionRef.current };
+          setModelStatus('available');
+          addLog(`\u2713 composition validated (served by ${servedModel}) \u2014 executing\u2026`);
+        } else {
+          addLog(`\u26a0 model composition rejected (${v.errors.slice(0, 2).join('; ')}) \u2014 deterministic fallback`);
+          revisionRef.current += 1;
+          plan = defaultPricingPlan(revisionRef.current);
+          spec = pricingWorkspaceSpec(revisionRef.current);
+          setModelStatus('unavailable');
+        }
       } else {
-        addLog('⚠ model unavailable — using deterministic fallback plan (clearly labeled)');
+        addLog('\u26a0 model unavailable \u2014 deterministic fallback plan (labeled)');
         setModelStatus('unavailable');
-        plan = defaultPricingPlan(1);
+        revisionRef.current += 1;
+        plan = defaultPricingPlan(revisionRef.current);
+        spec = pricingWorkspaceSpec(revisionRef.current);
       }
+
       setPlan(plan);
-      setWorkspaceSpec(pricingWorkspaceSpec());
-      setInputs(pricingDerived(rows));
+      setWorkspaceSpec(spec);
+      setInputs(pricingInputs(rows, plan)); // plan defaults initialized + derived totals + rows
+      lastNodeOutputs.current.clear();
       setArea('canvas');
+      await runDag(); // audit P0: execute immediately after build
     } finally {
       setBusy(false);
     }
-  }, [objective, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, addLog]);
-
-  const lastNodeOutputs = useMemo(() => new Map<string, unknown>(), []);
-
-  const runDag = useCallback(async () => {
-    const { plan, executor, registry, setReceipt, setNodeStatus } = useEagle.getState();
-    const rows = (useEagle.getState() as unknown as { pricingRows?: Array<Record<string, unknown>> }).pricingRows ?? [];
-    if (!plan) return;
-    const receipt = await executor.run(plan, registry, pricingDerived(rows), {
-      onNodeStatus: (id, status, result) => {
-        setNodeStatus(id, status);
-        if (result?.output !== undefined) lastNodeOutputs.set(id, result.output);
-      },
-    });
-    setReceipt(receipt);
-    addLog(`${receipt.verified ? '✓ verified' : '⚠ incomplete'} — ${receipt.nodes.length} nodes, ${receipt.nodes.filter((n) => n.cached).length} cached`);
-  }, [registry, setReceipt, setNodeStatus, addLog, lastNodeOutputs]);
+  }, [objective, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runDag, addLog, setWorld]);
 
   const onWorkspaceInput = useCallback((key: string, value: unknown) => {
     setInputs({ ...useEagle.getState().inputs, [key]: value });
-    void runDag(); // local recompute — no model call
+    void runDag(); // local recompute — no model call; audit P0: slider values reach the graph
   }, [runDag, setInputs]);
 
   const renderContext = useMemo(() => ({
-    inputs, nodeOutputs: lastNodeOutputs, receipt,
-    onInput: onWorkspaceInput, onExport: () => addLog('exported'),
-  }), [inputs, lastNodeOutputs, receipt, onWorkspaceInput, addLog]);
+    inputs,
+    nodeOutputs: lastNodeOutputs.current,
+    receipt,
+    onInput: onWorkspaceInput,
+    onExport: () => addLog('exported verified scenario'),
+  }), [inputs, receipt, onWorkspaceInput, addLog]);
 
   return (
     <div className="mx-auto flex h-screen max-w-7xl flex-col p-4">
       <header className="flex items-center justify-between border-b border-white/10 pb-3">
         <div className="flex items-center gap-3">
-          <span className="text-xl font-bold tracking-tight">🦅 Eagle Eagle <span className="eagle-accent">Forge</span></span>
+          <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <span className="eagle-accent"><IconBrand size={20} /></span>
+            EagleForge
+          </span>
           <span className="eagle-chip bg-white/5 text-slate-400">Fireworks buildathon</span>
         </div>
         <div className="flex items-center gap-2">
           <span className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-300' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-300' : 'bg-white/5 text-slate-400'}`}>
             {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
           </span>
-          <span className="eagle-chip bg-white/5 text-slate-400">Connected · MacBook</span>
+          <span className="eagle-chip bg-white/5 text-slate-400">Connected · {deviceLabel()}</span>
         </div>
       </header>
 
@@ -135,7 +219,7 @@ export default function App() {
             <textarea
               value={objective}
               onChange={(e) => setObjective(e.target.value)}
-              className="eagle-panel mt-4 h-24 w-full max-w-[65ch] p-3 text-sm outline-none resize-y"
+              className="eagle-panel mt-4 h-24 w-full max-w-[65ch] resize-y p-3 text-sm outline-none"
               placeholder="Ask, speak or add context…"
             />
             <div className="mt-3 grid max-w-[65ch] grid-cols-2 gap-2">
@@ -183,6 +267,9 @@ export default function App() {
             <div className="font-semibold text-slate-300">Eagle Control — execution trace</div>
             {!receipt ? <div className="mt-2 text-xs text-slate-500">no runs yet</div> : (
               <div className="mt-3 space-y-1 font-mono text-xs">
+                <div className={receipt.businessVerified === false ? 'text-amber-300' : 'text-emerald-300'}>
+                  business constraints: {receipt.businessVerified === false ? 'NOT SATISFIED' : receipt.businessVerified ? 'VERIFIED' : 'n/a'}
+                </div>
                 {receipt.nodes.map((n) => (
                   <div key={n.nodeId} className="flex items-center gap-2">
                     <span className={n.status === 'succeeded' ? 'text-emerald-400' : 'text-amber-400'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
@@ -199,7 +286,7 @@ export default function App() {
         {area === 'vault' && (
           <div className="eagle-panel mt-10 p-6">
             <div className="font-semibold text-slate-300">Eagle Vault — artifacts & memory</div>
-            {world.artifacts.length === 0 ? <div className="mt-2 text-xs text-slate-500">no artifacts yet</div> : (
+            {world.artifacts.length === 0 ? <div className="mt-2 text-xs text-slate-500">no artifacts yet — drop a file from Home</div> : (
               <div className="mt-3 space-y-1 text-xs">
                 {world.artifacts.map((a) => <div key={a.id}>▤ {a.name} <span className="text-slate-500">({a.kind}{a.byteSize ? `, ${a.byteSize}B` : ''})</span></div>)}
               </div>
@@ -216,7 +303,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-white/10 pt-2 text-center text-xs text-slate-500">
-        Ask, speak or add context… — EagleForge uses Fireworks open-weight models; deterministic tools run locally in your browser.
+        Fireworks open-weight models plan · deterministic tools execute locally · validators verify before anything is called done.
       </footer>
     </div>
   );

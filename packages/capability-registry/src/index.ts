@@ -159,13 +159,14 @@ const computeCap: CapabilityManifest = {
   effects: 'none',
   timeoutMs: 2000,
   async execute(input) {
-    const { a, b, op } = input as { a: number; b: number; op: 'mul' | 'add' | 'sub' | 'div' | 'pct' };
+    const { a, b, op } = input as { a: number; b: number; op: 'mul' | 'add' | 'sub' | 'div' | 'pct' | 'discMul' };
     let value: number;
     switch (op) {
       case 'add': value = a + b; break;
       case 'sub': value = a - b; break;
       case 'div': value = b === 0 ? 0 : a / b; break;
       case 'pct': value = b === 0 ? 0 : (a / b) * 100; break;
+      case 'discMul': value = a * (1 - b / 100); break; // discount-adjusted revenue
       default: value = a * b;
     }
     return { value: Math.round(value * 10000) / 10000 };

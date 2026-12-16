@@ -1,61 +1,140 @@
 /**
- * Eagle Live — inference proxy (apps/api).
- * Holds the Fireworks key SERVER-SIDE, forwards BYOK provider headers,
- * never logs secrets. Deployed as its own service on the VPS.
+ * EagleForge — inference proxy (hardened).
+ *
+ * · exact-path allowlist: only POST /fw/v1/chat/completions
+ * · model allowlist: open-weight competition set, normalized
+ * · body-size cap 256 KB · max_tokens clamp 2000
+ * · per-IP token bucket (20 burst / 10 per min) + per-IP daily demo budget
+ * · CORS origin allowlist · key stays server-side
+ * · streaming pass-through (SSE) — no buffering
  */
 import http from 'node:http';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787;
 const FIREWORKS_API_KEY = process.env.FIREWORKS_API_KEY ?? '';
 const FW_BASE = process.env.FIREWORKS_BASE ?? 'https://api.fireworks.ai/inference';
+const ALLOWED_ORIGINS = new Set([
+  'https://srv1300765.hstgr.cloud',
+  'http://localhost:5173', 'http://127.0.0.1:5173',
+]);
+const ALLOWED_MODELS = new Set([
+  'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+  'accounts/fireworks/models/glm-5p3-flash',
+  'accounts/fireworks/models/glm-5p3',
+  'accounts/fireworks/models/glm-latest',
+  'deepseek-v4p1-flash-1214', 'glm-5p3-flash', 'glm-5p3', 'glm-latest',
+  'auto',
+]);
+const MAX_BODY = 256 * 1024;
+const MAX_TOKENS = 2000;
+const BUCKET_CAPACITY = 20, BUCKET_REFILL_PER_MIN = 10;
+const DAILY_DEMO_BUDGET = 300;
+
+const buckets = new Map(); // ip -> { tokens, last }
+const daily = new Map();   // ip -> { day, count }
+
+function allowRequest(ip) {
+  const now = Date.now();
+  let b = buckets.get(ip);
+  if (!b) { b = { tokens: BUCKET_CAPACITY, last: now }; buckets.set(ip, b); }
+  b.tokens = Math.min(BUCKET_CAPACITY, b.tokens + ((now - b.last) / 60000) * BUCKET_REFILL_PER_MIN);
+  b.last = now;
+  if (b.tokens < 1) return false;
+  b.tokens -= 1;
+  const day = new Date().toISOString().slice(0, 10);
+  let d = daily.get(ip);
+  if (!d || d.day !== day) { d = { day, count: 0 }; daily.set(ip, d); }
+  d.count += 1;
+  return d.count <= DAILY_DEMO_BUDGET;
+}
+
+function cors(res, origin) {
+  res.setHeader('access-control-allow-origin', ALLOWED_ORIGINS.has(origin) ? origin : '');
+  res.setHeader('access-control-allow-headers', 'content-type, x-anthropic-api-key, x-openai-api-key, authorization');
+  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+}
 
 const json = (res, code, body) => {
   const data = JSON.stringify(body);
-  res.writeHead(code, {
-    'content-type': 'application/json',
-    'content-length': Buffer.byteLength(data),
-    'access-control-allow-origin': '*',
-    'access-control-allow-headers': 'content-type, x-anthropic-api-key, x-openai-api-key, authorization',
-    'access-control-allow-methods': 'GET, POST, OPTIONS',
-  });
+  res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) });
   res.end(data);
 };
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') { json(res, 204, {}); return; }
+  const origin = String(req.headers.origin ?? '');
+  cors(res, origin);
+  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
-  if (req.url === '/health') { json(res, 200, { ok: true, modelAccess: FIREWORKS_API_KEY ? 'configured' : 'not-configured' }); return; }
-
-  // POST /fw/v1/chat/completions — OpenAI-compatible proxy
-  const m = req.url?.match(/^\/fw\/(v1\/.+)$/);
-  if (req.method === 'POST' && m) {
-    if (!FIREWORKS_API_KEY) {
-      json(res, 503, { error: { message: 'Fireworks key not configured on the server — Eagle Live runs in deterministic mode.' } });
-      return;
-    }
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    const upstream = await fetch(`${FW_BASE}/${m[1]}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${FIREWORKS_API_KEY}`,
-        // BYOK: provider keys pass through from the client when present
-        ...(req.headers['x-anthropic-api-key'] ? { 'x-anthropic-api-key': req.headers['x-anthropic-api-key'] } : {}),
-        ...(req.headers['x-openai-api-key'] ? { 'x-openai-api-key': req.headers['x-openai-api-key'] } : {}),
-      },
-      body,
-    });
-    res.writeHead(upstream.status, {
-      'content-type': upstream.headers.get('content-type') ?? 'application/json',
-      'access-control-allow-origin': '*',
-    });
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    res.end(buf);
+  if (req.method === 'GET' && req.url === '/health') {
+    json(res, 200, { ok: true, modelAccess: FIREWORKS_API_KEY ? 'configured' : 'not-configured' });
     return;
   }
 
-  json(res, 404, { error: { message: 'not found' } });
+  // exact path only — no wildcard proxying
+  if (req.method !== 'POST' || req.url !== '/fw/v1/chat/completions') {
+    json(res, 404, { error: { message: 'not found' } });
+    return;
+  }
+
+  const ip = req.socket.remoteAddress ?? 'unknown';
+  if (!allowRequest(ip)) {
+    json(res, 429, { error: { message: 'Demo rate limit / daily budget reached. Bring your own key (BYOK) or self-host to continue.' } });
+    return;
+  }
+
+  if (!FIREWORKS_API_KEY) {
+    json(res, 503, { error: { message: 'Fireworks key not configured on this deployment — EagleForge runs in deterministic mode.' } });
+    return;
+  }
+
+  let raw = '';
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) { json(res, 413, { error: { message: 'request too large' } }); return; }
+    raw += chunk;
+  }
+
+  let body;
+  try { body = JSON.parse(raw); } catch { json(res, 400, { error: { message: 'invalid JSON' } }); return; }
+
+  // model allowlist (normalize full account paths to their short form)
+  const model = String(body.model ?? '');
+  const short = model.replace('accounts/fireworks/models/', '');
+  if (!ALLOWED_MODELS.has(model) && !ALLOWED_MODELS.has(short)) {
+    json(res, 403, { error: { message: `model '${model}' is not in the open-weight allowlist for this deployment` } });
+    return;
+  }
+
+  // enforce token budget
+  if (Number(body.max_tokens ?? 0) > MAX_TOKENS) body.max_tokens = MAX_TOKENS;
+
+  const upstream = await fetch(`${FW_BASE}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${FIREWORKS_API_KEY}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  res.writeHead(upstream.status, {
+    'content-type': upstream.headers.get('content-type') ?? 'application/json',
+    'access-control-allow-origin': ALLOWED_ORIGINS.has(origin) ? origin : '',
+  });
+  if (upstream.body) {
+    const reader = upstream.body.getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(Buffer.from(value));
+      }
+    } catch { /* client vanished mid-stream */ }
+    res.end();
+  } else {
+    res.end();
+  }
 });
 
-server.listen(PORT, () => console.log(`[eagle-live/api] listening on :${PORT} (model access: ${FIREWORKS_API_KEY ? 'configured' : 'deterministic mode'})`));
+server.listen(PORT, '127.0.0.1', () => console.log(`[eagleforge/api] :${PORT} (model access: ${FIREWORKS_API_KEY ? 'configured' : 'deterministic mode'}, open-weight allowlist enforced)`));
