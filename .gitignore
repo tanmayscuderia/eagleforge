@@ -16,3 +16,4 @@ quality/raw/
 # provider keys — NEVER commit
 .env.secrets
 .env*.local
+probes/
