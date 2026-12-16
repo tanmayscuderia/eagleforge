@@ -9,10 +9,10 @@
  * · streaming pass-through (SSE) — no buffering
  */
 import http from 'node:http';
+import { resolveUpstreamKey, scrub, isValidZaiKey, zaiBaseFor } from './key.js';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787;
 const FIREWORKS_API_KEY = process.env.FIREWORKS_API_KEY ?? '';
-const { resolveUpstreamKey, scrub } = require('./key.js');
 const EAGLE_GATEWAY_URL = process.env.EAGLE_GATEWAY_URL ?? '';
 const EAGLE_TOKEN = process.env.EAGLE_TOKEN ?? '';
 const FW_BASE = process.env.FIREWORKS_BASE ?? 'https://api.fireworks.ai/inference';
@@ -90,6 +90,67 @@ const server = http.createServer(async (req, res) => {
     });
     res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
     res.end(Buffer.from(await up.arrayBuffer()));
+    return;
+  }
+
+
+  // ── Fireworks model catalog (BYOK or server key) ──
+  if (req.method === 'GET' && req.url === '/fw/v1/models') {
+    const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization);
+    if (!upstreamKey.key) {
+      json(res, 503, { error: { message: 'No Fireworks key — add one in the Model Access panel (BYOK).' } });
+      return;
+    }
+    const up = await fetch(`${FW_BASE}/v1/models`, { headers: { authorization: `Bearer ${upstreamKey.key}` } });
+    const text = await up.text();
+    res.writeHead(up.status, { 'content-type': 'application/json' });
+    res.end(up.status >= 400 ? scrub(text) : text);
+    return;
+  }
+
+  // ── Z.ai (Coding Plan / API Plan) — client key required, glm-* allowlist ──
+  const zai = req.url?.match(/^\/zai\/v1\/(models|chat\/completions)(\?plan=(coding|api))?$/);
+  if (zai) {
+    const action = zai[1];
+    const plan = zai[3] ?? 'coding';
+    const auth = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
+    const zaiKey = auth?.[1] ?? '';
+    if (!isValidZaiKey(zaiKey)) {
+      json(res, 401, { error: { message: `Add your Z.ai ${plan}-plan key in the Model Access panel (BYOK).` } });
+      return;
+    }
+    const base = zaiBaseFor(plan);
+    if (!base) { json(res, 400, { error: { message: 'unknown z.ai plan' } }); return; }
+    const ip = req.socket.remoteAddress ?? 'unknown';
+    if (action === 'chat/completions' && !allowRequest(ip)) {
+      json(res, 429, { error: { message: 'Rate limit reached.' } });
+      return;
+    }
+    let body;
+    if (action === 'chat/completions') {
+      let raw = '';
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > MAX_BODY) { json(res, 413, { error: { message: 'request too large' } }); return; }
+        raw += chunk;
+      }
+      try { body = JSON.parse(raw); } catch { json(res, 400, { error: { message: 'invalid JSON' } }); return; }
+      const model = String(body.model ?? '');
+      if (!/^glm-/i.test(model)) {
+        json(res, 403, { error: { message: `model '${model}' is not allowed — Z.ai GLM models only (glm-*)` } });
+        return;
+      }
+      if (Number(body.max_tokens ?? 0) > MAX_TOKENS) body.max_tokens = MAX_TOKENS;
+    }
+    const up = await fetch(base + '/' + action, {
+      method: action === 'models' ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${zaiKey}` },
+      body: action === 'chat/completions' ? JSON.stringify(body) : undefined,
+    });
+    const text = await up.text();
+    res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
+    res.end(text);
     return;
   }
 

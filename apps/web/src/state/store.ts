@@ -128,7 +128,16 @@ export const useEagle = create<EagleState>((set, get) => ({
 let byokKey: string | undefined;
 /** BYOK: set from lib/secureKey (session/encrypted storage) — never persisted elsewhere. */
 export function setByokKey(key?: string): void { byokKey = key; }
+export interface RouterConfig {
+  apiBase: string;
+  provider: 'fireworks' | 'nexus' | 'zai-coding' | 'zai-api' | 'server';
+  modelOverride?: string;
+  readonly fireworksKey: string | undefined;
+}
+
 export const routerConfig = {
   apiBase: (import.meta.env.VITE_API_BASE as string | undefined) ?? '/eagleforge/api',
+  provider: 'fireworks' as 'fireworks' | 'nexus' | 'zai-coding' | 'zai-api' | 'server',
+  modelOverride: undefined as string | undefined,
   get fireworksKey() { return byokKey; },
 };

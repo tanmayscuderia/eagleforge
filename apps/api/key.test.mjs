@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveUpstreamKey, scrub } from './key.js';
+import { resolveUpstreamKey, scrub } from './src/key.js';
 
 const SERVER = 'fw_server_key_0123456789abcdef';
 const CLIENT = 'fw_client_key_abcdef0123456789';

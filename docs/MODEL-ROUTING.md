@@ -67,3 +67,20 @@ json_object`; streaming via SSE for progress surfaces.
   latency, outcome) recorded into execution receipts.
 - BYOK settings surface for end users (keys encrypted at rest, never in
   exports, logs or model context).
+
+## Model Access Hub (BYOK)
+
+The Model Access panel (header chip: deterministic mode) manages per-provider key slots and routing mode:
+
+| Slot | Plan | Key shape | Proxy endpoint |
+|---|---|---|---|
+| fireworks | Fireworks platform | fw_... | GET/POST /fw/v1/* (client key wins over FIREWORKS_API_KEY) |
+| nexus | Nexus account | fw_... | same /fw/v1/* (enables auto routing on Nexus) |
+| zai-coding | Z.ai Coding Plan | id.secret | GET/POST /zai/v1/*?plan=coding to api.z.ai/api/coding/paas/v4 |
+| zai-api | Z.ai API Plan | id.secret | GET/POST /zai/v1/*?plan=api to api.z.ai/api/paas/v4 |
+
+- **Catalog**: connecting a slot fetches .../models through the proxy and renders the model catalog; clicking a model pins it.
+- **Routing mode**: auto keeps deterministic lanes (model per task type); pinned forces the chosen model for every call (decide(req, pinned) results in lane user).
+- **Storage**: session map in sessionStorage (eagleforge.keys.session); the remember switch encrypts the whole slot map (AES-GCM, non-extractable device key in IndexedDB) into localStorage (eagleforge.keys.enc). Keys never enter snapshots, exports, logs or the quality ledger.
+- **Context**: the active selection is attached to the WorldState (model: { slot, mode, model }) and each execution receipt records the served model in modelCalls.
+- Z.ai chat requests are allowlisted to glm-* models; the Fireworks allowlist is unchanged.
