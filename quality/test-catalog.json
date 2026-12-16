@@ -171,6 +171,16 @@
         "plaintextInStorage": false,
         "chipFlips": true
       }
+    },
+    {
+      "id": "BYOK-HUB-E2E-001",
+      "title": "BYOK-HUB-E2E-001: z.ai Coding Plan slot — plan badge, glm catalog, pin model, routing chip",
+      "priority": "P1",
+      "expected": {
+        "planBadge": "coding",
+        "catalogLive": true,
+        "pinUpdatesChip": true
+      }
     }
   ],
   "smoke": [

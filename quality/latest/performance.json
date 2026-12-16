@@ -8,21 +8,17 @@
     {
       "op": "slider-delta-live",
       "budgetMs": 1000
-    },
-    {
-      "op": "workspace-restore",
-      "budgetMs": 500
     }
   ],
   "measurements": [
     {
       "op": "homepage-usable",
-      "ms": 493,
+      "ms": 456,
       "budgetMs": 2000
     },
     {
       "op": "slider-delta-live",
-      "ms": 21,
+      "ms": 8,
       "budgetMs": 1000
     }
   ],
