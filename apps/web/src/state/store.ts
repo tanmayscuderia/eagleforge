@@ -3,7 +3,7 @@
  * World state + registry + executor + plan + node statuses + receipts.
  */
 import { create } from 'zustand';
-import type { ExecutionPlan, ExecutionReceipt, NodeStatus, WorldState, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, NodeStatus, WorldState, WorkspaceSpec } from '@eagle/contracts';
 import { CapabilityRegistry } from '@eagle/capability-registry';
 import { emptyWorld } from '@eagle/context-fabric';
 
@@ -28,6 +28,8 @@ interface EagleState {
   pricingRows: Array<Record<string, unknown>>;
   pricingCsvText: string;
   recomputeTick: number;
+  inputVersion: number;
+  snapshot: ExecutionSnapshot | null;
   buildRequest: { objective: string; id: string } | null;
   setArea: (a: Area) => void;
   setWorld: (patch: Partial<WorldState>) => void;
@@ -40,6 +42,7 @@ interface EagleState {
   setPricingRows: (rows: Array<Record<string, unknown>>) => void;
   setPricingCsvText: (t: string) => void;
   requestRecompute: () => void;
+  commitSnapshot: (snap: ExecutionSnapshot) => void;
   requestBuild: (objective: string) => void;
 }
 
@@ -57,6 +60,8 @@ export const useEagle = create<EagleState>((set) => ({
   pricingRows: [],
   pricingCsvText: '',
   recomputeTick: 0,
+  inputVersion: 0,
+  snapshot: null,
   buildRequest: null,
   setArea: (area) => set({ area }),
   setWorld: (patch) => set((s) => ({ world: { ...s.world, ...patch, revision: s.world.revision + 1 } })),
@@ -64,11 +69,12 @@ export const useEagle = create<EagleState>((set) => ({
   setNodeStatus: (id, status) => set((s) => ({ nodeStatuses: { ...s.nodeStatuses, [id]: status } })),
   setReceipt: (receipt) => set({ receipt }),
   setWorkspaceSpec: (workspaceSpec) => set({ workspaceSpec }),
-  setInputs: (inputs) => set({ inputs }),
+  setInputs: (inputs) => set((st) => ({ inputs, inputVersion: st.inputVersion + 1 })),
   setModelStatus: (modelStatus) => set({ modelStatus }),
   setPricingRows: (pricingRows) => set({ pricingRows }),
   setPricingCsvText: (pricingCsvText) => set({ pricingCsvText }),
   requestRecompute: () => set((st) => ({ recomputeTick: st.recomputeTick + 1 })),
+  commitSnapshot: (snapshot) => set({ snapshot }),
   requestBuild: (objective) => set({ buildRequest: { objective, id: crypto.randomUUID() } }),
 }));
 
