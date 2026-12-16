@@ -653,6 +653,7 @@ export default function App() {
       return committed?.sessionId ?? null;
     } finally {
       setBusy(false);
+      void listSessions().then(setSessions).catch(() => undefined); // live bento counters
     }
   }, [objective, dropBrief, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
 
