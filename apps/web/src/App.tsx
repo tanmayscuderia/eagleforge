@@ -17,8 +17,10 @@ import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
-import { documentExtractCap, xlsxImportCap } from './lib/documentCapabilities';
+import { documentExtractCap, tableImportCap } from './lib/documentCapabilities';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
+import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
+import { filesFromZip, fileFromGz } from './lib/archives';
 import { listTables, registerDataset } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
@@ -86,7 +88,7 @@ export default function App() {
     registry.register(videoInspectCap);
     registry.register(searchCap);
     registry.register(documentExtractCap);
-    registry.register(xlsxImportCap);
+    registry.register(tableImportCap);
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
@@ -698,12 +700,12 @@ export default function App() {
       } else resolve();
     });
 
-  /** XLSX → typed rows → CSV → the standard ingest path (same runtime as CSVs). */
-  const importXlsx = useCallback(async (file: File) => {
-    addLog(`ingesting spreadsheet: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+  /** Any tabular format (XLSX/XLS/ODS/JSON/NDJSON/YAML/TOML/XML) → CSV → ingest. */
+  const importTable = useCallback(async (file: File) => {
+    addLog(`ingesting table: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     try {
-      const { output } = await registry.invoke('eagle.data.import_xlsx.v1', { file }, {
-        workspaceId: 'w', sessionId: 's', runId: crypto.randomUUID(), nodeId: 'xlsx-import',
+      const { output } = await registry.invoke('eagle.data.import_table.v1', { file }, {
+        workspaceId: 'w', sessionId: 's', runId: crypto.randomUUID(), nodeId: 'table-import',
       });
       const { csv, profile } = output as { csv: string; profile: { rowCount: number } };
       if (!profile.rowCount) { addLog(`⚠ ${file.name}: no rows found`); return; }
@@ -714,44 +716,65 @@ export default function App() {
     }
   }, [registry, addLog, ingest, buildWorkspace]);
 
-  const routeDropped = useCallback(async (incoming: File[]) => {
-    // dt.files AND webkitGetAsEntry can yield the same file twice — dedupe first
-    const files = dedupeFiles(incoming);
-    // folder-collected Files often carry an empty MIME — detect by extension first
-    const ext = (f: File) => (f.name.split('.').pop() ?? '').toLowerCase();
-    const isCsv = (f: File) => ['csv', 'tsv'].includes(ext(f)) || f.type === 'text/csv';
-    const isAudio = (f: File) => ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'weba'].includes(ext(f)) || f.type.startsWith('audio/');
-    const isVideo = (f: File) => ['mp4', 'webm', 'mov', 'mkv', 'avi', 'webm'].includes(ext(f)) || f.type.startsWith('video/');
-    const isImage = (f: File) => ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext(f)) || f.type.startsWith('image/');
-    const isPdf = (f: File) => ext(f) === 'pdf' || f.type === 'application/pdf';
-    const isDocx = (f: File) => ext(f) === 'docx' || f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    const isXlsx = (f: File) => ext(f) === 'xlsx' || f.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    const isSupported = (f: File) => isCsv(f) || isAudio(f) || isVideo(f) || isImage(f) || isPdf(f) || isDocx(f) || isXlsx(f);
-    const supported = files.filter(isSupported);
-    const skippedFiles = files.filter((f) => !isSupported(f));
-    addLog(`drop received: ${files.length} item(s) → ${supported.length} supported${skippedFiles.length ? ` · ${skippedFiles.length} skipped` : ''}`);
-    if (skippedFiles.length) {
-      const names = skippedFiles.slice(0, 5).map((f) => f.name).join(', ');
-      addLog(`⚠ skipped: ${names}${skippedFiles.length > 5 ? '…' : ''} — supported: CSV/TSV, XLSX, PDF, DOCX, audio, video, images`);
+  const archiveDepth = useRef(0);
+  const routeDroppedRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
+
+  const routeDropped = useCallback(async (incoming: File[]): Promise<void> => {
+    const files = dedupeFiles(incoming); // dt.files AND webkitGetAsEntry double-collect
+    const decided: Array<{ file: File; kind: FileKind }> = [];
+    for (const f of files) decided.push({ file: f, kind: await detectKind(f) });
+
+    const capFor = (kind: FileKind): number => {
+      if (kind === 'zip' || kind === 'gz') return SIZE_CAPS.archiveBytes;
+      if (isDocumentKind(kind)) return SIZE_CAPS.docBytes;
+      return SIZE_CAPS.tableBytes;
+    };
+    const ok = decided.filter((d) => d.kind !== 'unsupported' && d.file.size <= capFor(d.kind));
+    const skipped = decided.filter((d) => d.kind === 'unsupported' || d.file.size > capFor(d.kind));
+
+    addLog(`drop received: ${files.length} item(s) → ${ok.length} supported${skipped.length ? ` · ${skipped.length} skipped` : ''}`);
+    if (skipped.length) {
+      const names = skipped.map((d) => d.file.name).slice(0, 5).join(', ');
+      const reasons = skipped.map((d) => (d.file.size > capFor(d.kind) ? 'too large' : 'unsupported')).filter((r, i, a) => a.indexOf(r) === i).join('/');
+      addLog(`⚠ skipped: ${names}${skipped.length > 5 ? '…' : ''} — ${reasons}; supported: ${SUPPORTED_SUMMARY}`);
     }
-    if (!supported.length) { addLog('⚠ no supported files found — CSV/TSV, XLSX, PDF, DOCX, audio, video, images'); return; }
-    const csvs = supported.filter(isCsv).sort((a, b) => b.size - a.size);
-    const xlsxs = supported.filter(isXlsx);
-    const docs = supported.filter((f) => isPdf(f) || isDocx(f));
-    const audios = supported.filter(isAudio);
-    const videos = supported.filter(isVideo);
-    const images = supported.filter(isImage);
-    for (const d of docs) await buildDocumentStudio(d);
-    for (const x of xlsxs) await importXlsx(x);
+    if (!ok.length) { addLog('⚠ no supported files found — ' + SUPPORTED_SUMMARY); return; }
+
+    const docs = ok.filter((d) => isDocumentKind(d.kind));
+    const tables = ok.filter((d) => isTableKind(d.kind) && !['csv', 'tsv', 'xlsx'].includes(d.kind));
+    const csvs = ok.filter((d) => d.kind === 'csv' || d.kind === 'tsv').sort((a, b) => b.file.size - a.file.size);
+    const sheets = ok.filter((d) => d.kind === 'xlsx');
+    const audios = ok.filter((d) => d.kind === 'audio');
+    const videos = ok.filter((d) => d.kind === 'video');
+    const images = ok.filter((d) => d.kind === 'image');
+    const archives = ok.filter((d) => d.kind === 'zip' || d.kind === 'gz');
+
+    for (const d of docs) await buildDocumentStudio(d.file);
+    for (const d of tables) await importTable(d.file);
+    for (const a of archives) {
+      if (archiveDepth.current >= SIZE_CAPS.zipDepth) { addLog(`⚠ ${a.file.name}: nested archives deeper than ${SIZE_CAPS.zipDepth} levels skipped`); continue; }
+      try {
+        archiveDepth.current += 1;
+        const inner = a.kind === 'zip' ? await filesFromZip(a.file) : [await fileFromGz(a.file, a.file.name)];
+        addLog(`📦 ${a.file.name}: ${inner.length} file(s) inside — routing…`);
+        await routeDroppedRef.current(inner);
+      } catch (e) {
+        addLog(`⚠ ${a.file.name}: ${(e as Error).message}`);
+      } finally {
+        archiveDepth.current -= 1;
+      }
+    }
     if (csvs.length) {
-      for (const f of csvs) await ingest(f.name, await f.text());
+      for (const d of csvs) await ingest(d.file.name, await d.file.text());
       if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
       else await buildWorkspace();
     }
-    for (const a of audios) await buildMedia(a, 'audio');
-    for (const v of videos) await buildMedia(v, 'video');
-    for (const img of images) await buildImageStudio(img);
-  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importXlsx]);
+    for (const d of sheets) await importTable(d.file);
+    for (const d of audios) await buildMedia(d.file, 'audio');
+    for (const d of videos) await buildMedia(d.file, 'video');
+    for (const d of images) await buildImageStudio(d.file);
+  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable]);
+  routeDroppedRef.current = routeDropped;
 
   const onDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
@@ -849,7 +872,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--accent)]/10 backdrop-blur-sm">
           <div className="glass-strong p-8 text-center">
             <div className="text-2xl font-semibold" style={{ color: 'var(--accent)' }}>Drop to build</div>
-            <div className="mt-1 text-sm text-slate-500">CSV · XLSX · PDF · DOCX · media — folders welcome</div>
+            <div className="mt-1 text-sm text-slate-500">CSV · XLSX/XLS · PDF · DOCX · PPTX · JSON/YAML · ZIP · media — folders welcome</div>
           </div>
         </div>
       )}

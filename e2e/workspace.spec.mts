@@ -84,12 +84,68 @@ test('PDF upload → document studio extracts text locally', async ({ page }) =>
   await expect(page.getByText('Sandbox Providers').first()).toBeVisible();
 });
 
-test('unsupported file type → honest skip, no crash', async ({ page }) => {
+test('plain TXT upload → document studio (text is a format now)', async ({ page }) => {
   await page.goto('./');
   await page.locator('#file-input').setInputFiles([{
     name: 'notes.txt',
     mimeType: 'text/plain',
-    buffer: Buffer.from('plain text — not a supported type'),
+    buffer: Buffer.from('Meeting notes from the sandbox provider call.\n\nSecond paragraph with details.'),
+  }]);
+  await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Meeting notes from the sandbox provider call.').first()).toBeVisible();
+});
+
+test('ZIP bundle → inner files routed per format', async ({ page }) => {
+  await page.goto('./');
+  const { zipSync, strToU8 } = await import('fflate');
+  const fs = await import('node:fs');
+  const csv = fs.readFileSync(fileURLToPath(new URL('../fixtures/citadel_roles_sample.csv', import.meta.url)));
+  const zip = zipSync({
+    'notes.md': strToU8('# Bundle notes\n\nHello from markdown.'),
+    'data.json': strToU8(JSON.stringify([{ city: 'NYC', pay: 175000 }, { city: 'Miami', pay: 125000 }])),
+    'roles.csv': new Uint8Array(csv),
+  });
+  await page.locator('#file-input').setInputFiles([{ name: 'bundle.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }]);
+  // inner files all route: md → Document Studio, json → table import, csv last → Analytics Studio
+  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible();
+  // every inner format produced a persisted workspace — verify on the session shelf
+  await page.reload();
+  await expect(page.getByText('Recent sessions')).toBeVisible();
+  await expect(page.getByText('Document Studio').first()).toBeVisible();
+  await expect(page.getByText('Analytics Studio').first()).toBeVisible();
+});
+
+test('JSON upload → analytics studio', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'deals.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([{ city: 'NYC', pay: 175000 }, { city: 'Miami', pay: 125000 }])),
+  }]);
+  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Grouped by')).toBeVisible();
+});
+
+test('PPTX upload → document studio extracts slides', async ({ page }) => {
+  await page.goto('./');
+  const { zipSync, strToU8 } = await import('fflate');
+  const pptx = zipSync({
+    '[Content_Types].xml': strToU8('<Types/>'),
+    'ppt/presentation.xml': strToU8('<p/>'),
+    'ppt/slides/slide1.xml': strToU8('<p:sld><a:p><a:t>EagleForge slide text</a:t></a:p></p:sld>'),
+  });
+  await page.locator('#file-input').setInputFiles([{ name: 'deck.pptx', mimeType: '', buffer: Buffer.from(pptx) }]);
+  await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('EagleForge slide text')).toBeVisible();
+});
+
+test('EXE upload → honest refusal, no crash', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'tool.exe',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('MZ' + 'x'.repeat(64)),
   }]);
   await expect(page.getByText('no supported files found').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('What are we working on today?')).toBeVisible();
