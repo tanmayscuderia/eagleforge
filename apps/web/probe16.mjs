@@ -1,0 +1,30 @@
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+const KEY = (/^ZAI_KEY=(.+)$/m.exec(fs.readFileSync('/Users/tanmaytiwari/Development/eagle-live/.env.secrets', 'utf8'))?.[1] ?? '').trim();
+const b = await chromium.launch();
+const page = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const cap = [];
+await page.route('**/eagleforge/api/zai/v1/chat/completions**', async (route) => {
+  const body = route.request().postDataJSON();
+  const resp = await route.fetch();
+  const text = await resp.text();
+  let info = { status: resp.status(), model: body.model, served: null, contentLen: 0, jsonValid: false, nodes: -1, comps: -1, ms: 0 };
+  try { const j = JSON.parse(text); info.served = j.model; const c = j.choices?.[0]?.message?.content ?? ''; info.contentLen = c.length; try { const inner = JSON.parse(c); info.nodes = inner?.plan?.nodes?.length ?? -1; info.comps = inner?.workspace?.components?.length ?? -1; info.jsonValid = true; } catch {} } catch {}
+  cap.push(info);
+  await route.fulfill({ response: resp });
+});
+await page.goto('http://127.0.0.1:4173/eagleforge/');
+await page.getByText(/✦ AI ·/).click();
+await page.locator('#hub-provider').selectOption('zai-coding');
+await page.locator('#hub-key').fill(KEY);
+await page.locator('#hub-connect').click();
+await page.waitForTimeout(5000);
+await page.getByRole('button', { name: 'glm-5.4', exact: true }).click();
+await page.getByTitle('Close').click();
+await page.getByRole('button', { name: 'Try sample data' }).click();
+await page.getByRole('button', { name: /Build workspace/ }).click();
+await page.waitForTimeout(90_000);
+const body = await page.evaluate(() => document.body.innerText);
+console.log('CALLS:', JSON.stringify(cap, null, 1));
+for (const l of body.split('\n')) if (/composed|fallback|validated|rejected|⚠/i.test(l)) console.log('APP>', l.slice(0, 150));
+await b.close();

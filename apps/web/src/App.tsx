@@ -29,6 +29,7 @@ import { listTables, registerDataset } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { verificationBadge } from '@eagle/contracts';
+import { classifyDrop, type DropBrief } from './lib/classifyDrop';
 import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
 import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec } from '@eagle/contracts';
 
@@ -102,6 +103,7 @@ export default function App() {
   const [visionBusy, setVisionBusy] = useState(false);
   const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
   const [theater, setTheater] = useState<{ model: string; caps: string[] } | null>(null);
+  const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
     return () => clearInterval(t);
@@ -250,7 +252,7 @@ export default function App() {
     const inputVersion = useEagle.getState().inputVersion;
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const receipt = await executor.run(plan, registry, { file }, {
-      credentials: { apiBase: routerConfig.apiBase },
+      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
@@ -296,7 +298,7 @@ export default function App() {
       components: [
         { id: 'preview', type: 'image', span: 6, props: { label: `Compressed · ${file.name}` }, bindings: { value: { source: 'node', ref: 'node.compress.output.url' } } },
         { id: 'origBytes', type: 'metric', span: 3, props: { label: 'Original size (KB)', format: 'default' }, bindings: { value: { source: 'input', ref: 'originalKb' } } },
-        { id: 'newBytes', type: 'metric', span: 3, props: { label: 'Compressed size (KB)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.compress.output.bytes' } } },
+        { id: 'newBytes', type: 'metric', span: 3, props: { label: 'Compressed size (bytes)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.compress.output.bytes' } } },
         { id: 'dims', type: 'badge', span: 6, props: { label: 'Dimensions' }, bindings: { value: { source: 'node', ref: 'node.compress.output.width' } } },
         { id: 'export', type: 'export', span: 6, props: { label: 'Export result (JSON)' } },
       ],
@@ -310,7 +312,7 @@ export default function App() {
     const inputVersion = useEagle.getState().inputVersion;
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const receipt = await executor.run(plan, registry, {}, {
-      credentials: { apiBase: routerConfig.apiBase },
+      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
@@ -377,7 +379,7 @@ export default function App() {
     const inputVersion = useEagle.getState().inputVersion;
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const receipt = await executor.run(plan, registry, { file }, {
-      credentials: { apiBase: routerConfig.apiBase },
+      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
@@ -439,7 +441,7 @@ export default function App() {
     const staging = new Map<string, unknown>();
     const cachedNodes: string[] = [];
     const receipt = await executor.run(plan, registry, baseInputs, {
-      credentials: { apiBase: routerConfig.apiBase },
+      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) staging.set(id, result.output);
@@ -682,7 +684,7 @@ export default function App() {
       });
       const invoked = await registry.invoke('eagle.search.query.v1', { query, topK: 8 }, {
         workspaceId: 'doc-search', sessionId: 'doc-search', runId, nodeId: 'search',
-        credentials: { apiBase: routerConfig.apiBase },
+        credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       });
       const rows = (invoked.output as { results: unknown[] }).results ?? [];
       lastNodeOutputs.current.set('search', { results: rows });
@@ -815,6 +817,7 @@ export default function App() {
 
   const routeDropped = useCallback(async (incoming: File[]): Promise<void> => {
     const files = dedupeFiles(incoming); // dt.files AND webkitGetAsEntry double-collect
+    setDropBrief(classifyDrop(files.map((f) => f.name))); // instant — the UI knows before parsing starts
     const decided: Array<{ file: File; kind: FileKind }> = [];
     for (const f of files) decided.push({ file: f, kind: await detectKind(f) });
 
@@ -881,6 +884,7 @@ export default function App() {
       addLog(`📦 ${batch.length} workspaces built from this drop — use the bar above the canvas to switch`);
     }
     setBatchProgress(null);
+    setDropBrief(null);
   }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable]);
   routeDroppedRef.current = routeDropped;
 
@@ -1345,6 +1349,24 @@ export default function App() {
                           <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: b.kind === 'document' ? '#38bdf8' : b.kind === 'table' ? '#a78bfa' : b.kind === 'audio' ? '#34d399' : b.kind === 'video' ? '#f87171' : '#fbbf24' }} />
                           {b.title}
                         </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {dropBrief && (
+                  <div className="glass eagle-settle mb-3 p-5">
+                    <div className="eagle-label">Drop brief — instant classification ({dropBrief.total} file{dropBrief.total === 1 ? '' : 's'})</div>
+                    <p className="mt-1 text-sm text-ink">{dropBrief.intent}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {dropBrief.families.map((f) => (
+                        <span key={f.family} className="eagle-chip bg-[var(--chip)] text-ink-2">
+                          {f.family} × {f.count}{f.parseable ? '' : ' · detected'}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {dropBrief.plannedActions.map((a) => (
+                        <span key={a} className="eagle-chip bg-[var(--accent-soft)] text-[var(--accent)]">{a}</span>
                       ))}
                     </div>
                   </div>

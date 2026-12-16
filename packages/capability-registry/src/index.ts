@@ -228,7 +228,7 @@ const jellykitCompressCap: CapabilityManifest = {
 };
 
 /** Eagle engine (remote MCP over the gateway) — registered, honest about availability. */
-function eagleRemoteCapability(id: string, description: string, category: CapabilityManifest['category'], tags: string[]): CapabilityManifest {
+function eagleRemoteCapability(id: string, op: string, description: string, category: CapabilityManifest['category'], tags: string[]): CapabilityManifest {
   return {
     id,
     version: '0.1.0',
@@ -245,17 +245,21 @@ function eagleRemoteCapability(id: string, description: string, category: Capabi
     effects: 'local-write',
     timeoutMs: 120000,
     async execute(input, ctx) {
+      // Two modes: direct gateway (server-side, token required) or the
+      // apps/api proxy (browser — token stays server-side, no token needed).
       const base = ctx.credentials?.eagleGatewayUrl;
       const token = ctx.credentials?.eagleToken;
-      if (!base || !token) {
+      if (!base) {
         throw Object.assign(new Error('Eagle gateway URL/token not configured — capability registered but unavailable here.'), {
           code: 'E_UNAVAILABLE', recoverable: false,
         });
       }
-      const res = await fetch(`${base}/v1/catalog`, {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (token) headers.authorization = `Bearer ${token}`;
+      const res = await fetch(`${base}/v1/execute`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify(input),
+        headers,
+        body: JSON.stringify({ capability: id, operation: op, input }),
         signal: ctx.signal,
       });
       if (!res.ok) throw Object.assign(new Error(`eagle gateway ${res.status}`), { code: `E_GATEWAY_${res.status}`, recoverable: res.status < 500 });
@@ -275,9 +279,22 @@ export class CapabilityRegistry {
     for (const c of BUILTINS) this.register(c);
     this.register(computeCap);
     this.register(jellykitCompressCap);
-    this.register(eagleRemoteCapability('eagle.documents.extract.v1', 'Extract structured content, tables and sections from Office/PDF documents (Mortar).', 'documents', ['document', 'pdf', 'docx', 'extract']));
-    this.register(eagleRemoteCapability('eagle.perspective.visualize.v1', 'Interactive data visualization over JSON data (Perspective WASM).', 'viz', ['chart', 'visualize', 'perspective', 'dashboard']));
-    this.register(eagleRemoteCapability('eagle.verify.satisfiability.v1', 'z3-backed satisfiability checking with honest SAT/UNSAT outcomes.', 'code', ['verify', 'z3', 'solver', 'constraints']));
+    const eagle = (id: string, op: string, description: string, category: CapabilityManifest['category'], tags: string[]) =>
+      this.register(eagleRemoteCapability(id, op, description, category, tags));
+    eagle('eagle.documents.ocr.v1', 'ocr', 'Server-side OCR over documents and scans (Mortar).', 'documents', ['ocr', 'scan', 'extract']);
+    eagle('eagle.documents.extract_tables.v1', 'extract_tables', 'Extract tables from documents with structure preserved (Mortar).', 'documents', ['tables', 'extract']);
+    eagle('eagle.documents.understand.v1', 'understand', 'Understand document content: sections, entities, meaning (Mortar).', 'documents', ['understand', 'nlp']);
+    eagle('eagle.documents.compose.v1', 'compose', 'Compose documents from structured briefs (Mortar).', 'documents', ['compose', 'generate']);
+    eagle('eagle.verify.satisfiability.v1', 'solve_symbolic_model', 'z3-backed satisfiability over a symbolic model — explicit claim required.', 'code', ['verify', 'z3', 'solver']);
+    eagle('eagle.verify.invariant.v1', 'verify_invariant', 'Verify declared invariants hold on a model (z3).', 'code', ['verify', 'invariant']);
+    eagle('eagle.verify.conflict.v1', 'explain_conflict', 'Explain constraint conflicts with a computed core (z3).', 'code', ['conflict', 'explain']);
+    eagle('eagle.optimize.routes.v1', 'optimize_routes', 'OR-Tools route optimization.', 'remote', ['routes', 'optimization']);
+    eagle('eagle.optimize.schedule.v1', 'optimize_schedule', 'OR-Tools schedule optimization.', 'remote', ['schedule', 'optimization']);
+    eagle('eagle.optimize.allocate.v1', 'allocate_resources', 'OR-Tools resource allocation.', 'remote', ['allocate', 'optimization']);
+    eagle('eagle.optimize.linear.v1', 'solve_linear_model', 'OR-Tools linear model solve.', 'remote', ['linear', 'optimization']);
+    eagle('eagle.search.query.v1', 'query', 'Semantic search over Qdrant collections (RAG).', 'remote', ['search', 'qdrant', 'rag']);
+    eagle('eagle.search.embed.v1', 'embed', 'Embed documents into Qdrant for retrieval.', 'remote', ['embed', 'qdrant']);
+    this.register(eagleRemoteCapability('eagle.perspective.visualize.v1', '', 'Interactive data visualization over JSON data (Perspective WASM — browser runtime, viewer component pending).', 'viz', ['chart', 'visualize', 'perspective', 'dashboard']));
   }
 
   all(): CapabilityManifest[] {

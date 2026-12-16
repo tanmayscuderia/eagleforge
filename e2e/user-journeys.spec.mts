@@ -60,6 +60,10 @@ test.describe('user journeys — private corpus', () => {
     test.skip(!docx, 'no GST DOCX in corpus');
     await page.goto('./');
     await page.locator('#file-input').setInputFiles(docx!);
+    // R2: the drop brief appears instantly — the UI knows before parsing starts
+    await expect(page.getByText(/Drop brief — instant classification/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/document × 1/)).toBeVisible();
+    await expect(page.getByText(/Money documents in/i)).toBeVisible(); // GST invoice → money intent
     await expect(page.getByText(/document studio/i).first()).toBeVisible({ timeout: 45_000 });
     const body = (await page.evaluate(() => document.body.innerText)).toLowerCase();
     expect(/gst|tanmay|invoice/.test(body)).toBeTruthy();
