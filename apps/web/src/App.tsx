@@ -19,7 +19,7 @@ import { sqlCapability } from './lib/sqlCapability';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, type StoredSession } from './lib/storage';
 import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
-import type { ExecutionPlan, ExecutionReceipt, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceSpec } from '@eagle/contracts';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -44,7 +44,7 @@ export default function App() {
   const {
     area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
     receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
-    setPlan, setNodeStatus, executor, setPricingRows, setPricingCsvText,
+    setPlan, setNodeStatus, executor, setPricingRows, setPricingCsvText, snapshot,
     recomputeTick, requestRecompute, nodeStatuses, buildRequest,
   } = useEagle();
 
@@ -170,27 +170,50 @@ export default function App() {
 
   const runDag = useCallback(async () => {
     const st = useEagle.getState();
-    if (!st.plan) return;
-    const expectedRevision = st.workspaceSpec?.revision ?? st.plan.revision;
+    if (!st.plan || !st.workspaceSpec) return;
+    const plan = st.plan;
+    const inputVersion = st.inputVersion;      // captured — this run belongs to THIS input state
+    const expectedRevision = st.workspaceSpec.revision;
+    const runId = crypto.randomUUID();
+    const startedAt = Date.now();
+
+    // status-only progress: data lives in staging, never in the shared ref
+    const commitRunning = () => st.commitSnapshot({
+      workspaceId: plan.workspaceId, revision: expectedRevision, inputVersion, runId,
+      status: 'running', inputs: st.inputs,
+      outputs: st.snapshot?.outputs ?? {},       // keep last committed values visible
+      nodeStatuses: { ...st.nodeStatuses },
+      executionVerified: false, businessVerification: 'unknown',
+      validationResults: [], cachedNodes: [], startedAt,
+    });
+    commitRunning();
+
+    const staging = new Map<string, unknown>();  // authoritative for THIS run only
+    const cachedNodes: string[] = [];
     const receipt = await st.executor.run(st.plan, st.registry, st.inputs, {
       credentials: { apiBase: routerConfig.apiBase },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
-        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+        if (result?.output !== undefined) staging.set(id, result.output);
+        if (result?.cached) cachedNodes.push(id);
+        commitRunning(); // statuses stream; outputs stay from last committed snapshot
       },
     });
+
+    // CAS: commit ONLY if the input state is still current
     const current = useEagle.getState();
-    if ((current.workspaceSpec?.revision ?? -1) !== expectedRevision) {
-      addLog('⏳ stale run discarded (workspace moved on)');
+    if (current.inputVersion !== inputVersion) {
+      addLog('\u23f3 stale run discarded (inputs changed mid-run) — snapshot preserved');
       return;
     }
-    // business verification: the workspace's rule components decide — not raw execution success
+
+    // business verification against THIS run's staging outputs
     const resolveValue = (b?: { source: string; ref?: string; value?: unknown }): number => {
       if (!b) return NaN;
       if (b.source === 'literal') return Number(b.value);
       if (b.source === 'input') return Number(current.inputs[b.ref ?? '']);
       const parts = (b.ref ?? '').replace(/^node\./, '').split('.');
-      let cur: unknown = lastNodeOutputs.current.get(parts[0]);
+      let cur: unknown = staging.get(parts[0]);
       for (const seg of parts.slice(1)) {
         if (seg === 'output') continue;
         if (cur && typeof cur === 'object') cur = (cur as Record<string, unknown>)[seg];
@@ -204,11 +227,29 @@ export default function App() {
       const b = resolveValue(c.bindings?.b);
       return { id: c.id, known: !isNaN(a) && !isNaN(b), pass: a >= b };
     });
-    const businessVerified = rules.length === 0 ? true : ruleResults.every((r) => r.known && r.pass);
-    const verified: ExecutionReceipt = { ...receipt, businessVerified };
-    setReceipt(verified);
-    addLog(`${receipt.verified ? '✓ executed' : '⚠ execution incomplete'} · ${businessVerified ? '✓ business constraints verified' : ruleResults.some((r) => !r.known) ? '⚠ rule inputs unknown' : '⚠ business constraint NOT satisfied'} · ${receipt.nodes.length} nodes, ${receipt.nodes.filter((n) => n.cached).length} cached`);
-    await persist(current.workspaceSpec as WorkspaceSpec, verified);
+    const businessVerification: ExecutionSnapshot['businessVerification'] =
+      rules.length === 0 ? 'not-applicable'
+        : ruleResults.every((r) => r.known && r.pass) ? 'passed'
+        : ruleResults.some((r) => r.known) ? 'failed'
+        : 'unknown';
+
+    const executionVerified = receipt.verified;
+    const snapshot: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: expectedRevision, inputVersion, runId,
+      status: executionVerified ? 'completed' : 'failed',
+      inputs: current.inputs,
+      outputs: Object.fromEntries(staging),
+      nodeStatuses: { ...current.nodeStatuses },
+      executionVerified,
+      businessVerification,
+      validationResults: receipt.nodes.flatMap((n) => n.validation),
+      cachedNodes,
+      startedAt, completedAt: Date.now(),
+    };
+    current.commitSnapshot(snapshot);
+    setReceipt({ ...receipt, businessVerified: businessVerification === 'passed' });
+    addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · business constraints ${businessVerification.toUpperCase()} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
+    await persist(current.workspaceSpec as WorkspaceSpec, { ...receipt, businessVerified: businessVerification === 'passed' });
   }, [addLog, setReceipt, setNodeStatus, persist]);
 
   const buildWorkspace = useCallback(async (objectiveOverride?: string) => {
@@ -307,13 +348,14 @@ export default function App() {
 
   const renderContext = useMemo(() => ({
     inputs,
-    nodeOutputs: lastNodeOutputs.current,
-    nodeStatuses,
+    // committed snapshot only — components never read mid-run outputs
+    nodeOutputs: new Map(Object.entries(snapshot?.outputs ?? {})),
+    nodeStatuses: snapshot?.nodeStatuses ?? nodeStatuses,
     receipt,
     onInput: onWorkspaceInput,
     onSearch: runSearch,
     onExport: () => addLog('exported verified scenario'),
-  }), [inputs, nodeStatuses, receipt, onWorkspaceInput, runSearch, addLog]);
+  }), [snapshot, inputs, nodeStatuses, receipt, onWorkspaceInput, runSearch, addLog]);
 
   const restoreSession = useCallback(async (id: string) => {
     const s = await getSession(id);

@@ -138,6 +138,27 @@ export interface ExecutionReceipt {
   businessVerified?: boolean;
 }
 
+/**
+ * Single authoritative execution state. The renderer reads ONLY committed
+ * snapshots — never partial, in-flight DAG outputs (audit: mixed-run race).
+ */
+export interface ExecutionSnapshot {
+  workspaceId: string;
+  revision: number;
+  inputVersion: number;
+  runId: string;
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
+  inputs: Record<string, unknown>;
+  outputs: Record<string, unknown>;
+  nodeStatuses: Record<string, NodeStatus>;
+  executionVerified: boolean;
+  businessVerification: 'passed' | 'failed' | 'unknown' | 'not-applicable';
+  validationResults: ValidationResult[];
+  cachedNodes: string[];
+  startedAt: number;
+  completedAt?: number;
+}
+
 // ─── Workspace (eagle.workspace.v1) ─────────────────────────────────────────
 
 export interface WorkspaceSpec {

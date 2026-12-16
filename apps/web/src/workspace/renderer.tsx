@@ -70,7 +70,7 @@ const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   return (
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Metric')}</div>
-      <div className="eagle-mono mt-1 text-2xl font-semibold text-sky-300">{formatValue(value, comp.props.format as string)}</div>
+      <div className="eagle-mono mt-1 text-2xl font-semibold text-slate-900">{formatValue(value, comp.props.format as string)}</div>
     </div>
   );
 };
@@ -110,7 +110,7 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
             <div className="h-3 flex-1 rounded bg-white/5">
               <div className="h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%` }} />
             </div>
-            <div className="eagle-mono w-16 text-right text-xs text-sky-300">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
+            <div className="eagle-mono w-16 text-right text-xs text-slate-700">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
           </div>
         ))}
         {!data.length && <div className="text-xs text-slate-500">no data</div>}

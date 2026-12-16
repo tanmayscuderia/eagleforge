@@ -5,7 +5,7 @@
 import * as duckdb from '@duckdb/duckdb-wasm';
 
 let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
-let fileRegistered = false;
+const registeredNames = new Set<string>();
 
 async function getDB(): Promise<duckdb.AsyncDuckDB> {
   if (!dbPromise) {
@@ -46,9 +46,9 @@ export async function runSqlOnCsv(csvText: string, sql: string): Promise<Array<R
   const conn = await db.connect();
   try {
     const name = `data_${hash(csvText).slice(0, 12)}.csv`;
-    if (!fileRegistered) {
+    if (!registeredNames.has(name)) {
       await db.registerFileText(name, csvText);
-      fileRegistered = true;
+      registeredNames.add(name);
     }
     await conn.query(`CREATE OR REPLACE TABLE t AS SELECT * FROM read_csv_auto('${name}', header = true);`);
     const result = await conn.query(sql);

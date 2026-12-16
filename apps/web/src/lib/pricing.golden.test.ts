@@ -47,6 +47,29 @@ describe('Eagle DAG pricing goldens (fixtures/pricing.csv)', () => {
     expect(r.grossMargin).toBeCloseTo(20.55, 1);
   });
 
+  it('20% discount → ₹21,965,600 revenue · 18.56% margin · target FAIL (audit-confirmed)', async () => {
+    const r = await runPricing(20);
+    expect(r.discountedRevenue).toBe(21965600);
+    expect(r.grossMargin).toBeCloseTo(18.56, 1);
+  });
+
+  it('rapid concurrent runs never cross-contaminate (race regression)', async () => {
+    const executor = new PlanExecutor(registry);
+    const { rows } = (await registry.invoke('eagle.data.import.v1', { text: PRICING_FIXTURE_CSV }, {
+      workspaceId: 't', sessionId: 't', runId: crypto.randomUUID(), nodeId: 'ingest',
+    })).output as { rows: Array<Record<string, unknown>> };
+    const plan = defaultPricingPlan(1);
+    // fire older (12%) and newer (20%) runs overlapping; each must match its OWN input
+    const [older, newer] = await Promise.all([
+      executor.run(plan, registry, { ...pricingInputs(rows, plan), discount: 12 }),
+      executor.run(plan, registry, { ...pricingInputs(rows, plan), discount: 20 }),
+    ]);
+    const val = (rec: typeof newer, id: string) =>
+      (rec.nodes.find((n) => n.nodeId === id)?.output as { value: number } | undefined)?.value;
+    expect(val(older, 'discountedRevenue')).toBe(24162160);
+    expect(val(newer, 'discountedRevenue')).toBe(21965600);
+  });
+
   it('max discount at 25% margin ≈ 13.13%', async () => {
     const rows = pricingDerived((await (async () => {
       const out = (await registry.invoke('eagle.data.import.v1', { text: PRICING_FIXTURE_CSV }, {
