@@ -1,11 +1,15 @@
 /**
- * DuckDB-WASM — in-browser analytics engine (lazy singleton).
- * Data lives and dies in the browser: registered CSV → read-only SELECT.
+ * DuckDB-WASM — browser analytics layer.
+ *
+ * Datasets: each CSV becomes a persistent `data_<hash12>` table; `t` aliases
+ * the active dataset (back-compat). Workspace-created tables via controlled
+ * CTAS (`CREATE TABLE <name> AS SELECT …`) — everything else stays blocked.
  */
 import * as duckdb from '@duckdb/duckdb-wasm';
 
 let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
-const registeredNames = new Set<string>();
+const registered = new Set<string>();      // dataset hashes present as data_<h> tables
+const createdTables = new Set<string>();    // workspace-created (CTAS) tables
 
 async function getDB(): Promise<duckdb.AsyncDuckDB> {
   if (!dbPromise) {
@@ -24,33 +28,47 @@ async function getDB(): Promise<duckdb.AsyncDuckDB> {
   return dbPromise;
 }
 
-/** Read-only guard: generated SQL may only SELECT from table `t`. */
-const SQL_BLOCKLIST = /\b(insert|update|delete|drop|alter|create|attach|detach|pragma|copy|export)\b/i;
-export function assertReadOnlySql(sql: string): void {
-  const trimmed = sql.trim();
-  if (!/^select\b/i.test(trimmed) && !/^with\b/i.test(trimmed)) {
-    throw Object.assign(new Error('only SELECT/WITH queries are permitted'), { code: 'E_SQL_READONLY', recoverable: false });
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
   }
-  if (SQL_BLOCKLIST.test(trimmed)) {
-    throw Object.assign(new Error('write/DDL statements are not permitted'), { code: 'E_SQL_WRITE', recoverable: false });
-  }
+  return h.toString(16).padStart(8, '0');
 }
 
-/**
- * Run a read-only SQL query over table `t` built from the given CSV text.
- * The table is (re)created per dataset content-hash so multiple files work.
- */
+import { assertSafeSqlPolicy } from './sqlPolicy';
+
+export function assertSafeSql(sql: string): void {
+  assertSafeSqlPolicy(sql, createdTables);
+}
+
+/** Register a CSV as a persistent data_<hash> table + refresh the `t` alias. */
+async function ensureDataset(db: duckdb.AsyncDuckDB, csvText: string): Promise<string> {
+  const h = hash(csvText);
+  const fileName = `data_${h}.csv`;
+  const tableName = `data_${h}`;
+  if (!registered.has(h)) {
+    await db.registerFileText(fileName, csvText);
+    const conn = await db.connect();
+    try {
+      await conn.query(`CREATE OR REPLACE TABLE ${tableName} AS SELECT * FROM read_csv_auto('${fileName}', header = true);`);
+    } finally {
+      await conn.close();
+    }
+    registered.add(h);
+  }
+  return tableName;
+}
+
+/** Run a policy-checked query with table `t` aliased to the given dataset. */
 export async function runSqlOnCsv(csvText: string, sql: string): Promise<Array<Record<string, unknown>>> {
-  assertReadOnlySql(sql);
+  assertSafeSql(sql);
   const db = await getDB();
+  const tableName = await ensureDataset(db, csvText);
   const conn = await db.connect();
   try {
-    const name = `data_${hash(csvText).slice(0, 12)}.csv`;
-    if (!registeredNames.has(name)) {
-      await db.registerFileText(name, csvText);
-      registeredNames.add(name);
-    }
-    await conn.query(`CREATE OR REPLACE TABLE t AS SELECT * FROM read_csv_auto('${name}', header = true);`);
+    await conn.query(`CREATE OR REPLACE TABLE t AS SELECT * FROM ${tableName};`);
     const result = await conn.query(sql);
     return result.toArray().map((row) => {
       const o: Record<string, unknown> = {};
@@ -62,12 +80,24 @@ export async function runSqlOnCsv(csvText: string, sql: string): Promise<Array<R
   }
 }
 
-function hash(text: string): string {
-  // FNV-1a — content hash for cache keys; not cryptographic.
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+/** Create a workspace table from a SELECT (over any registered dataset/table). */
+export async function createTable(name: string, sql: string, activeCsv?: string): Promise<{ name: string }> {
+  assertSafeSql(`CREATE TABLE ${name} AS ${sql}`);
+  const db = await getDB();
+  if (activeCsv) await ensureDataset(db, activeCsv);
+  const conn = await db.connect();
+  try {
+    await conn.query(`CREATE OR REPLACE TABLE ${name} AS ${sql.trim().replace(/;+$/, '')};`);
+  } finally {
+    await conn.close();
   }
-  return h.toString(16);
+  createdTables.add(name.toLowerCase());
+  return { name };
+}
+
+export async function listTables(): Promise<Array<{ name: string; kind: 'dataset' | 'derived' }>> {
+  const tables: Array<{ name: string; kind: 'dataset' | 'derived' }> = [];
+  for (const h of registered) tables.push({ name: `data_${h}`, kind: 'dataset' });
+  for (const n of createdTables) tables.push({ name: n, kind: 'derived' });
+  return tables;
 }
