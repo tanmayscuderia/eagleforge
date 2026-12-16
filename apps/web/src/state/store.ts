@@ -25,6 +25,7 @@ interface EagleState {
   inputs: Record<string, unknown>;
   /** Model availability — honest states only. */
   modelStatus: 'unknown' | 'available' | 'unavailable';
+  pricingRows: Array<Record<string, unknown>>;
   setArea: (a: Area) => void;
   setWorld: (patch: Partial<WorldState>) => void;
   setPlan: (p: ExecutionPlan | null) => void;
@@ -33,6 +34,7 @@ interface EagleState {
   setWorkspaceSpec: (s: WorkspaceSpec | null) => void;
   setInputs: (i: Record<string, unknown>) => void;
   setModelStatus: (s: EagleState['modelStatus']) => void;
+  setPricingRows: (rows: Array<Record<string, unknown>>) => void;
 }
 
 export const useEagle = create<EagleState>((set) => ({
@@ -46,6 +48,7 @@ export const useEagle = create<EagleState>((set) => ({
   workspaceSpec: null,
   inputs: {},
   modelStatus: 'unknown',
+  pricingRows: [],
   setArea: (area) => set({ area }),
   setWorld: (patch) => set((s) => ({ world: { ...s.world, ...patch, revision: s.world.revision + 1 } })),
   setPlan: (plan) => set({ plan }),
@@ -54,6 +57,7 @@ export const useEagle = create<EagleState>((set) => ({
   setWorkspaceSpec: (workspaceSpec) => set({ workspaceSpec }),
   setInputs: (inputs) => set({ inputs }),
   setModelStatus: (modelStatus) => set({ modelStatus }),
+  setPricingRows: (pricingRows) => set({ pricingRows }),
 }));
 
 /** Router config — browser only knows the api base; keys live server-side. */

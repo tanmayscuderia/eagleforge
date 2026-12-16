@@ -132,7 +132,10 @@ export interface ExecutionReceipt {
   /** Model usage attributable to this run (planning + repairs). */
   modelCalls: Array<{ purpose: string; model: string; inputTokens?: number; outputTokens?: number; latencyMs?: number }>;
   validatorsRun: string[];
+  /** Execution-level: every node succeeded. */
   verified: boolean;
+  /** Business-level: workspace rule constraints satisfied. */
+  businessVerified?: boolean;
 }
 
 // ─── Workspace (eagle.workspace.v1) ─────────────────────────────────────────
