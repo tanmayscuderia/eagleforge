@@ -82,7 +82,7 @@ const SliderInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
     <div className="eagle-panel p-4">
       <div className="flex justify-between">
         <span className="eagle-label">{String(comp.props.label ?? 'Input')}</span>
-        <span className="eagle-mono text-sm font-semibold text-sky-300">{value}{String(comp.props.suffix ?? '')}</span>
+        <span className="eagle-mono text-sm font-semibold text-slate-900">{value}{String(comp.props.suffix ?? '')}</span>
       </div>
       <input
         type="range"
@@ -107,7 +107,7 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
       <div className="mt-3 space-y-2">
         {data.slice(0, 10).map((d, i) => (
           <div key={i} className="flex items-center gap-2">
-            <div className="w-28 truncate text-xs text-slate-300">{String(d[labelKey])}</div>
+            <div className="w-28 truncate text-xs text-slate-600">{String(d[labelKey])}</div>
             <div className="h-3 flex-1 rounded bg-white/5">
               <div className="h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%` }} />
             </div>
@@ -132,7 +132,7 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
           <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-white/10 px-2 py-1">{c}</th>)}</tr></thead>
           <tbody>
             {data.slice(0, maxRows).map((row, i) => (
-              <tr key={i} className="text-slate-200">
+              <tr key={i} className="text-slate-700">
                 {cols.map((c) => <td key={c} className="eagle-mono border-b border-white/5 px-2 py-1">{String(row[c])}</td>)}
               </tr>
             ))}
@@ -187,7 +187,7 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
 };
 
 const TextBlock: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp }) => (
-  <div className="eagle-panel p-4 text-sm leading-relaxed text-slate-300">{String(comp.props.text ?? '')}</div>
+  <div className="eagle-panel p-4 text-sm leading-relaxed text-slate-600">{String(comp.props.text ?? '')}</div>
 );
 
 const StatusBadge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
@@ -208,7 +208,7 @@ const DagView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ c
       <div className="eagle-label">{String(comp.props.label ?? 'Execution graph')}</div>
       <div className="mt-2 space-y-1 eagle-mono text-[11px]">
         {entries.length === 0 ? <div className="text-slate-500">no nodes executed</div> : entries.map(([id, st]) => (
-          <div key={id} className="flex gap-2"><span className={color(st)}>■</span><span className="text-slate-300">{id}</span><span className="text-slate-500">{st}</span></div>
+          <div key={id} className="flex gap-2"><span className={color(st)}>■</span><span className="text-slate-600">{id}</span><span className="text-slate-500">{st}</span></div>
         ))}
       </div>
     </div>
@@ -254,7 +254,7 @@ const PieChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
         </svg>
         <div className="space-y-1">
           {data.slice(0, 6).map((d, i) => (
-            <div key={i} className="flex items-center gap-1.5 text-xs text-slate-300">
+            <div key={i} className="flex items-center gap-1.5 text-xs text-slate-600">
               <span className="h-2 w-2 rounded-full" style={{ background: colors[i % colors.length] }} />
               {String(d[labelKey])} <span className="eagle-mono text-slate-500">{Math.round(((Number(d[valueKey]) || 0) / total) * 100)}%</span>
             </div>
@@ -271,7 +271,7 @@ const SelectInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   return (
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Select')}</div>
-      <select className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-slate-200 outline-none"
+      <select className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-slate-700 outline-none"
         value={value} onChange={(e) => ctx.onInput(comp.bindings?.value.ref ?? comp.id, e.target.value)}>
         {options.map((o) => <option key={o}>{o}</option>)}
       </select>
@@ -284,7 +284,7 @@ const CardBox: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ c
   return (
     <div className="eagle-panel p-4">
       {comp.props.title ? <div className="text-sm font-semibold text-slate-100">{String(comp.props.title)}</div> : null}
-      <div className="mt-1 text-sm text-slate-300">{String(body)}</div>
+      <div className="mt-1 text-sm text-slate-600">{String(body)}</div>
       {comp.props.tag ? <div className="mt-2"><span className="eagle-chip bg-sky-500/10 text-sky-300">{String(comp.props.tag)}</span></div> : null}
     </div>
   );
@@ -300,7 +300,7 @@ const ListView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
       <div className="mt-2 space-y-2">
         {data.slice(0, 12).map((row, i) => (
           <div key={i} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
-            <div className="text-sm font-medium text-slate-200">{String(row[titleKey] ?? '—')}</div>
+            <div className="text-sm font-medium text-slate-700">{String(row[titleKey] ?? '—')}</div>
             <div className="mt-0.5 text-xs text-slate-400">{String(row[bodyKey] ?? '')}</div>
           </div>
         ))}
@@ -314,7 +314,7 @@ const SearchInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   const [q, setQ] = React.useState('');
   return (
     <div className="eagle-panel flex items-center gap-2 p-3">
-      <input className="flex-1 bg-transparent text-sm text-slate-200 outline-none" placeholder={String(comp.props.placeholder ?? 'Search documents…')}
+      <input className="flex-1 bg-transparent text-sm text-slate-700 outline-none" placeholder={String(comp.props.placeholder ?? 'Search documents…')}
         value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) ctx.onSearch(q.trim()); }} />
       <button className="eagle-btn eagle-btn-primary" onClick={() => q.trim() && ctx.onSearch(q.trim())}>Search</button>
@@ -334,7 +334,7 @@ const Evidence: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
               <span className="text-xs font-semibold text-sky-300">{String(r['source'] ?? r['title'] ?? `result ${i + 1}`)}</span>
               {r['score'] !== undefined && <span className="eagle-mono text-[11px] text-slate-500">score {Number(r['score']).toFixed(3)}</span>}
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-300">{String(r['snippet'] ?? r['text'] ?? '')}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">{String(r['snippet'] ?? r['text'] ?? '')}</p>
           </div>
         ))}
         {!data.length && <div className="text-xs text-slate-500">no results — index documents via the Eagle gateway first</div>}
@@ -424,8 +424,13 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     <div className="grid grid-cols-12 gap-3">
       {spec.components.map((comp) => {
         const Cmp = REGISTRY[comp.type];
+        const SPAN_CLASS: Record<number, string> = {
+          1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4',
+          5: 'md:col-span-5', 6: 'md:col-span-6', 7: 'md:col-span-7', 8: 'md:col-span-8',
+          9: 'md:col-span-9', 10: 'md:col-span-10', 11: 'md:col-span-11', 12: 'md:col-span-12',
+        };
         return (
-          <div key={comp.id} className={`col-span-12 md:col-span-${Math.min(comp.span, 12)}`}>
+          <div key={comp.id} className={`col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`}>
             {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-slate-500">unknown component: {comp.type}</div>}
           </div>
         );
