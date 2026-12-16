@@ -9,6 +9,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useEagle } from '../state/store';
+import { maxDiscountAtMargin } from '../lib/workflows';
+import { IconWarn } from '../ui/icons';
 
 // minimal Web Speech API typings (Chrome/Edge)
 interface SRAlternative { transcript: string }
@@ -64,6 +66,7 @@ const VoiceContext: React.FC = () => {
         if (r.isFinal) {
           setSegments((s) => [text, ...s].slice(0, 12));
           observe('voice', `Voice context: "${text}"`);
+          applyVoiceIntent(text);
         } else interimText += ` ${text}`;
       }
       setInterim(interimText.trim());
@@ -202,6 +205,56 @@ const ScreenContext: React.FC = () => {
   );
 };
 
+/** Deterministic intent extraction: "change the discount to 18%" → workspace input patch. */
+function applyVoiceIntent(text: string): string | null {
+  const st = useEagle.getState();
+  if (!st.workspaceSpec) return 'no workspace yet — build one from Home first';
+  const applied: string[] = [];
+  const d = text.match(/discount\D{0,16}(\d{1,2})(?!\d)/i);
+  if (d && 'discount' in st.inputs) {
+    const v = Math.max(0, Math.min(30, Number(d[1])));
+    st.setInputs({ ...st.inputs, discount: v });
+    st.requestRecompute();
+    applied.push(`discount = ${v}%`);
+  }
+  const m = text.match(/(?:margin\s*target|target\s*margin)\D{0,16}(\d{1,3})(?!\d)/i);
+  if (m && 'marginTarget' in st.inputs) {
+    const v = Math.max(0, Math.min(60, Number(m[1])));
+    st.setInputs({ ...st.inputs, marginTarget: v });
+    st.requestRecompute();
+    applied.push(`marginTarget = ${v}%`);
+  }
+  if (applied.length) {
+    st.requestRecompute();
+    useEagle.getState().setWorld({}); // bump revision; recompute is running
+    return `applied: ${applied.join(', ')} — recomputed locally (no model call)`;
+  }
+  return null;
+}
+
+const SuggestionCard: React.FC = () => {
+  const { receipt, inputs, setInputs, requestRecompute } = useEagle.getState();
+  const [note, setNote] = useState<string | null>(null);
+  if (receipt?.businessVerified !== false) return null;
+  const rev = Number(inputs.totalListRevenue), cost = Number(inputs.totalCost), target = Number(inputs.marginTarget);
+  const max = maxDiscountAtMargin(rev, cost, target);
+  const apply = () => {
+    setInputs({ ...useEagle.getState().inputs, discount: max });
+    requestRecompute();
+    setNote(`applied discount = ${max}% — margin target now satisfied`);
+  };
+  return (
+    <div className="eagle-panel border-amber-500/40 p-4">
+      <div className="flex items-center gap-2 text-amber-300"><IconWarn size={14} /><span className="text-sm font-semibold">Margin constraint violated by the live context</span></div>
+      <p className="mt-1 text-xs text-slate-400">Maximum compliant discount for the current target: <span className="eagle-mono text-amber-300">{max}%</span></p>
+      <div className="mt-2 flex items-center gap-2">
+        <button className="eagle-btn eagle-btn-primary" onClick={apply}>Apply {max}% discount</button>
+        {note && <span className="text-xs text-emerald-300">{note}</span>}
+      </div>
+    </div>
+  );
+};
+
 const EagleLens: React.FC = () => {
   const world = useEagle((s) => s.world);
   const recent = world.observations.filter((o) => o.kind === 'voice' || o.kind === 'screen').slice(0, 6);
@@ -215,8 +268,9 @@ const EagleLens: React.FC = () => {
         <VoiceContext />
         <ScreenContext />
       </div>
+      <SuggestionCard />
       <div className="eagle-panel p-4">
-        <div className="text-xs uppercase tracking-wider text-slate-400">Latest observations (world state)</div>
+        <div className="eagle-label">Latest observations (world state)</div>
         {recent.length === 0 ? <div className="mt-2 text-xs text-slate-500">no live observations yet</div> : (
           <div className="mt-2 space-y-1 text-xs">
             {recent.map((o) => (

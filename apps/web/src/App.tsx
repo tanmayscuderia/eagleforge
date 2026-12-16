@@ -9,12 +9,15 @@ import { useEagle, routerConfig } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
   pricingInputs, modelComposition, validateComposition,
+  genericAnalysisPlan, genericWorkspaceSpec, genericDerived, detectShape, pickColumns,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
 import { compile as compileWorld } from '@eagle/context-fabric';
 import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt, IconCheck } from './ui/icons';
+import { sqlCapability } from './lib/sqlCapability';
+import { profileTable } from '@eagle/capability-registry';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -39,7 +42,7 @@ export default function App() {
   const {
     area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
     receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
-    setPlan, setNodeStatus, executor, setPricingRows,
+    setPlan, setNodeStatus, executor, setPricingRows, setPricingCsvText, recomputeTick, requestRecompute, nodeStatuses,
   } = useEagle();
 
   const [objective, setObjective] = useState('Build an enterprise pricing calculator with a minimum margin of 25%');
@@ -47,7 +50,7 @@ export default function App() {
   const [log, setLog] = useState<string[]>([]);
   const addLog = useCallback((l: string) => setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 40)), []);
 
-  useMemo(() => registry.registerBuiltins(), [registry]);
+  useMemo(() => { registry.registerBuiltins(); registry.register(sqlCapability); }, [registry]);
 
   const lastNodeOutputs = useRef(new Map<string, unknown>());
   const revisionRef = useRef(0); // guards stale runs from committing
@@ -58,6 +61,7 @@ export default function App() {
       addLog(`ingesting ${name}…`);
       const { rows, summary } = await ingestCsv(name, text, registry);
       setPricingRows(rows);
+      setPricingCsvText(text);
       addLog(`✓ ${summary}`);
       setWorld({
         artifacts: [{ id: crypto.randomUUID(), kind: 'table', name, byteSize: new Blob([text]).size }],
@@ -66,7 +70,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [registry, setWorld, addLog, setPricingRows]);
+  }, [registry, setWorld, addLog, setPricingRows, setPricingCsvText]);
 
   const onFile = useCallback(async (file: File) => {
     await ingest(file.name, await file.text());
@@ -93,10 +97,11 @@ export default function App() {
       return;
     }
     // business verification: the workspace's rule components decide — not raw execution success
-    const resolveValue = (b?: { source: string; ref: string }): number => {
+    const resolveValue = (b?: { source: string; ref?: string; value?: unknown }): number => {
       if (!b) return NaN;
-      if (b.source === 'input') return Number(current.inputs[b.ref]);
-      const parts = b.ref.replace(/^node\./, '').split('.');
+      if (b.source === 'literal') return Number(b.value);
+      if (b.source === 'input') return Number(current.inputs[b.ref ?? '']);
+      const parts = (b.ref ?? '').replace(/^node\./, '').split('.');
       let cur: unknown = lastNodeOutputs.current.get(parts[0]);
       for (const seg of parts.slice(1)) {
         if (seg === 'output') continue;
@@ -133,6 +138,8 @@ export default function App() {
       addLog('asking Fireworks for a validated composition\u2026');
       const capLines = caps.map((c) => `${c.id} \u2014 ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`);
       const profileSummary = `table with ${rows.length} rows; columns: ${Object.keys(rows[0]).join(', ')}`;
+      const profile = profileTable(rows);
+      const shape = detectShape(profile);
       const { composition, servedModel } = await modelComposition(objectiveTextFor(compiled), capLines, profileSummary);
 
       let plan: import('@eagle/contracts').ExecutionPlan;
@@ -145,19 +152,33 @@ export default function App() {
           spec = { ...composition.workspace, revision: revisionRef.current };
           setModelStatus('available');
           addLog(`\u2713 composition validated (served by ${servedModel}) \u2014 executing\u2026`);
-        } else {
-          addLog(`\u26a0 model composition rejected (${v.errors.slice(0, 2).join('; ')}) \u2014 deterministic fallback`);
+        } else if (shape === 'pricing') {
           revisionRef.current += 1;
           plan = defaultPricingPlan(revisionRef.current);
           spec = pricingWorkspaceSpec(revisionRef.current);
-          setModelStatus('unavailable');
+          setModelStatus(servedModel ? 'available' : 'unavailable');
+          addLog('\u26a0 composition unusable \u2014 deterministic pricing fallback (labeled)');
+        } else {
+          revisionRef.current += 1;
+          const picks = pickColumns(profile);
+          plan = genericAnalysisPlan(revisionRef.current, profile, st.pricingCsvText);
+          spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn);
+          setModelStatus(servedModel ? 'available' : 'unavailable');
+          addLog(`\u26a0 generic analytics fallback for this dataset (${picks.groupBy} × ${picks.valueColumn})`);
         }
       } else {
-        addLog('\u26a0 model unavailable \u2014 deterministic fallback plan (labeled)');
         setModelStatus('unavailable');
         revisionRef.current += 1;
-        plan = defaultPricingPlan(revisionRef.current);
-        spec = pricingWorkspaceSpec(revisionRef.current);
+        if (shape === 'pricing') {
+          plan = defaultPricingPlan(revisionRef.current);
+          spec = pricingWorkspaceSpec(revisionRef.current);
+          addLog('\u26a0 model unavailable \u2014 deterministic pricing fallback (labeled)');
+        } else {
+          const picks = pickColumns(profile);
+          plan = genericAnalysisPlan(revisionRef.current, profile, st.pricingCsvText);
+          spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn);
+          addLog(`\u26a0 model unavailable \u2014 deterministic generic analytics (${picks.groupBy} \u00d7 ${picks.valueColumn})`);
+        }
       }
 
       setPlan(plan);
@@ -179,6 +200,7 @@ export default function App() {
   const renderContext = useMemo(() => ({
     inputs,
     nodeOutputs: lastNodeOutputs.current,
+    nodeStatuses,
     receipt,
     onInput: onWorkspaceInput,
     onExport: () => addLog('exported verified scenario'),

@@ -166,7 +166,7 @@ export interface WorkspaceComponent {
   span: number;
   props: Record<string, unknown>;
   /** Bindings resolve against node outputs and user inputs. */
-  bindings?: Record<string, { source: 'node' | 'input'; ref: string }>;
+  bindings?: Record<string, { source: 'node' | 'input' | 'literal'; ref?: string; value?: unknown }>;
   actions?: { change?: string; click?: string };
 }
 

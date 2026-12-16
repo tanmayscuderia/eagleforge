@@ -231,9 +231,9 @@ export function validateComposition(
     if (!ALLOWED_TYPES.has(c.type)) errors.push(`workspace: unknown component type '${c.type}'`);
     for (const b of Object.values(c.bindings ?? {})) {
       if (b.source === 'node') {
-        const target = b.ref.replace(/^node\./, '').split('.')[0];
+        const target = (b.ref ?? '').replace(/^node\./, '').split('.')[0];
         if (!ids.has(target)) errors.push(`component ${c.id}: binding references unknown node '${target}'`);
-      } else if (b.source === 'input' && !(b.ref in comp.plan.inputs)) {
+      } else if (b.source === 'input' && !((b.ref ?? '') in comp.plan.inputs)) {
         errors.push(`component ${c.id}: binding references unknown input '${b.ref}'`);
       }
     }
@@ -254,4 +254,75 @@ function detectCycleShallow(nodes: Array<{ id: string; dependencies: string[] }>
     return false;
   };
   return nodes.some((n) => visit(n.id));
+}
+
+// ─── Arbitrary-CSV support (definition of done: unfamiliar dataset → app) ──
+
+export interface ColumnProfile { name: string; type: 'number' | 'string' }
+
+export function detectShape(profile: { columns: Array<{ name: string; type: string }> }): 'pricing' | 'generic' {
+  const names = new Set(profile.columns.map((c) => c.name));
+  return ['list_price_inr', 'unit_cost_inr', 'monthly_units'].every((c) => names.has(c)) ? 'pricing' : 'generic';
+}
+
+export function genericDerived(rows: Array<Record<string, unknown>>): Record<string, unknown> {
+  return { rows, totalRows: rows.length };
+}
+
+/** Pick group-by (first string col) + value (first numeric col) from a profile. */
+export function pickColumns(profile: { columns: Array<{ name: string; type: string }> }): { groupBy: string; valueColumn: string } {
+  const stringCol = profile.columns.find((c) => c.type === 'string') ?? profile.columns[0];
+  const numericCol = profile.columns.find((c) => c.type === 'number' && c.name !== stringCol?.name)
+    ?? profile.columns.find((c) => c.name !== stringCol?.name) ?? profile.columns[0];
+  return { groupBy: stringCol.name, valueColumn: numericCol.name };
+}
+
+/** A generic analytics plan for ANY tabular dataset — same runtime, different app. */
+export function genericAnalysisPlan(
+  revision: number,
+  profile: { columns: Array<{ name: string; type: string }> },
+  csvText: string,
+): ExecutionPlan {
+  const { groupBy, valueColumn } = pickColumns(profile);
+  return {
+    planId: crypto.randomUUID(),
+    workspaceId: 'analytics-studio',
+    revision,
+    inputs: {
+      csvText: { type: 'string', value: csvText, label: 'Dataset' },
+      limit: { type: 'number', value: 10, min: 3, max: 25, label: 'Rows shown' },
+    },
+    nodes: [
+      {
+        id: 'sqlBreakdown',
+        capabilityId: 'eagle.data.sql.v1',
+        dependencies: [],
+        validators: [],
+        input: {
+          csvText: { source: 'input', ref: 'csvText' },
+          sql: { source: 'literal', value: `SELECT ${JSON.stringify(groupBy).replace(/"/g, '"')} AS category, COUNT(*) AS records, ROUND(SUM(TRY_CAST(${JSON.stringify(valueColumn).replace(/"/g, '"')} AS DOUBLE)), 2) AS total_${valueColumn.replace(/[^a-z0-9]/gi, '_')} FROM t GROUP BY 1 ORDER BY 2 DESC` },
+        },
+        timeoutMs: 30000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+        params: { groupBy, valueColumn },
+      },
+    ],
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function genericWorkspaceSpec(revision: number, groupBy: string, valueColumn: string): WorkspaceSpec {
+  return {
+    schema: 'eagle.workspace.v1',
+    revision,
+    title: 'Analytics Studio',
+    layout: { type: 'grid', columns: 12 },
+    components: [
+      { id: 'totalRows', type: 'metric', span: 4, props: { label: 'Rows ingested', format: 'default' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
+      { id: 'groupCol', type: 'badge', span: 4, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
+      { id: 'valueCol', type: 'badge', span: 4, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
+      { id: 'breakdown', type: 'barchart', span: 6, props: { label: `Total ${valueColumn} by ${groupBy}`, labelKey: groupBy, valueKey: `total_${valueColumn.replace(/[^a-z0-9]/gi, '_')}` }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'table', type: 'table', span: 6, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'export', type: 'export', span: 12, props: { label: 'Export analysis (JSON)' } },
+    ],
+  };
 }

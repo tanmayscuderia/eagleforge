@@ -12,15 +12,17 @@ import { IconCheck, IconWarn, IconExport } from '../ui/icons';
 export interface RenderContext {
   inputs: Record<string, unknown>;
   nodeOutputs: Map<string, unknown>;
+  nodeStatuses: Record<string, string>;
   receipt: { verified: boolean; nodes: ExecutionResult[] } | null;
   onInput: (key: string, value: unknown) => void;
   onExport: () => void;
 }
 
-function resolveBinding(ctx: RenderContext, b?: { source: 'node' | 'input'; ref: string }): unknown {
+function resolveBinding(ctx: RenderContext, b?: { source: 'node' | 'input' | 'literal'; ref?: string; value?: unknown }): unknown {
   if (!b) return undefined;
-  if (b.source === 'input') return ctx.inputs[b.ref];
-  const parts = b.ref.replace(/^node\./, '').split('.');
+  if (b.source === 'literal') return b.value;
+  if (b.source === 'input') return ctx.inputs[b.ref ?? ''];
+  const parts = (b.ref ?? '').replace(/^node\./, '').split('.');
   let cursor: unknown = ctx.nodeOutputs.get(parts[0]);
   for (const seg of parts.slice(1)) {
     if (seg === 'output') continue;
@@ -151,6 +153,35 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
   );
 };
 
+const TextBlock: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp }) => (
+  <div className="eagle-panel p-4 text-sm leading-relaxed text-slate-300">{String(comp.props.text ?? '')}</div>
+);
+
+const StatusBadge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const value = resolveBinding(ctx, comp.bindings?.value) ?? comp.props.value;
+  return (
+    <div className="eagle-panel flex items-center justify-between p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Status')}</div>
+      <span className="eagle-mono rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs text-sky-300">{String(value ?? '—')}</span>
+    </div>
+  );
+};
+
+const DagView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const entries = Object.entries(ctx.nodeStatuses);
+  const color = (s: string) => (s === 'succeeded' ? 'text-emerald-400' : s === 'failed' ? 'text-red-400' : s === 'running' ? 'text-sky-300' : 'text-slate-500');
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Execution graph')}</div>
+      <div className="mt-2 space-y-1 eagle-mono text-[11px]">
+        {entries.length === 0 ? <div className="text-slate-500">no nodes executed</div> : entries.map(([id, st]) => (
+          <div key={id} className="flex gap-2"><span className={color(st)}>■</span><span className="text-slate-300">{id}</span><span className="text-slate-500">{st}</span></div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>> = {
   metric: MetricCard,
   slider: SliderInput,
@@ -158,6 +189,9 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   table: DataTable,
   rulecheck: RuleCheck,
   export: ExportButton,
+  text: TextBlock,
+  badge: StatusBadge,
+  dagview: DagView,
 };
 
 export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext }> = ({ spec, ctx }) => (
