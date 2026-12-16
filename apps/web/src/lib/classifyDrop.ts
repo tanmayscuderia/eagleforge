@@ -14,7 +14,7 @@ const add = (fam: DropFamily, exts: string) => { for (const e of exts.split(' ')
 
 add('table', 'csv tsv xls xlsx xlsm xlsb ods numbers parquet arrow avro orc feather pkl rds dta sav sas7bdt prn');
 add('document', 'pdf doc docx docm dotx odt rtf txt md markdown html htm xhtml xml adoc org rst tex texi pages wpd wp abc odt mes msg eml emlx ics vcf ipynb');
-add('money-doc', 'qif ofx ofc qbo qbx csv cnv sta mt940 rba en9');
+add('money-doc', 'qif ofx ofc qbo qbx cnv sta mt940 rba en9');
 add('presentation', 'ppt pptx pptm potx odp key thmx ppam sldx');
 add('ebook', 'epub mobi azw azw3 azw4 fb2 fbz cbr cbz cb7 cba cbc cbr lit prc lrf');
 add('image', 'jpg jpeg jpe jfif png gif webp bmp dip ico cur tif tiff heic heif avif svg svgz psd psb ai eps epsi ind indd idml xcf cr2 cr3 nef arw dng rw2 orf raw hdr pic pct skitch');
@@ -38,6 +38,7 @@ export interface DropBrief {
   intent: string;
   plannedActions: string[];
   moneyHint: boolean;
+  suggestedObjective: string;
 }
 
 const PARSEABLE: Partial<Record<DropFamily, boolean>> = {
@@ -82,14 +83,17 @@ export function classifyDrop(names: string[]): DropBrief {
   let suggestedStudio = 'document';
   let intent = 'Documents in — content, structure and key passages extracted.';
   let plannedActions = ['Extract text and structure', 'Surface key passages', 'Export as JSON'];
+  let suggestedObjective = 'Analyze these documents — key content, structure and takeaways.';
 
   if (has('table')) {
     suggestedStudio = 'analytics';
     intent = 'Tables in — grouped metrics, charts and SQL on top.';
+    suggestedObjective = 'Analyze this table — group by the most meaningful dimension, aggregate the key numbers and chart them.';
     plannedActions = ['Profile rows and columns', 'Group by the meaningful dimension', 'Chart + aggregated table', 'SQL over the dataset'];
   } else if (moneyHint && (has('document') || has('money-doc'))) {
     suggestedStudio = 'document-money';
     intent = 'Money documents in — totals, vendors and a spend timeline.';
+    suggestedObjective = 'Analyze these money documents — totals, vendors and a timeline of amounts.';
     plannedActions = ['Extract totals and dates', 'Vendor breakdown', 'Spend timeline', 'Export the ledger'];
   } else if (has('image') && !has('document')) {
     suggestedStudio = 'media';
@@ -107,5 +111,5 @@ export function classifyDrop(names: string[]): DropBrief {
   if (has('unknown') && families[0]?.family === 'unknown') {
     intent = 'These formats are detected but have no local parser — honest refusal, nothing crashes.';
   }
-  return { total, families, suggestedStudio, intent, plannedActions, moneyHint };
+  return { total, families, suggestedStudio, intent, plannedActions, moneyHint, suggestedObjective };
 }

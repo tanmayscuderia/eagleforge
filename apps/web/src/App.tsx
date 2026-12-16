@@ -817,7 +817,11 @@ export default function App() {
 
   const routeDropped = useCallback(async (incoming: File[]): Promise<void> => {
     const files = dedupeFiles(incoming); // dt.files AND webkitGetAsEntry double-collect
-    setDropBrief(classifyDrop(files.map((f) => f.name))); // instant — the UI knows before parsing starts
+    const brief = classifyDrop(files.map((f) => f.name));
+    setDropBrief(brief); // instant — the UI knows before parsing starts
+    // a stale objective (sample default or empty) must not drive the wrong composition
+    const stale = !objective.trim() || objective.trim() === 'Build an enterprise pricing calculator with a minimum margin of 25%';
+    if (stale && brief.suggestedObjective) setObjective(brief.suggestedObjective);
     const decided: Array<{ file: File; kind: FileKind }> = [];
     for (const f of files) decided.push({ file: f, kind: await detectKind(f) });
 
@@ -1365,8 +1369,15 @@ export default function App() {
                       ))}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        className="eagle-chip bg-[var(--accent-soft)] text-[var(--accent)] hover:text-ink"
+                        title="Set this as the objective"
+                        onClick={() => setObjective(dropBrief.suggestedObjective)}
+                      >
+                        ✎ {dropBrief.suggestedObjective}
+                      </button>
                       {dropBrief.plannedActions.map((a) => (
-                        <span key={a} className="eagle-chip bg-[var(--accent-soft)] text-[var(--accent)]">{a}</span>
+                        <span key={a} className="eagle-chip bg-[var(--chip)] text-muted">{a}</span>
                       ))}
                     </div>
                   </div>
