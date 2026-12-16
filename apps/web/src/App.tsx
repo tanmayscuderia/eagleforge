@@ -198,7 +198,7 @@ export default function App() {
       executionVerified: false, businessVerification: 'unknown',
       validationResults: [], cachedNodes: [], startedAt,
     };
-    commitSnapshot(runningSnap, { inputVersion, revision: expectedRevision, runId });
+    commitSnapshot(runningSnap, { inputVersion, revision: plan.revision, runId });
 
     const staging = new Map<string, unknown>();
     const cachedNodes: string[] = [];
