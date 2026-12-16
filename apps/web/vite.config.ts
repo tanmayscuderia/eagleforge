@@ -30,11 +30,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/eagleforge/api': 'http://127.0.0.1:8787' },
+    proxy: { '/eagleforge/api': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/eagleforge\/api/, '') } },
   },
   preview: {
     port: 4173,
-    proxy: {}, // no API server in CI preview — tests run fully local
+    // Same proxy as dev: CI has no API on 8787 (calls fail → deterministic
+    // fallback, unchanged), while local runs reach the real API for LLM tiers.
+    proxy: { '/eagleforge/api': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/eagleforge\/api/, '') } },
   },
   test: {
     server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },

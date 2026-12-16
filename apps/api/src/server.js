@@ -132,7 +132,11 @@ const server = http.createServer(async (req, res) => {
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > MAX_BODY) { json(res, 413, { error: { message: 'request too large' } }); return; }
+        if (size > MAX_BODY) {
+          req.resume(); // drain — an unanswered body hangs the client fetch
+          json(res, 413, { error: { message: 'request too large' } });
+          return;
+        }
         raw += chunk;
       }
       try { body = JSON.parse(raw); } catch { json(res, 400, { error: { message: 'invalid JSON' } }); return; }

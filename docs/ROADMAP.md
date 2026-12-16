@@ -64,7 +64,9 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [x] Provider-aware auto lanes — z.ai slots route GLM-5.x (fast → 5.3-Flash · compose → 5.3 · verify/repair/vision → 5.4); routed() honors pin + provider
 - [x] Vision describe on image ingest (client-side downscale → GLM-5.4 → bullets in Image Studio)
 - [x] User-journey suite on the private corpus: 9 journeys incl. PII canary (identity values never in model requests), prompt-injection-as-data, voice intent via stubbed SpeechRecognition
-- [x] Opt-in LLM tier (E2E_LLM=1 + ZAI_KEY): real catalog, 5.3-flash vs 5.4 architect receipts, vision, invoice composition
+- [x] Opt-in LLM tier (E2E_LLM=1 + ZAI_KEY): real catalog, 5.3-flash vs 5.4 architect receipts, vision
+- [ ] Document-context composition — drop invoices/loan docs → "analyze my spend"
+      (today buildWorkspace requires a table; documents route to studios only)
 - [ ] Model eval A–F matrix run (docs/EVALUATION-METHODOLOGY.md)
 - [ ] Standard vs Ultra-fast serving-mode benchmark
 - [ ] ModelCallReceipt telemetry → receipts

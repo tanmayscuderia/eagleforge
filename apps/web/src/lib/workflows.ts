@@ -168,7 +168,7 @@ export async function modelComposition(
       plan: ExecutionPlan;
       workspace: WorkspaceSpec;
     }>(
-      { apiBase: routerConfig.apiBase },
+      routerConfig, // full config: apiBase + provider + pin + key
       { taskType: 'compose_ui', complexity: 'medium', requiresVision: false, requiresTools: false, inputTokenBudget: 2400, outputTokenBudget: 1800, sessionId: 'eagleforge' },
       [
         {
@@ -411,12 +411,25 @@ export function genericWorkspaceSpec(
 /** Vision: downscale an image client-side (privacy + body cap) and describe it via the model. */
 export async function fileToDownscaledDataUrl(file: File, max = 1024, quality = 0.75): Promise<string> {
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(bmp.width * scale));
-  c.height = Math.max(1, Math.round(bmp.height * scale));
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', quality);
+  const draw = (side: number, q: number): string => {
+    const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * scale));
+    c.height = Math.max(1, Math.round(bmp.height * scale));
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  };
+  // Byte budget: the proxy caps bodies at 256 KB — stay comfortably under it.
+  const BUDGET = 180_000;
+  let side = max, q = quality;
+  let dataUrl = draw(side, q);
+  let guard = 0;
+  while (dataUrl.length > BUDGET && guard++ < 6) {
+    if (q > 0.4) q -= 0.15;
+    else side = Math.round(side * 0.7);
+    dataUrl = draw(side, q);
+  }
+  return dataUrl;
 }
 
 export async function describeImage(dataUrl: string, prompt?: string): Promise<{ bullets: string[]; servedModel: string | null; modelLatencyMs?: number }> {
@@ -424,7 +437,7 @@ export async function describeImage(dataUrl: string, prompt?: string): Promise<{
   const t0 = performance.now();
   try {
     const outcome = await routed<{ bullets?: string[]; description?: string }>(
-      { apiBase: routerConfig.apiBase },
+      routerConfig, // full config: apiBase + provider + pin + key
       { taskType: 'describe_image', complexity: 'high', requiresVision: true, requiresTools: false, inputTokenBudget: 1600, outputTokenBudget: 400, sessionId: 'eagleforge' },
       [{ role: 'user', content: [
           { type: 'image_url', image_url: { url: dataUrl } },
@@ -432,8 +445,26 @@ export async function describeImage(dataUrl: string, prompt?: string): Promise<{
         ] }],
       { purpose: 'describe_image' },
     );
-    const d = outcome.data;
-    const bullets = d?.bullets?.length ? d.bullets : d?.description ? [d.description] : [];
+    // routed() returns the raw content string unless jsonSchemaHint is set —
+    // parse it ourselves: JSON {bullets}, JSON {description}, or plain lines.
+    const rawOut: unknown = outcome.data;
+    const raw = typeof rawOut === 'string' ? rawOut : '';
+    let bullets: string[] = [];
+    const asObj = typeof rawOut === 'object' && rawOut ? (rawOut as { bullets?: string[]; description?: string }) : null;
+    if (asObj?.bullets?.length) bullets = asObj.bullets;
+    else if (asObj?.description) bullets = [asObj.description];
+    else if (raw) {
+      try {
+        const j = JSON.parse(raw) as { bullets?: string[]; description?: string };
+        bullets = j?.bullets?.length ? j.bullets : j?.description ? [j.description] : [];
+      } catch {
+        bullets = (raw as string)
+          .split('\n')
+          .map((l: string) => l.replace(/^[-•*\d.\s]+/, '').trim())
+          .filter((l: string) => l.length > 8)
+          .slice(0, 4);
+      }
+    }
     return { bullets, servedModel: outcome.servedModel, modelLatencyMs: Math.round(performance.now() - t0) };
   } catch {
     return { bullets: [], servedModel: null };
