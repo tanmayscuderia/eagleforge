@@ -11,7 +11,7 @@ const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, i
 
 test('home loads with the studio shell', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByText('What are we working on today?')).toBeVisible();
+  await expect(page.getByText(/what are we working on/i)).toBeVisible();
   await expect(page.getByText('Build workspace')).toBeVisible();
 });
 
@@ -35,7 +35,9 @@ test('slider change recomputes and flips the constraint badge', async ({ page })
   const slider = page.locator('input[type=range]').first();
   await slider.fill('20');
   await expect(page.getByText('CONSTRAINT FAILED').first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('BELOW TARGET')).toBeVisible();
+  await expect(page.getByText('⚠ FAIL').first()).toBeVisible();
+  // dynamic feedback: metric delta chip vs the previous committed snapshot
+  await expect(page.locator('.eagle-delta').first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('session restores after reload without rebuilding', async ({ page }) => {
@@ -148,7 +150,7 @@ test('EXE upload → honest refusal, no crash', async ({ page }) => {
     buffer: Buffer.from('MZ' + 'x'.repeat(64)),
   }]);
   await expect(page.getByText('no supported files found').first()).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText('What are we working on today?')).toBeVisible();
+  await expect(page.getByText(/what are we working on/i)).toBeVisible();
 });
 
 test('Parquet upload → analytics studio', async ({ page }) => {
@@ -184,5 +186,23 @@ test('Scanned PDF (image-only) → local OCR extraction', async ({ page }) => {
   await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/\[ocr\]/).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/EAGLEFORGE/i).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('bento canvas: trust rings, dark hero, collapse override', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try sample data' }).click();
+  await page.getByRole('button', { name: 'Build workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  // bento hierarchy: a dark hero card and the four trust rings
+  await expect(page.locator('.eagle-hero').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Execution')).toBeVisible();
+  await expect(page.getByText('Cache')).toBeVisible();
+  // manual override: collapsing a card hides its body, keeps its header
+  const discount = page.getByText('Customer discount', { exact: true }).first();
+  const chevron = page.locator('.eagle-collapse').first();
+  await chevron.click();
+  await expect(page.getByText('Execution')).toBeHidden({ timeout: 5_000 });
+  await chevron.click();
+  await expect(page.getByText('Execution')).toBeVisible({ timeout: 5_000 });
 });
 

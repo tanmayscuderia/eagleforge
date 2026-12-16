@@ -131,13 +131,14 @@ export function pricingWorkspaceSpec(revision: number): WorkspaceSpec {
     title: 'Enterprise Pricing Studio',
     layout: { type: 'grid', columns: 12 },
     components: [
-      { id: 'discount', type: 'slider', span: 4, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%' }, bindings: { value: { source: 'input', ref: 'discount' } }, actions: { change: 'workspace.update_input' } },
-      { id: 'marginTarget', type: 'slider', span: 4, props: { label: 'Margin target', min: 0, max: 60, suffix: '%' }, bindings: { value: { source: 'input', ref: 'marginTarget' } }, actions: { change: 'workspace.update_input' } },
-      { id: 'rule', type: 'rulecheck', span: 4, props: { label: 'Margin ≥ target' }, bindings: { a: { source: 'node', ref: 'node.grossMargin.output.value' }, b: { source: 'input', ref: 'marginTarget' } } },
-      { id: 'listRev', type: 'metric', span: 3, props: { label: 'List revenue (monthly)', format: 'currency-inr' }, bindings: { value: { source: 'input', ref: 'totalListRevenue' } } },
-      { id: 'discRev', type: 'metric', span: 3, props: { label: 'Discounted revenue', format: 'currency-inr' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
-      { id: 'grossProfit', type: 'metric', span: 3, props: { label: 'Gross profit', format: 'currency-inr' }, bindings: { value: { source: 'node', ref: 'node.grossProfit.output.value' } } },
-      { id: 'grossMargin', type: 'metric', span: 3, props: { label: 'Gross margin', format: 'percent' }, bindings: { value: { source: 'node', ref: 'node.grossMargin.output.value' } } },
+      { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust — every ring is computed from the committed snapshot' }, bindings: {} },
+      { id: 'discount', type: 'slider', span: 3, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%' }, bindings: { value: { source: 'input', ref: 'discount' } }, actions: { change: 'workspace.update_input' } },
+      { id: 'marginTarget', type: 'slider', span: 3, props: { label: 'Margin target', min: 0, max: 60, suffix: '%' }, bindings: { value: { source: 'input', ref: 'marginTarget' } }, actions: { change: 'workspace.update_input' } },
+      { id: 'rule', type: 'rulecheck', span: 3, props: { label: 'Margin ≥ target' }, bindings: { a: { source: 'node', ref: 'node.grossMargin.output.value' }, b: { source: 'input', ref: 'marginTarget' } } },
+      { id: 'listRev', type: 'metric', span: 3, props: { label: 'List revenue (monthly)', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'input', ref: 'totalListRevenue' } } },
+      { id: 'discRev', type: 'metric', span: 6, props: { label: 'Discounted revenue', format: 'currency-inr', prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
+      { id: 'grossProfit', type: 'metric', span: 3, props: { label: 'Gross profit', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossProfit.output.value' } } },
+      { id: 'grossMargin', type: 'metric', span: 3, props: { label: 'Gross margin', format: 'percent', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossMargin.output.value' } } },
       { id: 'byCategory', type: 'barchart', span: 6, props: { label: 'Monthly units by category', labelKey: 'category', valueKey: 'sum_monthly_units' }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
       { id: 'table', type: 'table', span: 6, props: { label: 'Grouped data', maxRows: 8 }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export verified scenario (JSON)' } },
@@ -203,7 +204,7 @@ export function validateComposition(
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
   const ids = new Set<string>();
-  const ALLOWED_TYPES = new Set(['metric', 'slider', 'select', 'table', 'barchart', 'rulecheck', 'badge', 'text', 'dagview', 'export']);
+  const ALLOWED_TYPES = new Set(['metric', 'slider', 'select', 'table', 'barchart', 'rulecheck', 'badge', 'text', 'dagview', 'export', 'trustgauge']);
 
   for (const n of comp.plan.nodes) {
     if (ids.has(n.id)) errors.push(`duplicate node id: ${n.id}`);
@@ -344,10 +345,11 @@ export function genericWorkspaceSpec(revision: number, groupBy: string, valueCol
     title: 'Analytics Studio',
     layout: { type: 'grid', columns: 12 },
     components: [
-      { id: 'totalRows', type: 'metric', span: 4, props: { label: 'Rows ingested', format: 'default' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
+      { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust' }, bindings: {} },
+      { id: 'totalRows', type: 'metric', span: 4, props: { label: 'Rows ingested', format: 'default', prominence: 'compact' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
       { id: 'groupCol', type: 'badge', span: 4, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
       { id: 'valueCol', type: 'badge', span: 4, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
-      { id: 'breakdown', type: 'barchart', span: 6, props: { label: `${op === 'avg' ? 'Average' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'breakdown', type: 'barchart', span: 6, props: { label: `${op === 'avg' ? 'Average' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias, prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'table', type: 'table', span: 6, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export analysis (JSON)' } },
     ],
