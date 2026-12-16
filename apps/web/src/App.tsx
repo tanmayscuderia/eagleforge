@@ -1062,7 +1062,7 @@ export default function App() {
           >
             ✦ AI · {modelStatus === 'available'
               ? (modelSettingsUi.mode === 'pinned' ? `${shortModel(modelSettingsUi.pinnedModel)} · ${modelSettingsUi.activeSlot}` : `auto · ${modelSettingsUi.activeSlot}`)
-              : modelStatus === 'unavailable' ? 'key rejected' : 'off — add a key'}
+              : modelStatus === 'unavailable' ? 'deterministic fallback' : 'off — add a key'}
           </button>
           <button
             className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
@@ -1336,7 +1336,7 @@ export default function App() {
                 {traceOpen && (!snapshot ? (
                   <div className="mt-2 text-xs text-muted">no runs yet — build a workspace from Home</div>
                 ) : (
-                  <div className="mt-3 space-y-1 font-mono text-xs">
+                  <div className="mt-3 space-y-1 overflow-hidden font-mono text-[10px] leading-relaxed">
                     <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
                       business constraints: {snapshot.businessVerification.toUpperCase()}
                     </div>
@@ -1349,11 +1349,15 @@ export default function App() {
                       </div>
                     )}
                     {receipt?.nodes.map((n) => (
-                      <div key={n.nodeId} className="flex items-center gap-2">
-                        <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
-                        <span className="text-ink-2">{n.nodeId}</span>
-                        <span className="text-muted">{n.durationMs}ms{n.cached ? ' (cached)' : ''}</span>
-                        {n.validation.map((v) => <span key={v.validator} className="text-muted">[{v.validator}: {v.valid ? 'ok' : 'FAIL'}]</span>)}
+                      <div key={n.nodeId} className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
+                          <span className="truncate text-ink-2">{n.nodeId}</span>
+                          <span className="shrink-0 text-muted">{n.durationMs}ms{n.cached ? ' ·c' : ''}</span>
+                        </div>
+                        {n.validation.some((v) => !v.valid) && (
+                          <div className="pl-4 text-red-500">{n.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
+                        )}
                       </div>
                     ))}
                   </div>
