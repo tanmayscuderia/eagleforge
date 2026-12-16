@@ -748,6 +748,8 @@ export default function App() {
     const videos = ok.filter((d) => d.kind === 'video');
     const images = ok.filter((d) => d.kind === 'image');
     const archives = ok.filter((d) => d.kind === 'zip' || d.kind === 'gz');
+    const routedCount = docs.length + tables.length + csvs.length + sheets.length + audios.length + videos.length + images.length + archives.length;
+    if (routedCount !== ok.length) addLog(`⚠ ${ok.length - routedCount} file(s) matched no pipeline — skipped (tell us the format)`);
 
     for (const d of docs) await buildDocumentStudio(d.file);
     for (const d of tables) await importTable(d.file);

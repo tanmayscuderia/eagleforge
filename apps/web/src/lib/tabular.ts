@@ -100,3 +100,23 @@ export async function rowsFromSheet(file: Blob, kind: 'xls' | 'ods'): Promise<Ar
     return out;
   });
 }
+
+/** Parquet via hyparquet (MIT) — first N rows into the normal row pipeline. */
+export async function rowsFromParquet(file: Blob): Promise<Array<Record<string, unknown>>> {
+  const mod = (await import('hyparquet')) as unknown as {
+    parquetRead(o: { file: ArrayBuffer; onComplete?: (rows: unknown) => void }): unknown;
+  };
+  const buf = await file.arrayBuffer();
+  const normalize = (rows: unknown): Array<Record<string, unknown>> =>
+    (Array.isArray(rows) ? rows : []).map((r) => {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(r as Record<string, unknown>)) out[k] = normalizeCell(v);
+      return out;
+    });
+  return new Promise((resolve, reject) => {
+    const maybe = mod.parquetRead({ file: buf, onComplete: (rows) => resolve(normalize(rows)) });
+    if (maybe && typeof (maybe as Promise<unknown>).then === 'function') {
+      (maybe as Promise<unknown>).then((rows) => resolve(normalize(rows))).catch(reject);
+    }
+  });
+}
