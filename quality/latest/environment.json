@@ -1,7 +1,7 @@
 {
-  "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
-  "node": "v24.24.0",
-  "platform": "darwin",
+  "commitSha": "05b013baa6495b02e9b67f4b407d66744e8d2311",
+  "node": "v24.22.3",
+  "platform": "linux",
   "e2eTarget": "live-deployment",
-  "generatedAt": "2026-12-16T11:10:29.863Z"
+  "generatedAt": "2026-12-16T11:28:44.221Z"
 }

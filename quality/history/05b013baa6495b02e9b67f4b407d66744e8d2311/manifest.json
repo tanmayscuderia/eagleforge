@@ -1,0 +1,33 @@
+{
+  "testedCommit": "05b013baa6495b02e9b67f4b407d66744e8d2311",
+  "generatedAt": "2026-12-16T11:28:43.910Z",
+  "overallStatus": "not-run",
+  "suites": {
+    "unit": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "integration": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "smoke": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "modelEvaluations": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 6
+    }
+  },
+  "deploymentCommit": "05b013baa6495b02e9b67f4b407d66744e8d2311"
+}
