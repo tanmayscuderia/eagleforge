@@ -20,7 +20,15 @@
    CORS origin allowlist, loopback bind inside the container.
 7. **Capture consent** — Lens voice/screen input is explicit, visibly
    indicated, instantly stoppable; observation mode cannot authorize effects.
-8. **Session isolation** — caches and artifacts are workspace-scoped.
+8. **Session isolation** — caches and artifacts are workspace-scoped; the SQL
+   query mutex serializes the shared `t` alias so overlapping queries can
+   never read another dataset's rows (ISOLATION-E2E-001).
+9. **Format detection before trust** — dropped files are classified by magic
+   bytes; executables (MZ) and non-msg CFB containers are refused outright;
+   nothing inside an archive auto-executes (caps: 50 MB / 200 entries /
+   depth 2).
+10. **Self-hosted OCR assets** — the tesseract core + English model are served
+    same-origin from `/vendor/` (no third-party CDN at runtime).
 
 ## Capability classification
 
@@ -34,7 +42,8 @@
 
 ## Honest data-handling claims
 
-"Files never leave your device" is **scoped**: it is true for CSV analysis,
+"Files never leave your device" is **scoped**: it is true for ALL ingestion
+(tabular, PDF/DOCX/PPTX/ODT/EPUB/RTF/EML/ICS/VCF/IPYNB/MSG, archives, OCR),
 SQL, compute and image processing. It is NOT true for model inference (text
 context is sent to Fireworks) or Lens voice recognition (may use a
 browser-vendor service depending on browser). Mortar document processing runs

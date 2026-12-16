@@ -20,7 +20,7 @@ INTELLIGENCE ROUTER (packages/intelligence-router → apps/api → Fireworks)
         │  validated composition {plan, workspace}
         ▼
 CAPABILITY REGISTRY (packages/capability-registry)
-  11 capabilities · retrieval · schema-checked invocation
+  16 capabilities · retrieval · schema-checked invocation · format detection
         │
         ▼
 EAGLE DAG (packages/dag-adapter)
@@ -33,7 +33,8 @@ EXECUTION SNAPSHOT (atomic commit)  ← single authoritative state
   CAS-gated on inputVersion: stale runs can never publish
         │
         ▼
-WORKSPACE RENDERER (apps/web) — 18 components bound to committed outputs
+WORKSPACE RENDERER (apps/web) — 21 components bound to committed outputs
+        │  trust rings · hero metrics · delta chips (dynamic UI)
         │
         ▼
 RECEIPT — executionVerified ⊕ businessVerification ⊕ per-node validation
@@ -62,14 +63,17 @@ nodes finish:
    [CONTEXT-FABRIC.md](CONTEXT-FABRIC.md)).
 2. **Intelligence Router** — lanes, open-weight allowlist, BYOK headers (see
    [MODEL-ROUTING.md](MODEL-ROUTING.md)).
-3. **Capability Registry** — 11 capabilities, lazy execution, retrieval (see
+3. **Capability Registry** — 16 capabilities, lazy execution, retrieval (see
    [CAPABILITY-REGISTRY.md](CAPABILITY-REGISTRY.md)).
 4. **Eagle DAG** — see [DAG-EXECUTION.md](DAG-EXECUTION.md).
-5. **Workspace Renderer** — 18 components (see
+5. **Workspace Renderer** — 21 components (see
    [WORKSPACE-RENDERER.md](WORKSPACE-RENDERER.md)).
 6. **Persistence** — sessions auto-save to IndexedDB after every verified run
    (world + spec + inputs + receipt + node outputs); Recent sessions restore
    fully without a model call. OPFS for artifacts is the next storage tier.
+7. **Quality Ledger** — every push produces runner-produced evidence
+   (quality/latest.json, coverage matrix, per-test records with the tested
+   commit); see [QUALITY-LEDGER.md](QUALITY-LEDGER.md).
 
 ## Honest states
 

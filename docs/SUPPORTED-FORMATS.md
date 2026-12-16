@@ -57,6 +57,15 @@ Executables (MZ/ELF), CFB containers other than `.msg` (legacy `.doc`/`.ppt`), d
 These are the formats the (optional, gateway-backed) **Mortar** service could
 handle later — see INTEGRATIONS.md. The app stays fully functional without it.
 
+## Golden fixtures
+
+`fixtures/generated/` (committed, synthetic Eagle Industries dataset) encodes
+the same data across CSV/TSV/JSON/NDJSON/YAML/TOML/XML/XLSX/XLS/ODS/PDF/DOCX/
+PPTX + a 5s WAV + a 10s WebM — cross-format equivalence is unit-enforced
+(`formats.golden.test.ts`: revenue 420000 · cost 252000 · profit 168000 ·
+margin 40% · units 500). Malformed inputs live in `fixtures/malformed/`.
+Regenerate with `pnpm quality:fixtures`.
+
 ## Caps & safety
 
 Per-kind byte caps (tables 25 MB, documents 60 MB, archives 50 MB), archive

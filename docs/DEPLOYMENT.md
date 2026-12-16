@@ -1,5 +1,12 @@
 # Deployment
 
+## Build identity
+
+Every production build embeds its commit: `dist/version.json`
+(`{commit, builtAt}`) + `__EAGLEFORGE_BUILD__` (footer chip, Quality Lab).
+After any deploy, run `pnpm quality:verify-deployment` — tested vs deployed
+SHA must **match**; the result is recorded in the quality ledger.
+
 ## Local
 
 ```bash
@@ -7,29 +14,38 @@ pnpm install
 pnpm --filter @eagle/api dev                      # :8787 (deterministic w/o key)
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev                      # :5173 (proxies /eagleforge/api)
-pnpm --filter @eagle/web test                     # 7 deterministic goldens
+pnpm --filter @eagle/web test                     # 79 unit tests
+pnpm test:e2e                                     # 20 browser tests vs LIVE deploy
 ```
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`): pnpm/action-setup reads
-`packageManager` from package.json (do not also set `version`), node 24,
-`pnpm install --frozen-lockfile` → `pnpm -r typecheck` → web goldens → build.
-esbuild builds are approved via `pnpm-workspace.yaml` `onlyBuiltDependencies`.
+- `ci.yml` (every push/PR): install → typecheck → unit (JSON evidence) →
+  build → **browser E2E against a local `vite preview`** (tests THIS commit;
+  host pinned to 127.0.0.1) → quality ledger assembly → evidence artifact.
+  `paths-ignore: quality/**, README.md` prevents report-commit loops.
+- `quality-report.yml` (schedule/manual): **live deployment** SHA verification +
+  smoke + model evals → bot commits `quality/latest.json` with `[skip ci]`.
+- The runner network may be firewalled from the VPS — unreachable live checks
+  record **BLOCKED**, never fake failures.
 
 ## VPS (Hostinger, hardened box)
 
 1. **Frontend** — `pnpm --filter @eagle/web build` → rsync `dist/` →
-   `/opt/ats/eagleforge/web/`, served by nginx under `/eagleforge/` (SPA
-   fallback via index directive — no try_files/alias trap).
+   `/opt/ats/eagleforge/web/`. `dist/` includes `version.json` and
+   `vendor/tesseract/` (~15 MB self-hosted OCR engine — keep it in the rsync).
 2. **API** — docker compose `docker-compose.eagleforge.yml`: node:24-alpine,
    `user 1000`, read-only rootfs, tmpfs /tmp, cap-dropped, loopback port
    `127.0.0.1:8787`, healthcheck wget /health.
 3. **nginx** — via the ats-infrastructure template + `render-nginx.sh`:
    `/eagleforge/api/` → proxy (rate-limited), `/eagleforge/` → static alias.
+   **Required:** `/etc/nginx/mime.types` must map `.mjs →
+   application/javascript` (the pdf.js module worker is blocked by
+   `nosniff`+octet-stream otherwise). Applied on this box 2026-12-16 —
+   mirror into the ats-infrastructure template.
 4. **Launcher** — EagleForge card in `deployment/hub/apps.json`.
-5. **Gates** — `tests/evals.sh && scripts/health-check.sh &&
-   scripts/verify-security.sh` must pass after any change.
+5. **Gates** — typecheck + unit + `pnpm test:e2e` + `pnpm quality:verify-deployment`
+   must pass; P0 failures block release promotion (docs/QUALITY-GATES.md).
 
 ## Environment (apps/api)
 
@@ -37,14 +53,14 @@ esbuild builds are approved via `pnpm-workspace.yaml` `onlyBuiltDependencies`.
 |---|---|
 | `FIREWORKS_API_KEY` | enables model mode (absent = deterministic mode) |
 | `FIREWORKS_BASE` | override inference base URL |
-| `EAGLE_GATEWAY_URL` | Eagle engine gateway — enables document search / z3 caps |
+| `EAGLE_GATEWAY_URL` | Eagle engine gateway — enables search / z3 / Mortar |
 | `EAGLE_TOKEN` | gateway bearer token |
 | `PORT` | default 8787 |
 
 ## Data-handling honesty
 
-CSV analysis, SQL, compute and image processing are fully browser-local.
-Model inference sends bounded text context to Fireworks. Lens voice
-recognition may use a browser-vendor service depending on browser. Mortar
-document processing runs on the gateway (remote) when configured. The UI
-labels each of these surfaces accurately.
+File parsing (tabular, documents, archives, OCR), SQL, compute and image
+processing are fully browser-local — bytes never leave the device. Model
+inference sends bounded text context to Fireworks. Lens voice recognition may
+use a browser-vendor service depending on browser. Mortar/gateway capabilities
+remain env-gated and labeled remote. The UI labels each surface accurately.

@@ -19,7 +19,21 @@ Pricing goldens execute the real registry + DAG on `fixtures/pricing.csv`:
 
 Source of truth: `apps/web/src/lib/pricing.golden.test.ts` (runs in CI).
 
-## Serving-mode benchmarks (planned — not yet run)
+## Live-deployment performance (measured 2026-12-16, commit c578ee4)
+
+From `quality/latest/performance.json` (Playwright, live deploy, network
+included):
+
+| Operation | Measured | Budget | Result |
+|---|---|---|---|
+| Homepage usable | **493 ms** | 2000 ms | ✅ |
+| Slider → delta chip visible | **21 ms** | 1000 ms | ✅ |
+| Sample → build → VERIFIED | **379 ms** | — (recorded) | ✅ |
+
+Deployment identity verified: `version.json` commit = tested commit
+(DEPLOY-SMOKE-001). Evidence: quality/latest/smoke-results.json.
+
+## Serving-mode benchmarks (planned — not yet run; harness ready)
 
 Standard vs Ultra-fast inference: identical checkpoint, fixtures, prompts,
 budgets and validation; cold/warm runs separated; measure success rate,
