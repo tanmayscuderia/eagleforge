@@ -1,4 +1,4 @@
-# Eagle Lab — Evaluations
+# Quality Lab — Evaluations
 
 ## Shipped: deterministic goldens (CI-enforced)
 
@@ -16,7 +16,7 @@ Plus: max-discount solver at 25% margin ≈ 13.13% · concurrent-runs race
 regression · unknown-capability refusal · **golden cross-format equivalence**
 (the Eagle Industries dataset in 9 tabular formats yields identical
 totals) · voice-intent fixtures (incl. Hinglish) · malformed-input refusals ·
-WAV trim math. **79 unit tests + 20 browser E2E against the live deploy —
+WAV trim math. **86 unit tests + 25 browser E2E (CI vs preview) + nightly live audit against the deploy —
 see the [Quality Ledger](QUALITY-LEDGER.md).**
 
 ## The question Eagle Lab answers

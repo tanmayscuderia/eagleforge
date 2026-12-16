@@ -22,6 +22,7 @@ Legend: ✅ verified · ⛔ blocked · 🔜 planned · ➖ n/a
 | Session restore (memory L1/L2) | ➖ | ✅ | ✅ | ✅ | ➖ | 🔜 |
 | Voice intents (deterministic) | ✅ | ➖ | 🔜 | ➖ | 🔜 | ➖ |
 | DAG kernel (CAS/execution snapshot) | ✅ | ✅ | ✅ | ✅ | ➖ | 🔜 |
+| Model access hub (BYOK slots · catalog · pin/auto) | ✅ | ✅ | ✅ | ➖ | ✅ | ➖ |
 | Computer use | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 
 The live machine-readable version: [quality/coverage-matrix.json](../quality/coverage-matrix.json).

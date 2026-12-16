@@ -16,13 +16,13 @@
    constraint check flips states honestly.
 4. Speak: *"change the discount to 18%"* — Lens applies it, recompute runs,
    the violation card appears with the computed compliant fix.
-5. Open Control — every node, duration, cache hit and validator is visible.
+5. Read the trace rail beside the canvas — every node, duration and validator, plus "composed by <model> via <slot>" attribution.
 6. Export the verified scenario.
 7. Repeat with a different dataset → a different app, same runtime.
 8. Drop a ZIP of mixed files → every inner format routes to its own studio.
 9. Drop a scanned PDF → local OCR (labeled `[ocr]`) makes it searchable via SQL.
-10. Open Eagle Lab — the quality ledger: unit/browser/smoke evidence, coverage
-    matrix, tested-vs-deployed SHA badge. Measured, never claimed.
+10. Open the Model Access hub (the `✦ AI ·` pill): add a Z.ai Coding Plan or Fireworks key — it stays in this browser — pin a model from the live catalog, rebuild, and the pill + receipt name the model that composed it.
+11. Open Vault → Quality Lab — the quality ledger: unit/browser/smoke evidence, coverage matrix, tested-vs-deployed SHA badge. Measured, never claimed; the same audit runs nightly against this deployment.
 
 ## Honesty ledger (also SECURITY.md)
 
@@ -39,5 +39,6 @@
 - [x] CI green (typecheck → unit → build → browser E2E vs local preview)
 - [x] Live deployed preview + deployment SHA verification
 - [x] Quality Ledger: quality/latest.json + coverage matrix (docs/QUALITY-LEDGER.md)
-- [ ] Fireworks key configured on the demo deployment (model mode)
+- [ ] Server-side Fireworks key on the demo deployment (model mode for keyless visitors; BYOK is already live for everyone else)
+- [x] Standing live audit (nightly + `pnpm deploy:live` gate)
 - [ ] Recorded walkthrough using the demo sequence above

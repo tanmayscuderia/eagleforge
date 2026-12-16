@@ -33,12 +33,27 @@ telemetry, so routing is auditable.
 
 ## Calling
 
-All calls go through `apps/api` (`POST /api/fw/v1/chat/completions`) —
-OpenAI-compatible. The Fireworks key is **server-side only**; BYOK provider
-keys are forwarded as headers: `x-anthropic-api-key`, `x-openai-api-key`.
+All calls go through the `apps/api` proxy — Fireworks:
+`POST /fw/v1/chat/completions`; Z.ai: `POST /zai/v1/chat/completions?plan=coding|api`
+— OpenAI-compatible. Keys travel solely as bearer headers: the user's own
+BYOK key when set, otherwise the server-side `FIREWORKS_API_KEY`.
 `model: "auto"` (Nexus Auto) returns the served model in the response `model`
-field — always recorded. Structured outputs via `response_format:
+field — always recorded. `decide(req, pinned)` (Model Access hub) returns
+lane `user` for pinned models. Structured outputs via `response_format:
 json_object`; streaming via SSE for progress surfaces.
+
+### Chat-only plans (catalog fallback)
+
+Z.ai's Coding Plan exposes no `GET /models`. On catalog failure the proxy
+verifies the key with a 1-token `chat/completions` call and serves the known
+GLM set for the plan, labeled `eagleNote` in the response; a key that fails
+verification gets the provider's own 401, unmasked.
+
+### Receipts
+
+`ModelOutcome.servedProvider` + `servedModel` feed the header pill and the
+Canvas trace rail ("composed by <model> via <slot>") and are recorded in
+`ExecutionReceipt.modelCalls`.
 
 ## Cost discipline
 

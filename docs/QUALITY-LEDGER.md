@@ -77,7 +77,7 @@ pnpm quality:fixtures          # regenerate deterministic fixtures
 2. `quality/coverage-matrix.json` — what is verified per capability
 3. `quality/latest/SUMMARY.md` — human rollup + critical failures
 4. `quality/known-issues.json` — what is honestly not done
-5. Eagle **Lab** (in-app) renders the same ledger with the deploy-match badge.
+5. **Quality Lab** (Vault tab, in-app) renders the same ledger with the deploy-match badge.
 
 ## Integrity rules
 
