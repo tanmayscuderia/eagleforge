@@ -16,7 +16,9 @@
     "eval:models": "node scripts/quality/eval-models.mjs",
     "quality:fixtures": "node scripts/quality/gen-fixtures.mjs",
     "quality:report": "node scripts/quality/report.mjs",
-    "quality:verify-deployment": "node scripts/quality/verify-deployment.mjs"
+    "quality:verify-deployment": "node scripts/quality/verify-deployment.mjs",
+    "deploy:live": "bash scripts/deploy.sh",
+    "quality:live-audit": "node scripts/quality/live-smoke.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

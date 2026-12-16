@@ -36,4 +36,14 @@ function zaiBaseFor(plan) {
   return ZAI_BASES[plan] ?? null;
 }
 
-export { resolveUpstreamKey, scrub, isValidClientKey, isValidZaiKey, zaiBaseFor };
+/** Known-good GLM sets per plan — used when the provider catalog endpoint is unavailable (chat-only plans). */
+const ZAI_KNOWN_MODELS = {
+  coding: ['glm-4.6', 'glm-4.5-air'],
+  api: ['glm-4.6', 'glm-4.5-air', 'glm-4.5v', 'glm-4.5-flash', 'glm-4.5'],
+};
+
+function zaiKnownModels(plan) {
+  return ZAI_KNOWN_MODELS[plan] ?? [];
+}
+
+export { resolveUpstreamKey, scrub, isValidClientKey, isValidZaiKey, zaiBaseFor, zaiKnownModels };

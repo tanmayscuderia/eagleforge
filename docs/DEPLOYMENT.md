@@ -29,6 +29,20 @@ pnpm test:e2e                                     # 20 browser tests vs LIVE dep
 - The runner network may be firewalled from the VPS — unreachable live checks
   record **BLOCKED**, never fake failures.
 
+## Deploy + standing checks
+
+```bash
+pnpm deploy:live          # build → rsync web+api → restart container →
+                          #   gate 1: version.json SHA === HEAD
+                          #   gate 2: live smoke audit (exit non-zero on failure)
+pnpm quality:live-audit   # the audit alone, any time
+```
+
+The nightly `quality-report.yml` runs the same live smoke (identity, pitch
+home + montage, AI pill, hub honest-rejection of a fake key through the real
+proxy, pricing→VERIFIED with trust rings/dark hero/trace-rail markers, vault
+labs, slider latency) — drift gets caught within a day, not by accident.
+
 ## VPS (Hostinger, hardened box)
 
 1. **Frontend** — `pnpm --filter @eagle/web build` → rsync `dist/` →
