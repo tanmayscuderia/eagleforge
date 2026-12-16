@@ -9,7 +9,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const KEY = process.env.ZAI_KEY ?? '';
+let KEY = (process.env.ZAI_KEY ?? '').trim();
+if (!KEY) {
+  try {
+    const secrets = fs.readFileSync(new URL('../.env.secrets', import.meta.url), 'utf8');
+    KEY = (/^ZAI_KEY=(.+)$/m.exec(secrets)?.[1] ?? '').trim();
+  } catch { /* no secrets file — tier stays skipped */ }
+}
 const CORPUS = path.join(fileURLToPath(new URL('../tests/Test Data/', import.meta.url)));
 const gated = !process.env.E2E_LLM || !KEY;
 
