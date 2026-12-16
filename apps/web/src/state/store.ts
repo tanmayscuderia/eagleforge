@@ -125,4 +125,10 @@ export const useEagle = create<EagleState>((set, get) => ({
   },
 }));
 
-export const routerConfig = { apiBase: (import.meta.env.VITE_API_BASE as string | undefined) ?? '/eagleforge/api' };
+let byokKey: string | undefined;
+/** BYOK: set from lib/secureKey (session/encrypted storage) — never persisted elsewhere. */
+export function setByokKey(key?: string): void { byokKey = key; }
+export const routerConfig = {
+  apiBase: (import.meta.env.VITE_API_BASE as string | undefined) ?? '/eagleforge/api',
+  get fireworksKey() { return byokKey; },
+};

@@ -4,15 +4,16 @@
  * audio, video, search, restore) commits through the same guarded pipeline.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useEagle, routerConfig } from './state/store';
+import { useEagle, routerConfig, setByokKey } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
   pricingInputs, modelComposition, validateComposition,
-  genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns,
+  genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
+import { saveKey, loadKey, clearKey } from './lib/secureKey';
 import { QualityLab } from './components/QualityLab';
 import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
@@ -40,6 +41,19 @@ const AREAS = [
 
 function objectiveTextFor(c: { goal: string }): string { return c.goal; }
 
+async function probeModel(apiBase: string, key: string): Promise<'available' | 'rejected' | 'unreachable'> {
+  try {
+    const res = await fetch(`${apiBase}/fw/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: 'glm-5p3-flash', messages: [{ role: 'user', content: 'ping' }], max_tokens: 1 }),
+    });
+    if (res.ok) return 'available';
+    if (res.status === 401 || res.status === 403) return 'rejected';
+    return 'unreachable';
+  } catch { return 'unreachable'; }
+}
+
 function deviceLabel(): string {
   const ua = navigator.userAgent;
   if (/Mac/i.test(ua)) return 'macOS';
@@ -63,6 +77,11 @@ export default function App() {
   const [toasts, setToasts] = useState<Array<{ id: number; text: string; tone: 'info' | 'ok' | 'warn' }>>([]);
   const [sessions, setSessions] = useState<StoredSession[]>([]);
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
+  const [keyPanel, setKeyPanel] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+  const [keyRemember, setKeyRemember] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyMsg, setKeyMsg] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>(() => (localStorage.getItem('eagleforge.theme') as 'light' | 'dark' | 'auto') || 'auto');
   useEffect(() => {
     const apply = () => {
@@ -105,12 +124,20 @@ export default function App() {
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
+  useEffect(() => {
+    void loadKey().then((k) => {
+      if (!k) return;
+      setByokKey(k);
+      void probeModel(routerConfig.apiBase, k).then((r) => setModelStatus(r === 'available' ? 'available' : 'unavailable'));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const persist = useCallback(async (spec: WorkspaceSpec, snap: ExecutionSnapshot, rec: ExecutionReceipt | null) => {
+  const persist = useCallback(async (spec: WorkspaceSpec, snap: ExecutionSnapshot, rec: ExecutionReceipt | null, titleOverride?: string) => {
     const st = useEagle.getState();
     const session: StoredSession = {
       id: st.plan?.planId ?? crypto.randomUUID(),
-      title: spec.title,
+      title: titleOverride ?? spec.title,
       savedAt: new Date().toISOString(),
       world: st.world,
       plan: st.plan,
@@ -123,6 +150,7 @@ export default function App() {
     };
     await saveSession(session);
     void listSessions().then(setSessions).catch(() => undefined);
+    return session.id;
   }, []);
 
   const ingest = useCallback(async (name: string, text: string) => {
@@ -210,7 +238,7 @@ export default function App() {
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} ${kind} workspace ready — processed locally, nothing uploaded`);
     if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
-    await persist(spec, mediaSnap, receipt);
+    return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   const buildImageStudio = useCallback(async (file: File) => {
@@ -268,7 +296,7 @@ export default function App() {
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} image studio ready — compressed locally, nothing uploaded`);
     if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
-    await persist(spec, mediaSnap, receipt);
+    return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   /**
@@ -346,7 +374,7 @@ export default function App() {
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} document studio ready — extracted locally, nothing uploaded`);
     if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
-    await persist(spec, docSnap, receipt);
+    return await persist(spec, docSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   const loadFixture = useCallback(async () => {
@@ -434,9 +462,9 @@ export default function App() {
     setReceipt(verifiedReceipt);
     const badge = verificationBadge(finalSnap);
     addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · ${badge.label} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
-    await persist(spec ?? useEagle.getState().workspaceSpec ?? plan as unknown as WorkspaceSpec, finalSnap, verifiedReceipt);
+    const sessionId = await persist(spec ?? useEagle.getState().workspaceSpec ?? plan as unknown as WorkspaceSpec, finalSnap, verifiedReceipt);
     speak(businessVerification === 'failed' ? 'Constraint failed. Suggestion available.' : '');
-    return { snapshot: finalSnap, receipt: verifiedReceipt };
+    return { snapshot: finalSnap, receipt: verifiedReceipt, sessionId };
   }, [registry, executor, setNodeStatus, markRunning, commitSnapshot, setReceipt, addLog, persist]);
 
   const buildWorkspace = useCallback(async (objectiveOverride?: string) => {
@@ -473,7 +501,7 @@ export default function App() {
           addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic fallback`);
           setModelStatus('unavailable');
           if (shape === 'pricing') { plan = defaultPricingPlan(revisionRef.current); spec = pricingWorkspaceSpec(revisionRef.current); }
-          else { const picks = pickColumns(profileTable(rows)); plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText); spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn, picks.op); }
+          else { const picks = pickColumns(profileTable(rows)); const shape = shapeFromObjective(objText, profileTable(rows)); const groupBy = shape.groupBy ?? picks.groupBy; const op = shape.op ?? picks.op; plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op }); spec = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, shape.chart, objText); }
         }
       } else {
         setModelStatus('unavailable');
@@ -483,8 +511,11 @@ export default function App() {
           addLog('⚠ model unavailable — deterministic pricing fallback (labeled)');
         } else {
           const picks = pickColumns(profileTable(rows));
-          plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText);
-          spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn, picks.op);
+          const shape = shapeFromObjective(objText, profileTable(rows));
+          const groupBy = shape.groupBy ?? picks.groupBy;
+          const op = shape.op ?? picks.op;
+          plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op });
+          spec = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, shape.chart, objText);
           addLog(`⚠ model unavailable — deterministic generic analytics (${picks.groupBy} × ${picks.valueColumn})`);
         }
       }
@@ -494,7 +525,8 @@ export default function App() {
       setInputs({ ...pricingInputs(rows, plan), totalRows: rows.length }); // plan defaults + derived totals (incl. totalRows for analytics)
       lastNodeOutputs.current.clear();
       setArea('canvas');
-      await runAndCommit(plan, useEagle.getState().inputs); // single kernel — audit P0
+      const committed = await runAndCommit(plan, useEagle.getState().inputs); // single kernel — audit P0
+      return committed?.sessionId ?? null;
     } finally {
       setBusy(false);
     }
@@ -690,6 +722,9 @@ export default function App() {
   // ── drag & drop: files AND folders (recursive) ──
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
+  const [lastBatch, setLastBatch] = useState<Array<{ id: string; title: string; kind: string }> | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
 
   const collectFromEntry = (entry: FileSystemEntry | null, out: File[], depth = 0): Promise<void> =>
     new Promise((resolve) => {
@@ -727,9 +762,10 @@ export default function App() {
       const { csv, profile } = output as { csv: string; profile: { rowCount: number } };
       if (!profile.rowCount) { addLog(`⚠ ${file.name}: no rows found`); return; }
       await ingest(file.name, csv);
-      await buildWorkspace();
+      return await buildWorkspace();
     } catch (e) {
       addLog(`⚠ ${file.name}: ${(e as Error).message}`);
+      return null;
     }
   }, [registry, addLog, ingest, buildWorkspace]);
 
@@ -765,11 +801,15 @@ export default function App() {
     const videos = ok.filter((d) => d.kind === 'video');
     const images = ok.filter((d) => d.kind === 'image');
     const archives = ok.filter((d) => d.kind === 'zip' || d.kind === 'gz');
-    const routedCount = docs.length + tables.length + csvs.length + sheets.length + audios.length + videos.length + images.length + archives.length;
-    if (routedCount !== ok.length) addLog(`⚠ ${ok.length - routedCount} file(s) matched no pipeline — skipped (tell us the format)`);
+    const batch: Array<{ id: string; title: string; kind: string }> = [];
+    setBatchProgress({ done: 0, total: ok.length });
+    const track = (sessionId: string | null | undefined, title: string, kind: string) => {
+      if (sessionId) batch.push({ id: sessionId, title, kind });
+      setBatchProgress((p) => (p ? { ...p, done: Math.min(p.total, p.done + 1) } : p));
+    };
 
-    for (const d of docs) await buildDocumentStudio(d.file);
-    for (const d of tables) await importTable(d.file);
+    for (const d of docs) track(await buildDocumentStudio(d.file), `Document Studio · ${d.file.name}`, 'document');
+    for (const d of tables) track(await importTable(d.file), `Analytics Studio · ${d.file.name}`, 'table');
     for (const a of archives) {
       if (archiveDepth.current >= SIZE_CAPS.zipDepth) { addLog(`⚠ ${a.file.name}: nested archives deeper than ${SIZE_CAPS.zipDepth} levels skipped`); continue; }
       try {
@@ -784,14 +824,22 @@ export default function App() {
       }
     }
     if (csvs.length) {
-      for (const d of csvs) await ingest(d.file.name, await d.file.text());
+      for (const d of csvs) {
+        await ingest(d.file.name, await d.file.text());
+        track(await buildWorkspace(), `Analytics Studio · ${d.file.name}`, 'table');
+      }
       if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
-      else await buildWorkspace();
     }
-    for (const d of sheets) await importTable(d.file);
-    for (const d of audios) await buildMedia(d.file, 'audio');
-    for (const d of videos) await buildMedia(d.file, 'video');
-    for (const d of images) await buildImageStudio(d.file);
+    for (const d of sheets) track(await importTable(d.file), `Analytics Studio · ${d.file.name}`, 'table');
+    for (const d of audios) track(await buildMedia(d.file, 'audio'), `Audio Studio · ${d.file.name}`, 'audio');
+    for (const v of videos) track(await buildMedia(v.file, 'video'), `Video Inspector · ${v.file.name}`, 'video');
+    for (const img of images) track(await buildImageStudio(img.file), `Image Studio · ${img.file.name}`, 'image');
+    if (batch.length > 1) {
+      setLastBatch(batch);
+      setViewingId(batch[batch.length - 1].id);
+      addLog(`📦 ${batch.length} workspaces built from this drop — use the bar above the canvas to switch`);
+    }
+    setBatchProgress(null);
   }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable]);
   routeDroppedRef.current = routeDropped;
 
@@ -906,6 +954,18 @@ export default function App() {
     return h < 5 ? 'Late night —' : h < 12 ? 'Good morning —' : h < 18 ? 'Good afternoon —' : 'Good evening —';
   })();
 
+  const connectKey = async () => {
+    const key = keyInput.trim();
+    if (!/^fw_[A-Za-z0-9_-]{20,}$/.test(key)) { setKeyMsg('that does not look like a Fireworks key (starts with fw_)'); return; }
+    setKeyBusy(true);
+    await saveKey(key, keyRemember);
+    setByokKey(key);
+    const r = await probeModel(routerConfig.apiBase, key);
+    setModelStatus(r === 'available' ? 'available' : 'unavailable');
+    setKeyMsg(r === 'available' ? 'connected — composition now uses your key (still: files stay local)' : r === 'rejected' ? 'key rejected by Fireworks — check it and try again' : 'could not reach the inference endpoint');
+    setKeyBusy(false);
+  };
+
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const dismissSuggestion = (id: string) => setDismissed((prev) => new Set(prev).add(id));
   const suggestions = (() => {
@@ -948,6 +1008,10 @@ export default function App() {
   return (
     <div
       className="mx-auto flex h-screen max-w-7xl flex-col p-4 gap-4"
+      onPaste={(e) => {
+        const pasted = Array.from(e.clipboardData?.files ?? []);
+        if (pasted.length) { e.preventDefault(); void routeDropped(pasted); }
+      }}
       onDragEnter={(e) => { e.preventDefault(); dragDepth.current++; setDragOver(true); }}
       onDragOver={(e) => e.preventDefault()}
       onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragOver(false); } }}
@@ -973,9 +1037,13 @@ export default function App() {
           <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 !text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 !text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 !text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
             {badge.label}
           </span>
-          <span className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted'}`}>
+          <button
+            onClick={() => setKeyPanel((v) => !v)}
+            title="Model access — bring your own Fireworks key (stored in this browser)"
+            className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted'}`}
+          >
             {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
-          </span>
+          </button>
           <button
             className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
             title="Cycle theme: auto (follows system) → dark → light"
@@ -986,6 +1054,29 @@ export default function App() {
           <span className="eagle-chip bg-[var(--chip)] text-muted">Connected · {deviceLabel()}</span>
         </div>
       </header>
+
+      {keyPanel && (
+        <div className="absolute right-4 top-16 z-50 eagle-panel w-80 p-4">
+          <div className="eagle-label">Model access — bring your own key</div>
+          <input
+            type="password"
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            placeholder="fw_…"
+            className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-ink outline-none"
+          />
+          <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
+            <input type="checkbox" checked={keyRemember} onChange={(e) => setKeyRemember(e.target.checked)} />
+            remember on this device (encrypted)
+          </label>
+          <div className="mt-2 flex items-center gap-2">
+            <button className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs" disabled={keyBusy || !keyInput.trim()} onClick={() => void connectKey()}>Connect</button>
+            <button className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs" onClick={() => { clearKey(); setByokKey(undefined); setModelStatus('unknown'); setKeyMsg('key removed — deterministic mode'); }}>Remove</button>
+          </div>
+          {keyMsg && <div className="mt-2 text-xs text-muted">{keyMsg}</div>}
+          <p className="mt-2 text-[11px] text-muted">Stored in this browser only — session memory, or encrypted with a device key when 'remember' is on. Sent as a bearer header to our proxy; never logged, never in exports or the ledger.</p>
+        </div>
+      )}
 
       <div className="flex flex-1 gap-4 min-h-0">
         <nav className="glass flex w-16 flex-col items-center gap-1 py-3">
@@ -1133,7 +1224,33 @@ export default function App() {
 
           {area === 'canvas' && (
             workspaceSpec
-              ? <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
+              ? <>
+                {batchProgress && (
+                  <div className="glass mb-3 flex items-center gap-3 px-4 py-2">
+                    <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
+                    <span className="text-sm text-ink-2">building workspace {batchProgress.done + 1} of {batchProgress.total}…</span>
+                  </div>
+                )}
+                {lastBatch && lastBatch.length > 1 && (
+                  <div className="eagle-batchbar eagle-panel mb-3 px-3 py-2">
+                    <div className="eagle-label">Built from this drop — {lastBatch.length} studios · viewing {viewingId === lastBatch[lastBatch.length - 1].id ? 'latest' : 'earlier'}</div>
+                    <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                      {lastBatch.map((b) => (
+                        <button
+                          key={b.id}
+                          onClick={() => { setViewingId(b.id); void restoreSession(b.id); }}
+                          className={`eagle-chip shrink-0 ${viewingId === b.id ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
+                          title={`Restore ${b.title}`}
+                        >
+                          <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: b.kind === 'document' ? '#38bdf8' : b.kind === 'table' ? '#a78bfa' : b.kind === 'audio' ? '#34d399' : b.kind === 'video' ? '#f87171' : '#fbbf24' }} />
+                          {b.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
+              </>
               : <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
           )}
 

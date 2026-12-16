@@ -12,6 +12,7 @@ import http from 'node:http';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787;
 const FIREWORKS_API_KEY = process.env.FIREWORKS_API_KEY ?? '';
+const { resolveUpstreamKey, scrub } = require('./key.js');
 const EAGLE_GATEWAY_URL = process.env.EAGLE_GATEWAY_URL ?? '';
 const EAGLE_TOKEN = process.env.EAGLE_TOKEN ?? '';
 const FW_BASE = process.env.FIREWORKS_BASE ?? 'https://api.fireworks.ai/inference';
@@ -104,8 +105,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (!FIREWORKS_API_KEY) {
-    json(res, 503, { error: { message: 'Fireworks key not configured on this deployment — EagleForge runs in deterministic mode.' } });
+  // BYOK: a valid client bearer (fw_…) takes precedence — it bills the user's own quota.
+  const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization);
+  if (!upstreamKey.key) {
+    json(res, 503, { error: { message: 'No Fireworks key — paste your own key (BYOK, header chip) or run in deterministic mode.' } });
     return;
   }
 
@@ -135,7 +138,7 @@ const server = http.createServer(async (req, res) => {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      authorization: `Bearer ${FIREWORKS_API_KEY}`,
+      authorization: `Bearer ${upstreamKey.key}`,
     },
     body: JSON.stringify(body),
   });

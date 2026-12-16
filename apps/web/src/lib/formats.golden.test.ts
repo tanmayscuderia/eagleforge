@@ -8,9 +8,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { detectKind } from './detect';
+import type { TableMeta } from '@eagle/capability-registry';
 import { tableImportCap, documentExtractCap } from './documentCapabilities';
 import { encodeWavSegment } from './media';
 import { extractVoicePatches } from './voiceIntents';
+import { pickColumns, genericAnalysisPlan, genericWorkspaceSpec, detectShape, shapeFromObjective } from './workflows';
+import { assertSafeSqlPolicy } from './sqlPolicy';
 
 const GEN = fileURLToPath(new URL('../../../../fixtures/generated/', import.meta.url));
 const BAD = fileURLToPath(new URL('../../../../fixtures/malformed/', import.meta.url));
@@ -143,5 +146,41 @@ describe('audio trim math (WAV writer, fake AudioBuffer)', () => {
     const out = encodeWavSegment(fake, { startSec: 2, endSec: 7 });
     expect(out.meta.durationSec).toBe(5);
     expect(out.bytes).toBe(44 + 5 * sr * 2);
+  });
+});
+
+describe('objective shaping (deterministic ask-anything)', () => {
+  const profile: TableMeta = { columns: [
+    { name: 'Role family', type: 'string', samples: [], distinct: 9, filled: 80 },
+    { name: 'Minimum base pay', type: 'number', samples: [], distinct: 25, filled: 25 },
+  ], rowCount: 80 };
+
+  it('average + by-column + pie', () => {
+    const shape = shapeFromObjective('Show me the average pay by Role family as a pie', profile);
+    expect(shape.op).toBe('avg');
+    expect(shape.groupBy).toBe('Role family');
+    expect(shape.chart).toBe('pie');
+  });
+
+  it('count + trend + line', () => {
+    const shape = shapeFromObjective('how many records over time', profile);
+    expect(shape.op).toBe('count');
+    expect(shape.chart).toBe('line');
+  });
+
+  it('no keywords → no override (profile heuristic stays in charge)', () => {
+    expect(shapeFromObjective('build me something useful', profile)).toEqual({});
+  });
+
+  it('by-column only matches an existing column', () => {
+    expect(shapeFromObjective('total by Region', profile).groupBy).toBeUndefined();
+    expect(shapeFromObjective('total by role', profile).groupBy).toBe('Role family');
+  });
+
+  it('count SQL drops the value column entirely', () => {
+    const plan = genericAnalysisPlan(1, profile, 'x', { groupBy: 'Role family', op: 'count' });
+    const sql = plan.nodes[0].input.sql.value as string;
+    expect(sql).toContain('COUNT(*) AS count_records');
+    expect(() => assertSafeSqlPolicy(sql, new Set())).not.toThrow();
   });
 });
