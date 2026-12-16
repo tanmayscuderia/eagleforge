@@ -42,8 +42,31 @@ function formatValue(v: unknown, format?: string): string {
   }
 }
 
+function useTickUp(target: number, duration = 600): number {
+  const [display, setDisplay] = React.useState(target);
+  const prev = React.useRef(target);
+  React.useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setDisplay(target); prev.current = target; return; }
+    const from = prev.current, to = target;
+    if (from === to) { setDisplay(to); return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(from + (to - from) * eased);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else { prev.current = to; setDisplay(to); }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+  return display;
+}
+
 const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
-  const value = resolveBinding(ctx, comp.bindings?.value);
+  const raw = resolveBinding(ctx, comp.bindings?.value);
+  const value = typeof raw === 'number' ? useTickUp(raw) : raw;
   return (
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Metric')}</div>
