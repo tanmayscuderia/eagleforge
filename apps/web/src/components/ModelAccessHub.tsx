@@ -206,10 +206,11 @@ export const ModelAccessHub: React.FC<{
                 className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-ink outline-none"
               />
               <div className="mt-1.5 max-h-40 space-y-1 overflow-y-auto">
-                {filtered.map((m) => (
+                {filtered.map((m, i) => (
                   <button
                     key={m}
-                    className="hub-model eagle-panel eagle-panel-hover flex w-full items-center justify-between px-2 py-1 text-left text-xs"
+                    className="hub-model eagle-theater-chip eagle-panel eagle-panel-hover flex w-full items-center justify-between px-2 py-1 text-left text-xs"
+                    style={{ animationDelay: `${Math.min(i * 35, 500)}ms` }}
                     onClick={() => pinModel(settings.activeSlot, m)}
                   >
                     <span className="eagle-mono truncate text-ink-2" title={m}>{shortModel(m)}</span>

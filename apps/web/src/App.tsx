@@ -101,6 +101,7 @@ export default function App() {
   const lastImageFile = useRef<File | null>(null);
   const [visionBusy, setVisionBusy] = useState(false);
   const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
+  const [theater, setTheater] = useState<{ model: string; caps: string[] } | null>(null);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
     return () => clearInterval(t);
@@ -518,8 +519,13 @@ export default function App() {
       addLog('asking Fireworks for a validated composition…');
       const capLines = caps.map((c) => `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`);
       const profileSummary = `table with ${rows.length} rows; columns: ${Object.keys(rows[0]).join(', ')}`;
+      setTheater({
+        model: routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model'),
+        caps: caps.map((c) => c.id),
+      });
       const shape = detectShape(profileTable(rows));
       const { composition, servedModel, modelLatencyMs } = await modelComposition(objectiveTextFor(compiled), capLines, profileSummary);
+      setTheater(null);
       lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
 
       revisionRef.current += 1;
@@ -1326,7 +1332,7 @@ export default function App() {
                   </div>
                 )}
                 {lastBatch && lastBatch.length > 1 && (
-                  <div className="eagle-batchbar eagle-panel mb-3 px-3 py-2">
+                  <div className={`eagle-batchbar eagle-panel mb-3 px-3 py-2 ${batchProgress ? 'eagle-busy' : ''}`}>
                     <div className="eagle-label">Built from this drop — {lastBatch.length} studios · viewing {viewingId === lastBatch[lastBatch.length - 1].id ? 'latest' : 'earlier'}</div>
                     <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                       {lastBatch.map((b) => (
@@ -1377,7 +1383,23 @@ export default function App() {
                       : <span className="text-xs text-muted">vision unavailable for this image</span>)}
                   </div>
                 )}
-                <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
+                {theater ? (
+                  <div className="glass eagle-settle p-6">
+                    <div className="eagle-label">Composing workspace</div>
+                    <div className="eagle-theater-model mt-3 flex items-center gap-3">
+                      <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
+                      <span className="text-sm font-medium text-ink">✦ {theater.model} is drafting your workspace…</span>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {theater.caps.map((c, i) => (
+                        <span key={c} className="eagle-theater-chip eagle-chip bg-[var(--chip)] text-ink-2" style={{ animationDelay: `${i * 90}ms` }}>{c}</span>
+                      ))}
+                    </div>
+                    <div className="mt-4 text-xs text-muted">Capabilities retrieved from the registry — bounded context compiled from your objective. Nothing here is executed by the model.</div>
+                  </div>
+                ) : (
+                  <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
+                )}
               </>
               ) : (
               <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
@@ -1404,18 +1426,25 @@ export default function App() {
                         composed by {shortModel(receipt.modelCalls[0].model)}{receipt.modelCalls[0].latencyMs ? ` · ${receipt.modelCalls[0].latencyMs}ms` : ''}{routerConfig.provider !== 'server' ? ` · via ${routerConfig.provider}` : ''}
                       </div>
                     )}
-                    {receipt?.nodes.map((n) => (
-                      <div key={n.nodeId} className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
-                          <span className="truncate text-ink-2">{n.nodeId}</span>
-                          <span className="shrink-0 text-muted">{n.durationMs}ms{n.cached ? ' ·c' : ''}</span>
+                    {(plan?.nodes ?? []).map((n) => {
+                      const done = receipt?.nodes.find((x) => x.nodeId === n.id);
+                      const live = nodeStatuses[n.id];
+                      const status = done?.status ?? live ?? 'pending';
+                      const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
+                      const tone = status === 'succeeded' ? 'text-emerald-500' : status === 'running' ? 'animate-pulse text-amber-500' : status === 'failed' ? 'text-red-500' : 'text-slate-400';
+                      return (
+                        <div key={n.id} className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`shrink-0 ${tone}`}>{icon}</span>
+                            <span className="truncate text-ink-2">{n.id}</span>
+                            <span className="shrink-0 text-muted">{done ? `${done.durationMs}ms${done.cached ? ' ·c' : ''}` : status === 'running' ? 'running…' : ''}</span>
+                          </div>
+                          {done && done.validation.some((v) => !v.valid) && (
+                            <div className="pl-4 text-red-500">{done.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
+                          )}
                         </div>
-                        {n.validation.some((v) => !v.valid) && (
-                          <div className="pl-4 text-red-500">{n.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ))}
               </div>
