@@ -33,15 +33,18 @@ export const ModelAccessHub: React.FC<{
 
   const persistSettings = (s: ModelSettings): ModelSettings => { saveSettings(s); setSettings(s); return s; };
 
-  const probe = async (slot: ProviderSlot, key: string): Promise<void> => {
+  const probe = async (slot: ProviderSlot, key: string): Promise<'live' | 'rejected' | 'unreachable'> => {
     setSlots((prev) => ({ ...prev, [slot]: { status: 'unreachable', models: [], masked: mask(key) } }));
     try {
       const models = await fetchCatalog(apiBase, slot, key);
       setSlots((prev) => ({ ...prev, [slot]: { status: 'live', models, masked: mask(key) } }));
       setCatalogs((prev) => ({ ...prev, [slot]: models }));
+      return 'live';
     } catch (e) {
       const code = String((e as Error).message);
-      setSlots((prev) => ({ ...prev, [slot]: { status: code.includes('401') || code.includes('403') ? 'rejected' : 'unreachable', models: [], masked: mask(key) } }));
+      const status = code.includes('401') || code.includes('403') ? 'rejected' as const : 'unreachable' as const;
+      setSlots((prev) => ({ ...prev, [slot]: { status, models: [], masked: mask(key) } }));
+      return status;
     }
   };
 
@@ -65,12 +68,14 @@ export const ModelAccessHub: React.FC<{
     setBusy(true);
     await saveProviderKey(addSlot, key, remember);
     setKeys((prev) => ({ ...prev, [addSlot]: key }));
-    await probe(addSlot, key);
-    const live = true; // probe sets the real status above
-    if (live) {
+    const status = await probe(addSlot, key);
+    if (status === 'live') {
       const s = persistSettings({ ...settings, activeSlot: addSlot, remember: { ...settings.remember, [addSlot]: remember } });
       onApply(addSlot, key, s);
       setShowCatalog(true);
+      setMsg(null);
+    } else {
+      setMsg(status === 'rejected' ? 'the provider rejected that key — remove it or double-check the key/plan' : 'saved, but the provider is unreachable right now — try again later');
     }
     setKeyInput('');
     setBusy(false);
