@@ -12,6 +12,8 @@ import http from 'node:http';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787;
 const FIREWORKS_API_KEY = process.env.FIREWORKS_API_KEY ?? '';
+const EAGLE_GATEWAY_URL = process.env.EAGLE_GATEWAY_URL ?? '';
+const EAGLE_TOKEN = process.env.EAGLE_TOKEN ?? '';
 const FW_BASE = process.env.FIREWORKS_BASE ?? 'https://api.fireworks.ai/inference';
 const ALLOWED_ORIGINS = new Set([
   'https://srv1300765.hstgr.cloud',
@@ -67,6 +69,26 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && req.url === '/health') {
     json(res, 200, { ok: true, modelAccess: FIREWORKS_API_KEY ? 'configured' : 'not-configured' });
+    return;
+  }
+
+  // Eagle engine gateway (Mortar / Perspective / z3 capabilities) — server-held bearer
+  const em = req.url?.match(/^\/eagle\/(v1\/.+)$/);
+  if (req.method === 'POST' && em) {
+    if (!EAGLE_GATEWAY_URL || !EAGLE_TOKEN) {
+      json(res, 503, { error: { message: 'Eagle gateway not configured on this deployment (E_UNAVAILABLE).' } });
+      return;
+    }
+    let body = '';
+    let sz = 0;
+    for await (const chunk of req) { sz += chunk.length; if (sz > MAX_BODY) { json(res, 413, { error: { message: 'request too large' } }); return; } body += chunk; }
+    const up = await fetch(`${EAGLE_GATEWAY_URL}/${em[1]}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${EAGLE_TOKEN}` },
+      body,
+    });
+    res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
+    res.end(Buffer.from(await up.arrayBuffer()));
     return;
   }
 
@@ -137,4 +159,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`[eagleforge/api] :${PORT} (model access: ${FIREWORKS_API_KEY ? 'configured' : 'deterministic mode'}, open-weight allowlist enforced)`));
+server.listen(PORT, '0.0.0.0', () => console.log(`[eagleforge/api] :${PORT} (model: ${FIREWORKS_API_KEY ? 'configured' : 'deterministic'}, eagle-gateway: ${EAGLE_GATEWAY_URL ? 'configured' : 'off'}, allowlist enforced)`));

@@ -26,6 +26,8 @@ interface EagleState {
   /** Model availability — honest states only. */
   modelStatus: 'unknown' | 'available' | 'unavailable';
   pricingRows: Array<Record<string, unknown>>;
+  pricingCsvText: string;
+  recomputeTick: number;
   setArea: (a: Area) => void;
   setWorld: (patch: Partial<WorldState>) => void;
   setPlan: (p: ExecutionPlan | null) => void;
@@ -35,6 +37,8 @@ interface EagleState {
   setInputs: (i: Record<string, unknown>) => void;
   setModelStatus: (s: EagleState['modelStatus']) => void;
   setPricingRows: (rows: Array<Record<string, unknown>>) => void;
+  setPricingCsvText: (t: string) => void;
+  requestRecompute: () => void;
 }
 
 export const useEagle = create<EagleState>((set) => ({
@@ -49,6 +53,8 @@ export const useEagle = create<EagleState>((set) => ({
   inputs: {},
   modelStatus: 'unknown',
   pricingRows: [],
+  pricingCsvText: '',
+  recomputeTick: 0,
   setArea: (area) => set({ area }),
   setWorld: (patch) => set((s) => ({ world: { ...s.world, ...patch, revision: s.world.revision + 1 } })),
   setPlan: (plan) => set({ plan }),
@@ -58,6 +64,8 @@ export const useEagle = create<EagleState>((set) => ({
   setInputs: (inputs) => set({ inputs }),
   setModelStatus: (modelStatus) => set({ modelStatus }),
   setPricingRows: (pricingRows) => set({ pricingRows }),
+  setPricingCsvText: (pricingCsvText) => set({ pricingCsvText }),
+  requestRecompute: () => set((st) => ({ recomputeTick: st.recomputeTick + 1 })),
 }));
 
 /** Router config — browser only knows the api base; keys live server-side. */
