@@ -1,0 +1,9 @@
+[
+  {
+    "n": 7,
+    "caption": "Vision reads your documents — downscaled locally, never stored",
+    "voice": "Vision reads your floor plans. Downscaled locally. Never stored.",
+    "file": null,
+    "failed": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /Describe w"
+  }
+]

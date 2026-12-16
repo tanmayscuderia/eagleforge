@@ -43,6 +43,23 @@ function resolvePrev(prev: Map<string, unknown>, ref: string | undefined): unkno
   return cursor;
 }
 
+/** R1 charter: function-colored tints per component type. */
+const TINT_BY_TYPE: Record<string, string> = {
+  metric: 'var(--tint-data)',
+  barchart: 'var(--tint-data)',
+  table: 'var(--tint-data)',
+  rulecheck: 'var(--tint-verify)',
+  export: 'var(--tint-money)',
+  image: 'var(--tint-media)',
+  audio: 'var(--tint-media)',
+  video: 'var(--tint-media)',
+  dagview: 'var(--tint-slate)',
+  text: 'var(--tint-slate)',
+  slider: 'var(--tint-slate)',
+  select: 'var(--tint-slate)',
+  badge: 'var(--tint-slate)',
+};
+
 /** Shared bento card shell: prominence (hero/default/compact) + collapse. */
 const Card: React.FC<{
   comp?: WorkspaceComponent;
@@ -51,14 +68,14 @@ const Card: React.FC<{
   tone?: 'default' | 'ok' | 'warn' | 'danger';
   actions?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ label, prominence = 'default', tone = 'default', actions, children }) => {
+}> = ({ comp, label, prominence = 'default', tone = 'default', actions, children }) => {
   const [collapsed, setCollapsed] = React.useState(false);
   const hero = prominence === 'hero';
   const compact = prominence === 'compact';
   const toneCls = tone === 'ok' ? 'border-emerald-500/40 bg-emerald-500/[0.05]' : tone === 'warn' ? 'border-amber-500/40 bg-amber-500/[0.05]' : tone === 'danger' ? 'border-red-500/40 bg-red-500/[0.05]' : '';
-  const cls = hero ? 'eagle-hero' : `eagle-panel ${toneCls}${compact ? ' eagle-compact' : ''}`;
+  const cls = hero ? 'eagle-hero' : `eagle-panel eagle-tint ${toneCls}${compact ? ' eagle-compact' : ''}`;
   return (
-    <div className={`${cls} p-4`}>
+    <div className={`${cls} p-4`} style={{ '--card-tint': TINT_BY_TYPE[comp?.type ?? 'text'] } as React.CSSProperties}>
       <div className="flex items-center justify-between gap-2">
         <div className="eagle-label">{label}</div>
         <div className="flex items-center gap-1">
@@ -149,7 +166,7 @@ const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Metric')} prominence={comp.props.prominence as string}>
       <div className="flex items-baseline justify-between gap-2">
-        <div className={`eagle-mono font-semibold text-ink ${hero ? 'text-4xl' : 'text-2xl'}`}>{formatValue(value, comp.props.format as string)}</div>
+        <div className={`eagle-mono font-semibold tracking-tight text-ink ${hero ? 'text-5xl' : 'text-3xl'}`}>{formatValue(value, comp.props.format as string)}</div>
         {d && (
           <span key={`${d.dir}${d.amount}`} className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
             {d.dir === 'up' ? '↑' : '↓'} {formatValue(Math.round(d.amount * 100) / 100, comp.props.format as string)}

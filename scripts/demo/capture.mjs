@@ -32,12 +32,26 @@ const timeline = [];
 const pad = (n) => String(n).padStart(2, '0');
 
 async function scene(n, caption, voice, fn) {
+  if (process.env.ONLY && String(n) !== process.env.ONLY) return;
   const dir = path.join(RAW, `scene${pad(n)}`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir, size: { width: 1440, height: 900 } } });
   const page = await ctx.newPage();
   await page.addInitScript(() => {
+    (window).__reelLog = [];
+    const log = (t, m) => (window).__reelLog.push(`${Math.round(performance.now())}ms ${t} ${m}`);
+    const origFetch = window.fetch;
+    window.fetch = async (...args) => {
+      const url = String(args[0]);
+      const res = await origFetch(...args);
+      if (url.includes('/eagleforge/api/')) log('API', `${res.status} ${url.slice(-60)}`);
+      return res;
+    };
+    new MutationObserver(() => {
+      const pill = Array.from(document.querySelectorAll('button,span')).map((x) => x.innerText).find((t) => t && t.includes('✦ AI'));
+      if (pill) log('PILL', pill.replace(/\n/g, ' ').slice(0, 60));
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     const boot = () => {
       const d = document.createElement('div');
       d.id = 'reel-cursor';
@@ -59,7 +73,25 @@ async function scene(n, caption, voice, fn) {
   const click = async (loc) => { await move(loc); await loc.click(); };
   const type = async (loc, text) => { await move(loc); await loc.pressSequentially(text, { delay: 14 }); };
 
-  await fn({ page, click, move, type });
+  const punch = async (origin, scale = 1.32, hold = 2400) => {
+    await page.evaluate(([o, sc]) => { const el = document.documentElement; el.style.transition = 'transform .9s cubic-bezier(.4, 0, .2, 1)'; el.style.transformOrigin = o; el.style.transform = `scale(${sc})`; }, [origin, scale]);
+    await page.waitForTimeout(hold);
+    await page.evaluate(() => { document.documentElement.style.transform = 'scale(1)'; });
+    await page.waitForTimeout(750);
+  };
+
+  try {
+    await fn({ page, click, move, type, punch });
+  } catch (e) {
+    await page.screenshot({ path: path.join(ROOT, 'reel', `fail-scene${pad(n)}.png`) }).catch(() => {});
+    const diag = await page.evaluate(() => ({ navs: performance.getEntriesByType('navigation').length, pill: (Array.from(document.querySelectorAll('button,span')).map((x) => x.innerText).find((t) => t.includes('✦ AI')) ?? '').slice(0, 44), build: (document.body.innerText.match(/build [a-f0-9]{7}/i) || ['n/a'])[0] })).catch(() => null);
+    console.log('DIAG:', JSON.stringify(diag));
+    console.log('REELLOG:\n' + await page.evaluate(() => (window).__reelLog.join('\n')).catch(() => '(log unavailable)'));
+    console.log(`scene ${n} FAILED:`, String(e).slice(0, 200));
+    await ctx.close();
+    timeline.push({ n, caption, voice, file: null, failed: String(e).slice(0, 120) });
+    return;
+  }
   await page.waitForTimeout(900);
   await ctx.close();
   const vids = fs.readdirSync(dir).filter((f) => f.endsWith('.webm'));
@@ -75,6 +107,18 @@ const connectZai = async ({ page, click, type }) => {
   await type(page.locator('#hub-key'), KEY);
   await click(page.locator('#hub-connect'));
   await page.getByText(/models loaded/i).first().waitFor({ state: 'visible', timeout: 45_000 });
+};
+
+const pinZai = async ({ page, click }, model) => {
+  if (!await page.locator('#model-hub').isVisible().catch(() => false)) await click(page.getByText(/✦ AI ·/));
+  await expect2(page, model);
+  await click(page.getByRole('button', { name: model, exact: true }));
+  await page.waitForTimeout(900);
+  await click(page.getByTitle('Close'));
+  await page.waitForTimeout(400);
+};
+const expect2 = async (page, model) => {
+  await page.locator('#model-hub').waitFor({ state: 'visible', timeout: 20_000 });
 };
 
 // 1 — cold open
@@ -96,12 +140,15 @@ await scene(2, 'Real files — invoices, loan docs, GST filings', 'Real files. O
 });
 
 // 3 — one sentence → verified pricing studio
-await scene(3, 'One sentence in — a verified pricing studio out', 'One sentence in. A verified pricing studio out. Computed locally, checked by independent validators.', async ({ page, click }) => {
+await scene(3, 'One sentence in — a verified pricing studio out', 'One sentence in. A verified pricing studio out. Computed locally, checked by independent validators.', async ({ page, click, punch }) => {
   await click(page.getByRole('button', { name: 'Try sample data' }));
   await page.waitForTimeout(500);
   await click(page.getByRole('button', { name: /Build workspace/ }));
+  await page.waitForTimeout(450);
+  await punch('32% 28%', 1.5, 2600); // rings sweeping
   await page.getByText('VERIFIED').first().waitFor({ state: 'visible', timeout: 30_000 });
-  await page.waitForTimeout(2600);
+  await punch('30% 62%', 1.42, 2200); // dark hero counting
+  await page.waitForTimeout(1200);
 });
 
 // 4 — instant math
@@ -122,13 +169,14 @@ await scene(4, 'Sliders recompute instantly — zero model calls', 'Sliders reco
 });
 
 // 5 — BYOK moment
-await scene(5, 'Bring your own model — Z.ai Coding Plan, 13 GLM models live', 'Bring your own model. Paste a Z.ai coding plan key. It never leaves this browser. Thirteen G L M models, live.', async ({ page, click, type }) => {
+await scene(5, 'Bring your own model — Z.ai Coding Plan, 13 GLM models live', 'Bring your own model. Paste a Z.ai coding plan key. It never leaves this browser. Thirteen G L M models, live.', async ({ page, click, type, punch }) => {
   await click(page.getByText(/✦ AI ·/));
   await page.locator('#hub-provider').selectOption('zai-coding');
   await type(page.locator('#hub-key'), KEY);
   await click(page.locator('#hub-connect'));
   await page.getByText(/models loaded/i).first().waitFor({ state: 'visible', timeout: 45_000 });
-  await page.waitForTimeout(2200);
+  await page.waitForTimeout(1400);
+  await punch('86% 52%', 1.32, 2000); // catalog cascade
   await click(page.getByRole('button', { name: 'glm-5.4', exact: true }));
   await page.waitForTimeout(1400);
   await click(page.getByTitle('Close'));
@@ -136,12 +184,16 @@ await scene(5, 'Bring your own model — Z.ai Coding Plan, 13 GLM models live', 
 });
 
 // 6 — the architect composes
-await scene(6, 'GLM-5.4 composes — the DAG executes — receipts record the model', 'Pin the architect. G L M five point four composes the workspace. The deterministic D A G executes it. Receipts record exactly who served.', async ({ page, click }) => {
+await scene(6, 'GLM-5.4 composes — the DAG executes — receipts record the model', 'Pin the architect. G L M five point four composes the workspace. The deterministic D A G executes it. Receipts record exactly who served.', async ({ page, click, type, punch }) => {
+  await connectZai({ page, click, type });
+  await pinZai({ page, click }, 'glm-5.4');
   await click(page.getByRole('button', { name: 'Try sample data' }));
   await page.waitForTimeout(500);
   await click(page.getByRole('button', { name: /Build workspace/ }));
   await page.getByText(/composed by glm-5\.4/i).waitFor({ state: 'visible', timeout: 120_000 });
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(800);
+  await punch('88% 42%', 1.3, 2600); // the composed-by receipt
+  await page.waitForTimeout(1600);
 });
 
 // 7 — vision
@@ -155,7 +207,7 @@ await scene(7, 'Vision reads your documents — downscaled locally, never stored
 });
 
 // 8 — voice
-await scene(8, 'Hands-free — speak, it recomputes', 'Hands free. Change the discount to eighteen percent.', async ({ page, click }) => {
+await scene(8, 'Hands-free — speak, it recomputes', 'Hands free. Change the discount to eighteen percent.', async ({ page, click, punch }) => {
   await page.addInitScript(() => {
     class FakeRec {
       lang = 'en-US'; continuous = false; interimResults = true;
@@ -173,7 +225,8 @@ await scene(8, 'Hands-free — speak, it recomputes', 'Hands free. Change the di
   await click(page.locator('footer button').first());
   const slider = page.locator('input[type=range]').first();
   await slider.waitFor({ state: 'visible', timeout: 15_000 });
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2200);
+  await punch('16% 56%', 1.38, 1900);
 });
 
 // 9 — privacy proof

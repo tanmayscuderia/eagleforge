@@ -85,8 +85,10 @@ def main():
         vf += ',' + caption_filter(item['caption'])
         out = WORK / f'part{n:02d}.mp4'
         delay = int(LEAD * 1000)
-        run(['ffmpeg', '-y', '-i', str(webm), '-vf', vf, '-t', f'{target:.3f}',
-             '-i', str(voice), '-af', f'adelay={delay}|{delay},apad',
+        fades = f'fade=t=in:st=0:d=0.28,fade=t=out:st={max(0.0, target - 0.3):.2f}:d=0.3,'
+        afades = f'afade=t=in:st=0:d=0.25,afade=t=out:st={max(0.0, target - 0.35):.2f}:d=0.35,'
+        run(['ffmpeg', '-y', '-i', str(webm), '-vf', vf + ',' + fades, '-t', f'{target:.3f}',
+             '-i', str(voice), '-af', f'adelay={delay}|{delay},apad,' + afades,
              '-map', '0:v', '-map', '1:a', '-t', f'{target:.3f}',
              '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p',
              '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', str(out)])
@@ -105,7 +107,17 @@ def main():
     for p in parts:
         lines.append("file '" + str(p) + "'")
     lst.write_text('\n'.join(lines) + '\n')
-    run(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy', str(REEL / 'reel.mp4')])
+    run(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy', str(REEL / 'reel-voiceonly.mp4')])
+    total = sum(lens)
+    score = WORK / 'score.wav'
+    run(['ffmpeg', '-y', '-f', 'lavfi', '-i', f'sine=frequency=110:duration={total + 1:.2f}',
+         '-f', 'lavfi', '-i', f'sine=frequency=164.81:duration={total + 1:.2f}',
+         '-f', 'lavfi', '-i', f'sine=frequency=220:duration={total + 1:.2f}',
+         '-filter_complex', '[0:a][1:a][2:a]amix=inputs=3,lowpass=f=420,tremolo=f=0.3:d=0.25,volume=0.05,aformat=sample_rates=48000:channel_layouts=stereo[s]',
+         '-map', '[s]', str(score)])
+    run(['ffmpeg', '-y', '-i', str(REEL / 'reel-voiceonly.mp4'), '-i', str(score),
+         '-filter_complex', '[1:a]volume=0.5[bed];[0:a][bed]amix=inputs=2:duration=first',
+         '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', str(REEL / 'reel.mp4')])
 
     srt_out = []
     for i, (a, b, text) in enumerate(srt, 1):
