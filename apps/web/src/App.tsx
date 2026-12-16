@@ -16,7 +16,8 @@ import LensPanel from './components/LensPanel';
 import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
-import { sqlCapability } from './lib/sqlCapability';
+import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
+import { listTables } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { verificationBadge } from '@eagle/contracts';
@@ -65,6 +66,8 @@ export default function App() {
   useMemo(() => {
     registry.registerBuiltins();
     registry.register(sqlCapability);
+    registry.register(tableCreateCap);
+    registry.register(tablesListCap);
     registry.register(audioTrimCap);
     registry.register(audioAnalysisCap);
     registry.register(videoInspectCap);
@@ -247,7 +250,9 @@ export default function App() {
       nodeStatuses: { ...useEagle.getState().nodeStatuses },
       executionVerified, businessVerification,
       validationResults: receipt.nodes.flatMap((n) => n.validation),
-      cachedNodes, startedAt, completedAt: Date.now(),
+      cachedNodes,
+      tables: (await listTables().catch(() => [])).map((t) => t.name),
+      startedAt, completedAt: Date.now(),
     };
 
     const published = commitSnapshot(finalSnap, { inputVersion, revision: plan.revision, runId });

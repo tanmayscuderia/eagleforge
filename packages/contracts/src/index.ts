@@ -157,6 +157,8 @@ export interface ExecutionSnapshot {
   businessVerification: 'passed' | 'failed' | 'unknown' | 'not-applicable';
   validationResults: ValidationResult[];
   cachedNodes: string[];
+  /** Table catalog at commit time (datasets + derived). */
+  tables?: string[];
   startedAt: number;
   completedAt?: number;
 }

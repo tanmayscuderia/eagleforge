@@ -10,6 +10,15 @@ importers:
 
   apps/api: {}
 
+  apps/mcp:
+    dependencies:
+      '@eagle/capability-registry':
+        specifier: workspace:*
+        version: link:../../packages/capability-registry
+      '@eagle/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   apps/web:
     dependencies:
       '@duckdb/duckdb-wasm':
