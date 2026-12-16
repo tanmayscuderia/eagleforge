@@ -7,7 +7,7 @@
 - Intelligence router: fast/verification lanes, GLM-first + DeepSeek orchestration, BYOK headers
 - DAG adapter: topo/cycle/cache/retry/cancel/parameter-invalidation + receipts
 - Workspace renderer: 6 live components (metric, slider, barchart, table, rulecheck, export), binding model
-- Eagle Live UI: Home (ingest + objective), Canvas, Lens (stub + privacy stance), Control (live trace), Vault, Lab (honest)
+- EagleForge UI: Home (ingest + objective), Canvas, Lens (stub + privacy stance), Control (live trace), Vault, Lab (honest)
 - apps/api: server-side inference proxy, BYOK passthrough, deterministic-mode fallback
 - Workflow A: pricing fixture → parse → plan/fallback → execute → studio → local recompute → rule-check → export
 

@@ -1,5 +1,5 @@
 /**
- * Eagle Live — app state (zustand).
+ * EagleForge — app state (zustand).
  * World state + registry + executor + plan + node statuses + receipts.
  */
 import { create } from 'zustand';
@@ -58,5 +58,5 @@ export const useEagle = create<EagleState>((set) => ({
 
 /** Router config — browser only knows the api base; keys live server-side. */
 export const routerConfig = {
-  apiBase: (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api',
+  apiBase: (import.meta.env.VITE_API_BASE as string | undefined) ?? '/eagleforge/api',
 };

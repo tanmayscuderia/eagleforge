@@ -1,5 +1,5 @@
 /**
- * Eagle Live — capability registry + retrieval.
+ * EagleForge — capability registry + retrieval.
  *
  * The registry is the bridge between the model and executable tools. It never
  * imports tool code at startup (lazy `execute` closures), filters by artifact

@@ -1,4 +1,4 @@
-# 🦅 Eagle Live
+# 🦅 EagleForge
 
 **Software that adapts to you.** A real-time, context-aware, executable AI
 workspace: open-weight Fireworks models decide, deterministic tools execute

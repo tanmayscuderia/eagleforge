@@ -1,4 +1,4 @@
-# Eagle Live — Architecture
+# EagleForge — Architecture
 
 **The core idea in one line:** the model never executes anything. It thinks in
 typed plans; deterministic tools execute; independent validators verify; the

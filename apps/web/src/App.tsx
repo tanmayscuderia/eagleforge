@@ -1,5 +1,5 @@
 /**
- * Eagle Live — app shell. Five areas: Home, Canvas, Lens, Control, Vault, Lab.
+ * EagleForge — app shell. Five areas: Home, Canvas, Lens, Control, Vault, Lab.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { useEagle, routerConfig } from './state/store';
@@ -105,7 +105,7 @@ export default function App() {
     <div className="mx-auto flex h-screen max-w-7xl flex-col p-4">
       <header className="flex items-center justify-between border-b border-white/10 pb-3">
         <div className="flex items-center gap-3">
-          <span className="text-xl font-bold tracking-tight">🦅 Eagle <span className="eagle-accent">Live</span></span>
+          <span className="text-xl font-bold tracking-tight">🦅 Eagle Eagle <span className="eagle-accent">Forge</span></span>
           <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Fireworks buildathon</span>
         </div>
         <div className="flex items-center gap-2">
@@ -205,7 +205,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-white/10 pt-2 text-center text-xs text-slate-500">
-        Ask, speak or add context… — Eagle Live uses Fireworks open-weight models; deterministic tools run locally in your browser.
+        Ask, speak or add context… — EagleForge uses Fireworks open-weight models; deterministic tools run locally in your browser.
       </footer>
     </div>
   );

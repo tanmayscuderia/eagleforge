@@ -1,6 +1,6 @@
 # Capability Registry
 
-Every executable thing in Eagle Live is a **capability**: a manifest-declared
+Every executable thing in EagleForge is a **capability**: a manifest-declared
 id with typed schemas, artifact compatibility, execution target, permissions
 and a lazy `execute`. The registry is the bridge between the model (which only
 selects) and the tools (which only execute).

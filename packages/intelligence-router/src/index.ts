@@ -1,5 +1,5 @@
 /**
- * Eagle Live — adaptive model router + Fireworks provider.
+ * EagleForge — adaptive model router + Fireworks provider.
  *
  * Lanes: fast (classification/tool-selection/UI) vs verification (checks,
  * comparisons, repairs). GLM-first / DeepSeek orchestration per the plan;
