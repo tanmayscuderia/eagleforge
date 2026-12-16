@@ -6,14 +6,15 @@ import { useEagle, routerConfig } from './state/store';
 import { ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec, modelPlan } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
+import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt } from './ui/icons';
 
 const AREAS = [
-  { id: 'home', label: 'Home', icon: '⌂' },
-  { id: 'canvas', label: 'Canvas', icon: '▣' },
-  { id: 'lens', label: 'Lens', icon: '◎' },
-  { id: 'control', label: 'Control', icon: '⚙' },
-  { id: 'vault', label: 'Vault', icon: '▤' },
-  { id: 'lab', label: 'Lab', icon: '⚗' },
+  { id: 'home', label: 'Home', Icon: IconHome },
+  { id: 'canvas', label: 'Canvas', Icon: IconGrid },
+  { id: 'lens', label: 'Lens', Icon: IconLens },
+  { id: 'control', label: 'Control', Icon: IconControl },
+  { id: 'vault', label: 'Vault', Icon: IconVault },
+  { id: 'lab', label: 'Lab', Icon: IconLab },
 ] as const;
 
 export default function App() {
@@ -107,21 +108,21 @@ export default function App() {
       <header className="flex items-center justify-between border-b border-white/10 pb-3">
         <div className="flex items-center gap-3">
           <span className="text-xl font-bold tracking-tight">🦅 Eagle Eagle <span className="eagle-accent">Forge</span></span>
-          <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Fireworks buildathon</span>
+          <span className="eagle-chip bg-white/5 text-slate-400">Fireworks buildathon</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`rounded-full px-2 py-0.5 text-xs ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-400' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-400' : 'bg-white/5 text-slate-400'}`}>
-            {modelStatus === 'available' ? 'open-weight models: live' : modelStatus === 'unavailable' ? 'deterministic mode (no model)' : 'models: not probed'}
+          <span className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-300' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-300' : 'bg-white/5 text-slate-400'}`}>
+            {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
           </span>
-          <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Connected · MacBook</span>
+          <span className="eagle-chip bg-white/5 text-slate-400">Connected · MacBook</span>
         </div>
       </header>
 
       <nav className="flex gap-1 py-3">
-        {AREAS.map((a) => (
-          <button key={a.id} onClick={() => setArea(a.id)}
-            className={`rounded-lg px-3 py-1.5 text-sm ${area === a.id ? 'bg-sky-500/15 text-sky-300' : 'text-slate-400 hover:bg-white/5'}`}>
-            {a.icon} {a.label}
+        {AREAS.map(({ id, label, Icon }) => (
+          <button key={id} onClick={() => setArea(id)}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${area === id ? 'bg-sky-500/12 text-sky-300' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}>
+            <Icon size={14} /> {label}
           </button>
         ))}
       </nav>
@@ -129,28 +130,42 @@ export default function App() {
       <main className="flex-1 overflow-auto pb-4">
         {area === 'home' && (
           <div className="mx-auto mt-10 max-w-2xl">
-            <h1 className="text-3xl font-semibold">What are we working on today?</h1>
-            <p className="mt-2 text-sm text-slate-400">Describe a task, upload a file, or connect a live context.</p>
+            <h1 className="max-w-[24ch] text-2xl font-semibold leading-snug">What are we working on today?</h1>
+            <p className="mt-2 max-w-[65ch] text-sm text-slate-400">Describe a task, drop a file, or connect live context. EagleForge composes the working environment — and verifies it.</p>
             <textarea
               value={objective}
               onChange={(e) => setObjective(e.target.value)}
-              className="eagle-panel mt-4 h-24 w-full p-3 text-sm outline-none"
+              className="eagle-panel mt-4 h-24 w-full max-w-[65ch] p-3 text-sm outline-none resize-y"
               placeholder="Ask, speak or add context…"
             />
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={loadFixture} className="eagle-panel px-3 py-1.5 text-sm hover:bg-white/10">📊 Analyze data <span className="text-slate-500">(CSV fixture)</span></button>
-              <label className="eagle-panel cursor-pointer px-3 py-1.5 text-sm hover:bg-white/10">
-                📁 Upload CSV/image
-                <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+            <div className="mt-3 grid max-w-[65ch] grid-cols-2 gap-2">
+              <button onClick={loadFixture} className="eagle-panel eagle-panel-hover flex items-start gap-2.5 p-3 text-left">
+                <span className="eagle-accent mt-0.5"><IconGrid size={16} /></span>
+                <span>
+                  <span className="block text-sm font-medium text-slate-200">Analyze data</span>
+                  <span className="block text-xs text-slate-500">CSV fixture · instant</span>
+                </span>
+              </button>
+              <label className="eagle-panel eagle-panel-hover flex cursor-pointer items-start gap-2.5 p-3 text-left">
+                <span className="eagle-accent mt-0.5"><IconUpload size={16} /></span>
+                <span>
+                  <span className="block text-sm font-medium text-slate-200">Upload files</span>
+                  <span className="block text-xs text-slate-500">CSV or images · stays local</span>
+                  <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+                </span>
               </label>
               <button onClick={buildWorkspace} disabled={busy}
-                className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-1.5 text-sm text-sky-300 hover:bg-sky-500/20 disabled:opacity-40">
-                {busy ? 'working…' : '⚡ Build workspace'}
+                className="eagle-btn eagle-btn-primary col-span-2 justify-center !py-2.5 disabled:opacity-40">
+                <IconBolt size={14} /> {busy ? 'Working…' : 'Build workspace'}
               </button>
             </div>
-            <div className="eagle-panel mt-6 p-3 text-xs text-slate-400">
-              <div className="font-semibold text-slate-300">Execution log</div>
-              {log.length === 0 ? <div className="mt-1">no runs yet — everything you see will be real, or clearly labeled.</div> : log.map((l, i) => <div key={i} className="mt-1">{l}</div>)}
+            <div className="eagle-panel mt-6 bg-[#0b111b] p-3">
+              <div className="eagle-label">Execution log</div>
+              <div className="eagle-mono mt-2 space-y-1 text-[11px] text-slate-400">
+                {log.length === 0 ? (
+                  <div className="flex items-center gap-1.5">no runs yet — everything shown is real, or clearly labeled <span className="inline-block h-3 w-1.5 animate-pulse bg-emerald-400/70" /></div>
+                ) : log.map((l, i) => <div key={i}>{l}</div>)}
+              </div>
             </div>
           </div>
         )}
@@ -158,7 +173,7 @@ export default function App() {
         {area === 'canvas' && (
           workspaceSpec
             ? <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
-            : <div className="eagle-panel mt-10 p-6 text-sm text-slate-400">Canvas is empty — build a workspace from Home.</div>
+            : <div className="eagle-panel eagle-settle mt-10 p-8"><div className="text-sm font-medium text-slate-200">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-slate-400">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
         )}
 
         {area === 'lens' && <LensPanel />}

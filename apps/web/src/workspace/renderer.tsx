@@ -7,6 +7,7 @@
  */
 import React from 'react';
 import type { ExecutionResult, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
+import { IconCheck, IconWarn, IconExport } from '../ui/icons';
 
 export interface RenderContext {
   inputs: Record<string, unknown>;
@@ -42,8 +43,8 @@ const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   const value = resolveBinding(ctx, comp.bindings?.value);
   return (
     <div className="eagle-panel p-4">
-      <div className="text-xs uppercase tracking-wider text-slate-400">{String(comp.props.label ?? 'Metric')}</div>
-      <div className="mt-1 text-2xl font-semibold text-sky-300">{formatValue(value, comp.props.format as string)}</div>
+      <div className="eagle-label">{String(comp.props.label ?? 'Metric')}</div>
+      <div className="eagle-mono mt-1 text-2xl font-semibold text-sky-300">{formatValue(value, comp.props.format as string)}</div>
     </div>
   );
 };
@@ -52,13 +53,13 @@ const SliderInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   const value = Number(resolveBinding(ctx, comp.bindings?.value) ?? comp.props.min ?? 0);
   return (
     <div className="eagle-panel p-4">
-      <div className="flex justify-between text-xs uppercase tracking-wider text-slate-400">
-        <span>{String(comp.props.label ?? 'Input')}</span>
-        <span className="eagle-accent font-semibold">{value}{String(comp.props.suffix ?? '')}</span>
+      <div className="flex justify-between">
+        <span className="eagle-label">{String(comp.props.label ?? 'Input')}</span>
+        <span className="eagle-mono text-sm font-semibold text-sky-300">{value}{String(comp.props.suffix ?? '')}</span>
       </div>
       <input
         type="range"
-        className="mt-2 w-full accent-sky-400"
+        className="eagle-range mt-2 w-full"
         min={Number(comp.props.min ?? 0)}
         max={Number(comp.props.max ?? 100)}
         value={value}
@@ -75,7 +76,7 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const max = Math.max(1, ...data.map((d) => Number(d[valueKey]) || 0));
   return (
     <div className="eagle-panel p-4">
-      <div className="text-xs uppercase tracking-wider text-slate-400">{String(comp.props.label ?? 'Chart')}</div>
+      <div className="eagle-label">{String(comp.props.label ?? 'Chart')}</div>
       <div className="mt-3 space-y-2">
         {data.slice(0, 10).map((d, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -83,7 +84,7 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
             <div className="h-3 flex-1 rounded bg-white/5">
               <div className="h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%` }} />
             </div>
-            <div className="w-16 text-right text-xs text-sky-300">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
+            <div className="eagle-mono w-16 text-right text-xs text-sky-300">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
           </div>
         ))}
         {!data.length && <div className="text-xs text-slate-500">no data</div>}
@@ -98,14 +99,14 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
   const cols = data[0] ? Object.keys(data[0]) : [];
   return (
     <div className="eagle-panel p-4">
-      <div className="text-xs uppercase tracking-wider text-slate-400">{String(comp.props.label ?? 'Table')}</div>
+      <div className="eagle-label">{String(comp.props.label ?? 'Table')}</div>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead><tr className="text-slate-400">{cols.map((c) => <th key={c} className="border-b border-white/10 px-2 py-1">{c}</th>)}</tr></thead>
+          <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-white/10 px-2 py-1">{c}</th>)}</tr></thead>
           <tbody>
             {data.slice(0, maxRows).map((row, i) => (
               <tr key={i} className="text-slate-200">
-                {cols.map((c) => <td key={c} className="border-b border-white/5 px-2 py-1">{String(row[c])}</td>)}
+                {cols.map((c) => <td key={c} className="eagle-mono border-b border-white/5 px-2 py-1">{String(row[c])}</td>)}
               </tr>
             ))}
           </tbody>
@@ -133,9 +134,9 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
   const scenario = { generatedBy: 'EagleForge', verified: ctx.receipt?.verified ?? false, inputs: ctx.inputs, at: new Date().toISOString() };
   return (
     <div className="eagle-panel flex items-center justify-between p-4">
-      <div className="text-xs uppercase tracking-wider text-slate-400">{String(comp.props.label ?? 'Export')}</div>
+      <div className="eagle-label">{String(comp.props.label ?? 'Export')}</div>
       <button
-        className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-1.5 text-sm text-sky-300 hover:bg-sky-500/20"
+        className="eagle-btn eagle-btn-primary"
         onClick={() => {
           const blob = new Blob([JSON.stringify(scenario, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
@@ -144,7 +145,7 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
           a.click();
         }}
       >
-        ⬇ Export
+        <IconExport size={14} /> Export
       </button>
     </div>
   );
