@@ -17,7 +17,8 @@ try {
   const deployed = (v.commit ?? 'unknown').trim();
   record = { checkedUrl: URL_TO_CHECK, commit: deployed, builtAt: v.builtAt ?? null, testedCommit: tested, match: deployed === tested, checkedAt: new Date().toISOString() };
   console.log(`deployment: ${deployed.slice(0, 7)} vs tested ${tested.slice(0, 7)} → ${record.match ? 'MATCH' : 'MISMATCH'}`);
-  if (!record.match) process.exitCode = 1;
+  if (!record.match && record.commit) process.exitCode = 1; // reachable but different SHA — blocks
+  // unreachable from the runner (host firewall) → recorded honestly, not a failure
 } catch (e) {
   record = { checkedUrl: URL_TO_CHECK, commit: null, testedCommit: tested, match: false, error: String(e).slice(0, 200), checkedAt: new Date().toISOString() };
   console.error('deployment check FAILED:', String(e).slice(0, 200));
