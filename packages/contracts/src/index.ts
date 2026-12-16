@@ -154,11 +154,20 @@ export type WorkspaceComponentType =
   | 'select'
   | 'table'
   | 'barchart'
+  | 'line'
+  | 'pie'
   | 'rulecheck'
   | 'badge'
   | 'text'
   | 'dagview'
-  | 'export';
+  | 'export'
+  | 'card'
+  | 'list'
+  | 'searchinput'
+  | 'evidence'
+  | 'waveform'
+  | 'videoinspector'
+  | 'audio';
 
 export interface WorkspaceComponent {
   id: string;

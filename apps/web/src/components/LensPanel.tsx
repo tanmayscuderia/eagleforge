@@ -11,6 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useEagle } from '../state/store';
 import { maxDiscountAtMargin } from '../lib/workflows';
 import { IconWarn } from '../ui/icons';
+import { speak } from '../lib/tts';
 
 // minimal Web Speech API typings (Chrome/Edge)
 interface SRAlternative { transcript: string }
@@ -66,7 +67,13 @@ const VoiceContext: React.FC = () => {
         if (r.isFinal) {
           setSegments((s) => [text, ...s].slice(0, 12));
           observe('voice', `Voice context: "${text}"`);
-          applyVoiceIntent(text);
+          const intentResult = applyVoiceIntent(text);
+          if (intentResult) {
+            speak(intentResult);
+          } else if (/\b(build|show|make|create|analyze|dashboard|search)\b/i.test(text) || !useEagle.getState().workspaceSpec) {
+            useEagle.getState().requestBuild(text);
+            speak('Building your workspace.');
+          }
         } else interimText += ` ${text}`;
       }
       setInterim(interimText.trim());
