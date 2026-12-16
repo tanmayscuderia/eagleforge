@@ -15,6 +15,7 @@ export interface RenderContext {
   nodeStatuses: Record<string, string>;
   receipt: { verified: boolean; nodes: ExecutionResult[] } | null;
   onInput: (key: string, value: unknown) => void;
+  onSearch: (query: string) => void;
   onExport: () => void;
 }
 
@@ -178,6 +179,178 @@ const DagView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ c
           <div key={id} className="flex gap-2"><span className={color(st)}>■</span><span className="text-slate-300">{id}</span><span className="text-slate-500">{st}</span></div>
         ))}
       </div>
+    </div>
+  );
+};
+
+const LineChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const data = (resolveBinding(ctx, comp.bindings?.value) as Array<Record<string, unknown>>) ?? [];
+  const labelKey = String(comp.props.labelKey ?? 'label');
+  const valueKey = String(comp.props.valueKey ?? 'value');
+  const vals = data.map((d) => Number(d[valueKey]) || 0);
+  const max = Math.max(1, ...vals), min = Math.min(0, ...vals);
+  const pts = vals.map((v, i) => `${(i / Math.max(1, vals.length - 1)) * 100},${40 - ((v - min) / (max - min || 1)) * 36}`).join(' ');
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Trend')}</div>
+      <svg viewBox="0 0 100 44" className="mt-2 h-24 w-full" preserveAspectRatio="none">
+        <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  );
+};
+
+const PieChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const data = (resolveBinding(ctx, comp.bindings?.value) as Array<Record<string, unknown>>) ?? [];
+  const labelKey = String(comp.props.labelKey ?? 'label');
+  const valueKey = String(comp.props.valueKey ?? 'value');
+  const total = data.reduce((a, d) => a + (Number(d[valueKey]) || 0), 0) || 1;
+  const colors = ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#fb923c'];
+  let acc = 0;
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Share')}</div>
+      <div className="mt-2 flex items-center gap-4">
+        <svg viewBox="0 0 42 42" className="h-28 w-28 -rotate-90">
+          {data.slice(0, 6).map((d, i) => {
+            const frac = (Number(d[valueKey]) || 0) / total;
+            const dash = frac * 100;
+            const el = <circle key={i} cx="21" cy="21" r="15.9" fill="none" stroke={colors[i % colors.length]} strokeWidth="6" strokeDasharray={`${dash} ${100 - dash}`} strokeDashoffset={-acc} />;
+            acc += dash;
+            return el;
+          })}
+        </svg>
+        <div className="space-y-1">
+          {data.slice(0, 6).map((d, i) => (
+            <div key={i} className="flex items-center gap-1.5 text-xs text-slate-300">
+              <span className="h-2 w-2 rounded-full" style={{ background: colors[i % colors.length] }} />
+              {String(d[labelKey])} <span className="eagle-mono text-slate-500">{Math.round(((Number(d[valueKey]) || 0) / total) * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const SelectInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const options = (comp.props.options as string[]) ?? [];
+  const value = String(resolveBinding(ctx, comp.bindings?.value) ?? options[0] ?? '');
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Select')}</div>
+      <select className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-slate-200 outline-none"
+        value={value} onChange={(e) => ctx.onInput(comp.bindings?.value.ref ?? comp.id, e.target.value)}>
+        {options.map((o) => <option key={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+};
+
+const CardBox: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const body = resolveBinding(ctx, comp.bindings?.body) ?? comp.props.body ?? '';
+  return (
+    <div className="eagle-panel p-4">
+      {comp.props.title ? <div className="text-sm font-semibold text-slate-100">{String(comp.props.title)}</div> : null}
+      <div className="mt-1 text-sm text-slate-300">{String(body)}</div>
+      {comp.props.tag ? <div className="mt-2"><span className="eagle-chip bg-sky-500/10 text-sky-300">{String(comp.props.tag)}</span></div> : null}
+    </div>
+  );
+};
+
+const ListView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const data = (resolveBinding(ctx, comp.bindings?.value) as Array<Record<string, unknown>>) ?? [];
+  const titleKey = String(comp.props.titleKey ?? 'title');
+  const bodyKey = String(comp.props.bodyKey ?? 'body');
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'List')}</div>
+      <div className="mt-2 space-y-2">
+        {data.slice(0, 12).map((row, i) => (
+          <div key={i} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
+            <div className="text-sm font-medium text-slate-200">{String(row[titleKey] ?? '—')}</div>
+            <div className="mt-0.5 text-xs text-slate-400">{String(row[bodyKey] ?? '')}</div>
+          </div>
+        ))}
+        {!data.length && <div className="text-xs text-slate-500">no items</div>}
+      </div>
+    </div>
+  );
+};
+
+const SearchInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const [q, setQ] = React.useState('');
+  return (
+    <div className="eagle-panel flex items-center gap-2 p-3">
+      <input className="flex-1 bg-transparent text-sm text-slate-200 outline-none" placeholder={String(comp.props.placeholder ?? 'Search documents…')}
+        value={q} onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) ctx.onSearch(q.trim()); }} />
+      <button className="eagle-btn eagle-btn-primary" onClick={() => q.trim() && ctx.onSearch(q.trim())}>Search</button>
+    </div>
+  );
+};
+
+const Evidence: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const data = (resolveBinding(ctx, comp.bindings?.value) as Array<Record<string, unknown>>) ?? [];
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Evidence')}</div>
+      <div className="mt-2 space-y-2">
+        {data.slice(0, 8).map((r, i) => (
+          <div key={i} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-sky-300">{String(r['source'] ?? r['title'] ?? `result ${i + 1}`)}</span>
+              {r['score'] !== undefined && <span className="eagle-mono text-[11px] text-slate-500">score {Number(r['score']).toFixed(3)}</span>}
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">{String(r['snippet'] ?? r['text'] ?? '')}</p>
+          </div>
+        ))}
+        {!data.length && <div className="text-xs text-slate-500">no results — index documents via the Eagle gateway first</div>}
+      </div>
+    </div>
+  );
+};
+
+const Waveform: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const pks = (resolveBinding(ctx, comp.bindings?.value) as number[]) ?? [];
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Waveform')}</div>
+      <div className="mt-2 flex h-16 items-center gap-[1px]">
+        {pks.map((p, i) => (
+          <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-sky-500/40 to-sky-300" style={{ height: `${Math.max(2, p * 100)}%` }} />
+        ))}
+        {!pks.length && <div className="text-xs text-slate-500">ingest an audio file to render the waveform</div>}
+      </div>
+    </div>
+  );
+};
+
+const AudioPlayer: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const url = resolveBinding(ctx, comp.bindings?.value);
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Processed audio')}</div>
+      {typeof url === 'string' && url
+        ? <audio controls src={url} className="mt-2 w-full" />
+        : <div className="mt-1 text-xs text-slate-500">run a transform to produce audio</div>}
+    </div>
+  );
+};
+
+const VideoInspector: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const data = (resolveBinding(ctx, comp.bindings?.value) as { thumbnails?: string[]; durationSec?: number; width?: number; height?: number }) ?? {};
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Video inspection')}</div>
+      {data.thumbnails?.length ? (
+        <>
+          <div className="mt-2 flex gap-1 overflow-x-auto">
+            {data.thumbnails.map((t, i) => <img key={i} src={t} className="h-16 rounded border border-white/10" alt={`frame ${i + 1}`} />)}
+          </div>
+          <div className="eagle-mono mt-2 text-xs text-slate-400">{data.width}×{data.height} · {data.durationSec}s</div>
+        </>
+      ) : <div className="mt-1 text-xs text-slate-500">ingest a video file to inspect</div>}
     </div>
   );
 };

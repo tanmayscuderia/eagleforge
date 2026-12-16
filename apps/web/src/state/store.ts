@@ -28,6 +28,7 @@ interface EagleState {
   pricingRows: Array<Record<string, unknown>>;
   pricingCsvText: string;
   recomputeTick: number;
+  buildRequest: { objective: string; id: string } | null;
   setArea: (a: Area) => void;
   setWorld: (patch: Partial<WorldState>) => void;
   setPlan: (p: ExecutionPlan | null) => void;
@@ -39,6 +40,7 @@ interface EagleState {
   setPricingRows: (rows: Array<Record<string, unknown>>) => void;
   setPricingCsvText: (t: string) => void;
   requestRecompute: () => void;
+  requestBuild: (objective: string) => void;
 }
 
 export const useEagle = create<EagleState>((set) => ({
@@ -55,6 +57,7 @@ export const useEagle = create<EagleState>((set) => ({
   pricingRows: [],
   pricingCsvText: '',
   recomputeTick: 0,
+  buildRequest: null,
   setArea: (area) => set({ area }),
   setWorld: (patch) => set((s) => ({ world: { ...s.world, ...patch, revision: s.world.revision + 1 } })),
   setPlan: (plan) => set({ plan }),
@@ -66,6 +69,7 @@ export const useEagle = create<EagleState>((set) => ({
   setPricingRows: (pricingRows) => set({ pricingRows }),
   setPricingCsvText: (pricingCsvText) => set({ pricingCsvText }),
   requestRecompute: () => set((st) => ({ recomputeTick: st.recomputeTick + 1 })),
+  requestBuild: (objective) => set({ buildRequest: { objective, id: crypto.randomUUID() } }),
 }));
 
 /** Router config — browser only knows the api base; keys live server-side. */
