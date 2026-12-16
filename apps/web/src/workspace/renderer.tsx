@@ -133,7 +133,7 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
           <tbody>
             {data.slice(0, maxRows).map((row, i) => (
               <tr key={i} className="text-slate-700">
-                {cols.map((c) => <td key={c} className="eagle-mono border-b border-white/5 px-2 py-1">{String(row[c])}</td>)}
+                {cols.map((c) => <td key={c} className="eagle-mono border-b border-white/5 px-2 py-1">{row[c] === null || row[c] === undefined ? '—' : String(row[c])}</td>)}
               </tr>
             ))}
           </tbody>

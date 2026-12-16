@@ -8,3 +8,7 @@ out/
 target/
 coverage/
 screenshots/
+tests/
+test-results/
+playwright-report/
+e2e/.tmp/
