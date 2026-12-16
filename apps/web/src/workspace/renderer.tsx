@@ -12,13 +12,68 @@ import { IconCheck, IconWarn, IconExport } from '../ui/icons';
 export interface RenderContext {
   inputs: Record<string, unknown>;
   nodeOutputs: Map<string, unknown>;
+  /** Outputs of the previous committed snapshot — powers delta chips. */
+  prevNodeOutputs: Map<string, unknown>;
   nodeStatuses: Record<string, string>;
   badge: { label: string; tone: string; exportAllowed: boolean };
   receipt: { verified: boolean; nodes: ExecutionResult[] } | null;
+  /** Trust-ring ratios (0..1, null = not applicable). */
+  verification: { execution: number | null; business: number | null; validators: number | null; cache: number | null };
   onInput: (key: string, value: unknown) => void;
   onSearch: (query: string) => void;
   onExport: () => void;
 }
+
+/** Delta between the previous and current value of the same binding. */
+export function deltaInfo(prev: unknown, cur: unknown): { dir: 'up' | 'down'; amount: number } | null {
+  if (typeof prev !== 'number' || typeof cur !== 'number' || prev === cur) return null;
+  return { dir: cur > prev ? 'up' : 'down', amount: Math.abs(cur - prev) };
+}
+
+/** Resolve the same binding path against a plain outputs record. */
+function resolvePrev(prev: Map<string, unknown>, ref: string | undefined): unknown {
+  if (!ref) return undefined;
+  const parts = ref.replace(/^node\./, '').split('.');
+  let cursor: unknown = prev.get(parts[0]);
+  for (const seg of parts.slice(1)) {
+    if (seg === 'output') continue;
+    if (cursor && typeof cursor === 'object') cursor = (cursor as Record<string, unknown>)[seg];
+    else return undefined;
+  }
+  return cursor;
+}
+
+/** Shared bento card shell: prominence (hero/default/compact) + collapse. */
+const Card: React.FC<{
+  comp?: WorkspaceComponent;
+  label: string;
+  prominence?: string;
+  tone?: 'default' | 'ok' | 'warn' | 'danger';
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ label, prominence = 'default', tone = 'default', actions, children }) => {
+  const [collapsed, setCollapsed] = React.useState(false);
+  const hero = prominence === 'hero';
+  const compact = prominence === 'compact';
+  const toneCls = tone === 'ok' ? 'border-emerald-500/40 bg-emerald-500/[0.05]' : tone === 'warn' ? 'border-amber-500/40 bg-amber-500/[0.05]' : tone === 'danger' ? 'border-red-500/40 bg-red-500/[0.05]' : '';
+  const cls = hero ? 'eagle-hero' : `eagle-panel ${toneCls}${compact ? ' eagle-compact' : ''}`;
+  return (
+    <div className={`${cls} p-4`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="eagle-label">{label}</div>
+        <div className="flex items-center gap-1">
+          {actions}
+          <button
+            className="eagle-collapse"
+            title={collapsed ? 'Expand card' : 'Collapse card'}
+            onClick={() => setCollapsed((c) => !c)}
+          >{collapsed ? '▸' : '▾'}</button>
+        </div>
+      </div>
+      {!collapsed && <div className={compact ? 'mt-0.5' : 'mt-1'}>{children}</div>}
+    </div>
+  );
+};
 
 function resolveBinding(ctx: RenderContext, b?: { source: 'node' | 'input' | 'literal'; ref?: string; value?: unknown }): unknown {
   if (!b) return undefined;
@@ -68,21 +123,30 @@ function useTickUp(target: number, duration = 600): number {
 const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const raw = resolveBinding(ctx, comp.bindings?.value);
   const value = typeof raw === 'number' ? useTickUp(raw) : raw;
+  const prev = resolvePrev(ctx.prevNodeOutputs, comp.bindings?.value?.ref);
+  const d = deltaInfo(prev, typeof raw === 'number' ? raw : undefined);
+  const hero = String(comp.props.prominence ?? '') === 'hero';
   return (
-    <div className="eagle-panel p-4">
-      <div className="eagle-label">{String(comp.props.label ?? 'Metric')}</div>
-      <div className="eagle-mono mt-1 text-2xl font-semibold text-slate-900">{formatValue(value, comp.props.format as string)}</div>
-    </div>
+    <Card comp={comp} label={String(comp.props.label ?? 'Metric')} prominence={comp.props.prominence as string}>
+      <div className="flex items-baseline justify-between gap-2">
+        <div className={`eagle-mono font-semibold text-ink ${hero ? 'text-4xl' : 'text-2xl'}`}>{formatValue(value, comp.props.format as string)}</div>
+        {d && (
+          <span className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
+            {d.dir === 'up' ? '↑' : '↓'} {formatValue(Math.round(d.amount * 100) / 100, comp.props.format as string)}
+          </span>
+        )}
+      </div>
+    </Card>
   );
 };
 
 const SliderInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const value = Number(resolveBinding(ctx, comp.bindings?.value) ?? comp.props.min ?? 0);
   return (
-    <div className="eagle-panel p-4">
+    <Card comp={comp} label={String(comp.props.label ?? 'Input')} prominence={comp.props.prominence as string}>
       <div className="flex justify-between">
-        <span className="eagle-label">{String(comp.props.label ?? 'Input')}</span>
-        <span className="eagle-mono text-sm font-semibold text-slate-900">{value}{String(comp.props.suffix ?? '')}</span>
+        <span className="eagle-label">Value</span>
+        <span className="eagle-mono text-sm font-semibold text-ink">{value}{String(comp.props.suffix ?? '')}</span>
       </div>
       <input
         type="range"
@@ -92,7 +156,7 @@ const SliderInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
         value={value}
         onChange={(e) => ctx.onInput(comp.bindings?.value.ref ?? comp.id, Number(e.target.value))}
       />
-    </div>
+    </Card>
   );
 };
 
@@ -102,21 +166,20 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const valueKey = String(comp.props.valueKey ?? 'value');
   const max = Math.max(1, ...data.map((d) => Number(d[valueKey]) || 0));
   return (
-    <div className="eagle-panel p-4">
-      <div className="eagle-label">{String(comp.props.label ?? 'Chart')}</div>
+    <Card comp={comp} label={String(comp.props.label ?? 'Chart')} prominence={comp.props.prominence as string}>
       <div className="mt-3 space-y-2">
         {data.slice(0, 10).map((d, i) => (
           <div key={i} className="flex items-center gap-2">
-            <div className="w-28 truncate text-xs text-slate-600">{String(d[labelKey])}</div>
+            <div className="w-28 truncate text-xs text-ink-2">{String(d[labelKey])}</div>
             <div className="h-3 flex-1 rounded bg-white/5">
               <div className="h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%` }} />
             </div>
-            <div className="eagle-mono w-16 text-right text-xs text-slate-700">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
+            <div className="eagle-mono w-16 text-right text-xs text-ink-2">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
           </div>
         ))}
-        {!data.length && <div className="text-xs text-slate-500">no data</div>}
+        {!data.length && <div className="text-xs text-muted">no data</div>}
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -125,21 +188,20 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
   const maxRows = Number(comp.props.maxRows ?? 10);
   const cols = data[0] ? Object.keys(data[0]) : [];
   return (
-    <div className="eagle-panel p-4">
-      <div className="eagle-label">{String(comp.props.label ?? 'Table')}</div>
+    <Card comp={comp} label={String(comp.props.label ?? 'Table')} prominence={comp.props.prominence as string}>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-white/10 px-2 py-1">{c}</th>)}</tr></thead>
+          <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>)}</tr></thead>
           <tbody>
             {data.slice(0, maxRows).map((row, i) => (
-              <tr key={i} className="text-slate-700">
-                {cols.map((c) => <td key={c} className="eagle-mono border-b border-white/5 px-2 py-1">{row[c] === null || row[c] === undefined ? '—' : String(row[c])}</td>)}
+              <tr key={i} className="text-ink-2">
+                {cols.map((c) => <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1">{row[c] === null || row[c] === undefined ? '—' : String(row[c])}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -148,12 +210,17 @@ const RuleCheck: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
   const b = Number(resolveBinding(ctx, comp.bindings?.b) ?? 0);
   const pass = a >= b;
   return (
-    <div className={`eagle-panel p-4 ${pass ? 'border-emerald-500/30' : 'border-amber-500/30'}`}>
-      <div className="text-xs uppercase tracking-wider text-slate-400">{String(comp.props.label ?? 'Rule')}</div>
-      <div className={`mt-1 font-semibold ${pass ? 'text-emerald-400' : 'text-amber-400'}`}>
-        {pass ? '✓ SATISFIED' : '⚠ BELOW TARGET'} <span className="text-xs text-slate-400">({a.toFixed(2)}% vs {b.toFixed(2)}%)</span>
+    <Card
+      comp={comp}
+      label={String(comp.props.label ?? 'Rule')}
+      prominence={comp.props.prominence as string}
+      tone={pass ? 'ok' : 'danger'}
+      actions={<span className={`eagle-mono text-[11px] font-semibold ${pass ? 'text-emerald-600' : 'text-red-600'}`}>{pass ? '✓ PASS' : '⚠ FAIL'}</span>}
+    >
+      <div className={`eagle-mono text-sm font-semibold ${pass ? 'text-emerald-600' : 'text-red-600'}`}>
+        {a.toFixed(2)}% <span className="text-muted">vs target {b.toFixed(2)}%</span>
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -166,9 +233,8 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
     at: new Date().toISOString(),
   };
   return (
-    <div className="eagle-panel flex items-center justify-between p-4">
-      <div className="eagle-label">{String(comp.props.label ?? 'Export')}</div>
-      <button
+    <Card comp={comp} label={String(comp.props.label ?? 'Export')} prominence={comp.props.prominence as string}
+      actions={<button
         disabled={!ctx.badge.exportAllowed}
         title={ctx.badge.exportAllowed ? '' : 'Business constraint failed — fix the scenario or export will be labeled NOT VERIFIED'}
         className="eagle-btn eagle-btn-primary disabled:opacity-40"
@@ -181,34 +247,37 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
         }}
       >
         <IconExport size={14} /> Export
-      </button>
-    </div>
+      </button>}>
+      <div className="text-xs text-muted">Gated by the verification badge — exports are labeled when constraints fail.</div>
+    </Card>
   );
 };
 
 const TextBlock: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp }) => (
-  <div className="eagle-panel p-4 text-sm leading-relaxed text-slate-600">{String(comp.props.text ?? '')}</div>
+  <Card comp={comp} label={String(comp.props.label ?? '')} prominence={comp.props.prominence as string}>
+    <div className="text-sm leading-relaxed text-ink-2">{String(comp.props.text ?? '')}</div>
+  </Card>
 );
 
 const StatusBadge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const value = resolveBinding(ctx, comp.bindings?.value) ?? comp.props.value;
   return (
-    <div className="eagle-panel flex items-center justify-between p-4">
-      <div className="eagle-label">{String(comp.props.label ?? 'Status')}</div>
-      <span className="eagle-mono rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs text-sky-300">{String(value ?? '—')}</span>
-    </div>
+    <Card comp={comp} label={String(comp.props.label ?? 'Status')} prominence={comp.props.prominence as string}
+      actions={<span className="eagle-mono rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs text-sky-700">{String(value ?? '—')}</span>}>
+      <div className="text-xs text-muted">bound status value</div>
+    </Card>
   );
 };
 
 const DagView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const entries = Object.entries(ctx.nodeStatuses);
-  const color = (s: string) => (s === 'succeeded' ? 'text-emerald-400' : s === 'failed' ? 'text-red-400' : s === 'running' ? 'text-sky-300' : 'text-slate-500');
+  const color = (s: string) => (s === 'succeeded' ? 'text-emerald-600' : s === 'failed' ? 'text-red-600' : s === 'running' ? 'text-sky-600' : 'text-muted');
   return (
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Execution graph')}</div>
       <div className="mt-2 space-y-1 eagle-mono text-[11px]">
-        {entries.length === 0 ? <div className="text-slate-500">no nodes executed</div> : entries.map(([id, st]) => (
-          <div key={id} className="flex gap-2"><span className={color(st)}>■</span><span className="text-slate-600">{id}</span><span className="text-slate-500">{st}</span></div>
+        {entries.length === 0 ? <div className="text-muted">no nodes executed</div> : entries.map(([id, st]) => (
+          <div key={id} className="flex gap-2"><span className={color(st)}>■</span><span className="text-ink-2">{id}</span><span className="text-muted">{st}</span></div>
         ))}
       </div>
     </div>
@@ -254,9 +323,9 @@ const PieChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
         </svg>
         <div className="space-y-1">
           {data.slice(0, 6).map((d, i) => (
-            <div key={i} className="flex items-center gap-1.5 text-xs text-slate-600">
+            <div key={i} className="flex items-center gap-1.5 text-xs text-ink-2">
               <span className="h-2 w-2 rounded-full" style={{ background: colors[i % colors.length] }} />
-              {String(d[labelKey])} <span className="eagle-mono text-slate-500">{Math.round(((Number(d[valueKey]) || 0) / total) * 100)}%</span>
+              {String(d[labelKey])} <span className="eagle-mono text-muted">{Math.round(((Number(d[valueKey]) || 0) / total) * 100)}%</span>
             </div>
           ))}
         </div>
@@ -271,7 +340,7 @@ const SelectInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   return (
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Select')}</div>
-      <select className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-slate-700 outline-none"
+      <select className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-ink-2 outline-none"
         value={value} onChange={(e) => ctx.onInput(comp.bindings?.value.ref ?? comp.id, e.target.value)}>
         {options.map((o) => <option key={o}>{o}</option>)}
       </select>
@@ -283,8 +352,8 @@ const CardBox: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ c
   const body = resolveBinding(ctx, comp.bindings?.body) ?? comp.props.body ?? '';
   return (
     <div className="eagle-panel p-4">
-      {comp.props.title ? <div className="text-sm font-semibold text-slate-100">{String(comp.props.title)}</div> : null}
-      <div className="mt-1 text-sm text-slate-600">{String(body)}</div>
+      {comp.props.title ? <div className="text-sm font-semibold text-ink">{String(comp.props.title)}</div> : null}
+      <div className="mt-1 text-sm text-ink-2">{String(body)}</div>
       {comp.props.tag ? <div className="mt-2"><span className="eagle-chip bg-sky-500/10 text-sky-300">{String(comp.props.tag)}</span></div> : null}
     </div>
   );
@@ -299,12 +368,12 @@ const ListView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
       <div className="eagle-label">{String(comp.props.label ?? 'List')}</div>
       <div className="mt-2 space-y-2">
         {data.slice(0, 12).map((row, i) => (
-          <div key={i} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
-            <div className="text-sm font-medium text-slate-700">{String(row[titleKey] ?? '—')}</div>
-            <div className="mt-0.5 text-xs text-slate-400">{String(row[bodyKey] ?? '')}</div>
+          <div key={i} className="rounded-lg border border-slate-200/70 bg-[var(--chip)] p-2.5">
+            <div className="text-sm font-medium text-ink-2">{String(row[titleKey] ?? '—')}</div>
+            <div className="mt-0.5 text-xs text-muted">{String(row[bodyKey] ?? '')}</div>
           </div>
         ))}
-        {!data.length && <div className="text-xs text-slate-500">no items</div>}
+        {!data.length && <div className="text-xs text-muted">no items</div>}
       </div>
     </div>
   );
@@ -314,7 +383,7 @@ const SearchInput: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   const [q, setQ] = React.useState('');
   return (
     <div className="eagle-panel flex items-center gap-2 p-3">
-      <input className="flex-1 bg-transparent text-sm text-slate-700 outline-none" placeholder={String(comp.props.placeholder ?? 'Search documents…')}
+      <input className="flex-1 bg-transparent text-sm text-ink-2 outline-none" placeholder={String(comp.props.placeholder ?? 'Search documents…')}
         value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) ctx.onSearch(q.trim()); }} />
       <button className="eagle-btn eagle-btn-primary" onClick={() => q.trim() && ctx.onSearch(q.trim())}>Search</button>
@@ -329,15 +398,15 @@ const Evidence: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
       <div className="eagle-label">{String(comp.props.label ?? 'Evidence')}</div>
       <div className="mt-2 space-y-2">
         {data.slice(0, 8).map((r, i) => (
-          <div key={i} className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
+          <div key={i} className="rounded-lg border border-slate-200/70 bg-[var(--chip)] p-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-sky-300">{String(r['source'] ?? r['title'] ?? `result ${i + 1}`)}</span>
-              {r['score'] !== undefined && <span className="eagle-mono text-[11px] text-slate-500">score {Number(r['score']).toFixed(3)}</span>}
+              <span className="text-xs font-semibold text-sky-700">{String(r['source'] ?? r['title'] ?? `result ${i + 1}`)}</span>
+              {r['score'] !== undefined && <span className="eagle-mono text-[11px] text-muted">score {Number(r['score']).toFixed(3)}</span>}
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">{String(r['snippet'] ?? r['text'] ?? '')}</p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-2">{String(r['snippet'] ?? r['text'] ?? '')}</p>
           </div>
         ))}
-        {!data.length && <div className="text-xs text-slate-500">no results — index documents via the Eagle gateway first</div>}
+        {!data.length && <div className="text-xs text-muted">no results — index documents via the Eagle gateway first</div>}
       </div>
     </div>
   );
@@ -352,7 +421,7 @@ const Waveform: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
         {pks.map((p, i) => (
           <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-sky-500/40 to-sky-300" style={{ height: `${Math.max(2, p * 100)}%` }} />
         ))}
-        {!pks.length && <div className="text-xs text-slate-500">ingest an audio file to render the waveform</div>}
+        {!pks.length && <div className="text-xs text-muted">ingest an audio file to render the waveform</div>}
       </div>
     </div>
   );
@@ -365,7 +434,7 @@ const AudioPlayer: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
       <div className="eagle-label">{String(comp.props.label ?? 'Processed audio')}</div>
       {typeof url === 'string' && url
         ? <audio controls src={url} className="mt-2 w-full" />
-        : <div className="mt-1 text-xs text-slate-500">run a transform to produce audio</div>}
+        : <div className="mt-1 text-xs text-muted">run a transform to produce audio</div>}
     </div>
   );
 };
@@ -378,11 +447,11 @@ const VideoInspector: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>
       {data.thumbnails?.length ? (
         <>
           <div className="mt-2 flex gap-1 overflow-x-auto">
-            {data.thumbnails.map((t, i) => <img key={i} src={t} className="h-16 rounded border border-white/10" alt={`frame ${i + 1}`} />)}
+            {data.thumbnails.map((t, i) => <img key={i} src={t} className="h-16 rounded border border-slate-200/70" alt={`frame ${i + 1}`} />)}
           </div>
-          <div className="eagle-mono mt-2 text-xs text-slate-400">{data.width}×{data.height} · {data.durationSec}s</div>
+          <div className="eagle-mono mt-2 text-xs text-muted">{data.width}×{data.height} · {data.durationSec}s</div>
         </>
-      ) : <div className="mt-1 text-xs text-slate-500">ingest a video file to inspect</div>}
+      ) : <div className="mt-1 text-xs text-muted">ingest a video file to inspect</div>}
     </div>
   );
 };
@@ -394,13 +463,47 @@ const ImagePreview: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Preview')}</div>
       {typeof src === 'string' && src
-        ? <img src={src} alt={String(caption ?? 'preview')} className="mt-2 max-h-64 rounded-lg border border-white/10" />
-        : <div className="mt-2 text-xs text-slate-500">no image — run a transform or ingest a file</div>}
+        ? <img src={src} alt={String(caption ?? 'preview')} className="mt-2 max-h-64 rounded-lg border border-slate-200/70" />
+        : <div className="mt-2 text-xs text-muted">no image — run a transform or ingest a file</div>}
     </div>
   );
 };
 
+const TrustGauge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const v = ctx.verification;
+  const ring = (label: string, frac: number | null, color: string) => {
+    const r = 15.9;
+    const c = 2 * Math.PI * r;
+    const f = frac === null ? 0 : Math.max(0, Math.min(1, frac));
+    return (
+      <div key={label} className="flex flex-col items-center gap-1">
+        <svg viewBox="0 0 42 42" className="h-14 w-14 -rotate-90">
+          <circle cx="21" cy="21" r={r} fill="none" stroke="rgba(120,120,128,0.18)" strokeWidth="4" />
+          {frac !== null && (
+            <circle cx="21" cy="21" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${f * c} ${c}`} />
+          )}
+        </svg>
+        <div className="text-center">
+          <div className="eagle-mono text-xs font-semibold text-ink">{frac === null ? '—' : Math.round(f * 100) + '%'}</div>
+          <div className="text-[10px] uppercase tracking-wider text-muted">{label}</div>
+        </div>
+      </div>
+    );
+  };
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Trust — verified execution, business rules, validators, cache')} prominence={comp.props.prominence as string}>
+      <div className="mt-1 flex items-start justify-around">
+        {ring('Execution', v.execution, '#10b981')}
+        {ring('Business', v.business, '#0ea5e9')}
+        {ring('Validators', v.validators, '#8b5cf6')}
+        {ring('Cache', v.cache, '#f59e0b')}
+      </div>
+    </Card>
+  );
+};
+
 const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>> = {
+  trustgauge: TrustGauge,
   metric: MetricCard,
   slider: SliderInput,
   barchart: BarChart,
@@ -416,10 +519,10 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
   <div>
     <div className="mb-4 flex items-center gap-3">
       <h2 className="text-lg font-semibold">{spec.title}</h2>
-      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-white/50 text-slate-500'}`}>
+      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
         {ctx.badge.label}
       </span>
-      <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">rev {spec.revision}</span>
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
     </div>
     <div className="grid grid-cols-12 gap-3">
       {spec.components.map((comp) => {
@@ -431,7 +534,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
         };
         return (
           <div key={comp.id} className={`col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`}>
-            {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-slate-500">unknown component: {comp.type}</div>}
+            {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-muted">unknown component: {comp.type}</div>}
           </div>
         );
       })}

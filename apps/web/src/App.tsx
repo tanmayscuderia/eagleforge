@@ -62,6 +62,18 @@ export default function App() {
   const [toasts, setToasts] = useState<Array<{ id: number; text: string; tone: 'info' | 'ok' | 'warn' }>>([]);
   const [sessions, setSessions] = useState<StoredSession[]>([]);
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
+  const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>(() => (localStorage.getItem('eagleforge.theme') as 'light' | 'dark' | 'auto') || 'auto');
+  useEffect(() => {
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    };
+    apply();
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener?.('change', apply);
+    localStorage.setItem('eagleforge.theme', theme);
+    return () => mq.removeEventListener?.('change', apply);
+  }, [theme]);
   const toastId = useRef(0);
   const pushToast = useCallback((text: string, tone: 'info' | 'ok' | 'warn' = 'info') => {
     const id = ++toastId.current;
@@ -282,6 +294,7 @@ export default function App() {
       layout: { type: 'grid', columns: 12 },
       components: [
         { id: 'docname', type: 'text', span: 12, props: { label: file.name, text: `${file.name} — extracted locally, nothing uploaded` }, bindings: {} },
+        { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust' }, bindings: {} },
         { id: 'pages', type: 'metric', span: 4, props: { label: 'Pages / blocks', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.pages' } } },
         { id: 'words', type: 'metric', span: 4, props: { label: 'Words', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.words' } } },
         { id: 'chars', type: 'metric', span: 4, props: { label: 'Characters', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.chars' } } },
@@ -603,6 +616,7 @@ export default function App() {
         layout: { type: 'grid', columns: 12 },
         components: [
           { id: 'q', type: 'searchinput', span: 12, props: { placeholder: 'Search indexed documents…' } },
+          { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust' }, bindings: {} },
           { id: 'ev', type: 'evidence', span: 12, props: { label: `Results for "${query}"` }, bindings: { value: { source: 'node', ref: 'node.search.output.results' } } },
           { id: 'export', type: 'export', span: 12, props: { label: 'Export evidence (JSON)' } },
         ],
@@ -848,19 +862,85 @@ export default function App() {
     setInterimText('');
   }, []);
 
-  const renderContext = useMemo(() => ({
+  // previous committed snapshot — powers the renderer's delta chips
+  const lastSnapshotRef = useRef<ExecutionSnapshot | null>(null);
+  const prevOutputsRef = useRef<Map<string, unknown>>(new Map());
+  useEffect(() => {
+    if (lastSnapshotRef.current && lastSnapshotRef.current !== snapshot) {
+      prevOutputsRef.current = new Map(Object.entries(lastSnapshotRef.current.outputs ?? {}));
+    }
+    lastSnapshotRef.current = snapshot;
+  }, [snapshot]);
+
+  const renderContext = useMemo(() => {
+    const nodes = receipt?.nodes ?? [];
+    const checks = nodes.flatMap((n) => n.validation);
+    return ({
     inputs,
     // committed snapshot only — the renderer never sees mid-run outputs
     nodeOutputs: new Map(Object.entries(snapshot?.outputs ?? {})),
+    prevNodeOutputs: prevOutputsRef.current,
     nodeStatuses: snapshot?.nodeStatuses ?? nodeStatuses,
     receipt,
     badge: verificationBadge(snapshot),
+    verification: {
+      execution: snapshot ? (snapshot.executionVerified ? 1 : 0) : null,
+      business: snapshot ? (snapshot.businessVerification === 'passed' ? 1 : snapshot.businessVerification === 'failed' ? 0 : null) : null,
+      validators: checks.length ? checks.filter((v) => v.valid).length / checks.length : null,
+      cache: nodes.length ? nodes.filter((n) => n.cached).length / nodes.length : null,
+    },
     onInput: (key: string, value: unknown) => dispatch({ type: 'input.update', key, value }),
     onSearch: runSearch,
     onExport: () => addLog('exported verified scenario'),
-  }), [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog]);
+    });
+  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog]);
 
   const badge = verificationBadge(snapshot);
+
+  // ── dynamic-home computeds (deterministic; Apply/Later keeps the human in charge) ──
+  const greeting = (() => {
+    const h = new Date().getHours();
+    return h < 5 ? 'Late night —' : h < 12 ? 'Good morning —' : h < 18 ? 'Good afternoon —' : 'Good evening —';
+  })();
+
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const dismissSuggestion = (id: string) => setDismissed((prev) => new Set(prev).add(id));
+  const suggestions = (() => {
+    const out: Array<{ id: string; text: string; apply: () => void }> = [];
+    const hasData = (world?.artifacts?.length ?? 0) > 0;
+    if (!hasData) {
+      out.push({ id: 'sample', text: 'No dataset yet — load the sample pricing data to see a verified workspace in seconds.', apply: () => void loadFixture() });
+    }
+    if (modelStatus === 'unavailable') {
+      out.push({ id: 'model', text: 'Running in deterministic mode — open-weight composition unlocks with a Fireworks API key on the server.', apply: () => addLog('Fireworks key is set server-side (FIREWORKS_API_KEY on the VPS) — nothing to configure in the browser.') });
+    }
+    const docSession = sessions.find((x) => x.title === 'Document Studio');
+    if (docSession) {
+      out.push({ id: 'docsearch', text: 'Your last document is SQL-searchable — restore it and query its pages (text ILIKE).', apply: () => void restoreSession(docSession.id) });
+    }
+    return out.filter((sg) => !dismissed.has(sg.id)).slice(0, 2);
+  })();
+
+  const heatmap = (() => {
+    const counts = new Map<string, number>();
+    for (const sess of sessions) {
+      const d = new Date(sess.savedAt);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const arr: number[] = [];
+    const labels: string[] = [];
+    const today = new Date();
+    for (let i = 55; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      arr.push(counts.get(key) ?? 0);
+      labels.push(`${d.toDateString()} — ${counts.get(key) ?? 0} run(s)`);
+    }
+    return { arr, labels } as { arr: number[]; labels: string[] };
+  })();
+  const heatmapArr = heatmap.arr;
+  const heatmapLabels = heatmap.labels;
 
   return (
     <div
@@ -874,7 +954,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--accent)]/10 backdrop-blur-sm">
           <div className="glass-strong p-8 text-center">
             <div className="text-2xl font-semibold" style={{ color: 'var(--accent)' }}>Drop to build</div>
-            <div className="mt-1 text-sm text-slate-500">CSV · XLSX/XLS · PDF · DOCX · PPTX · JSON/YAML · ZIP · media — folders welcome</div>
+            <div className="mt-1 text-sm text-muted">CSV · XLSX/XLS · PDF · DOCX · PPTX · JSON/YAML · ZIP · media — folders welcome</div>
           </div>
         </div>
       )}
@@ -884,16 +964,23 @@ export default function App() {
           <span className="flex items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
             <IconBrand size={20} /> EagleForge
           </span>
-          <span className="eagle-chip bg-white/40 text-slate-600">Fireworks buildathon</span>
+          <span className="eagle-chip bg-[var(--chip)] text-ink-2">Fireworks buildathon</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 !text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 !text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 !text-red-600' : 'bg-white/40 text-slate-500'}`}>
+          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 !text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 !text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 !text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
             {badge.label}
           </span>
-          <span className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-white/40 text-slate-500'}`}>
+          <span className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted'}`}>
             {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
           </span>
-          <span className="eagle-chip bg-white/40 text-slate-500">Connected · {deviceLabel()}</span>
+          <button
+            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
+            title="Cycle theme: auto (follows system) → dark → light"
+            onClick={() => setTheme((t) => (t === 'auto' ? 'dark' : t === 'dark' ? 'light' : 'auto'))}
+          >
+            {theme === 'auto' ? 'Theme · auto' : theme === 'dark' ? 'Theme · dark' : 'Theme · light'}
+          </button>
+          <span className="eagle-chip bg-[var(--chip)] text-muted">Connected · {deviceLabel()}</span>
         </div>
       </header>
 
@@ -901,7 +988,7 @@ export default function App() {
         <nav className="glass flex w-16 flex-col items-center gap-1 py-3">
           {AREAS.map(({ id, label, Icon }) => (
             <button key={id} onClick={() => setArea(id)} title={label}
-              className={`flex w-12 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'}`}>
+              className={`flex w-12 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-muted hover:bg-white/60 hover:text-ink-2'}`}>
               <Icon size={16} /> {label}
             </button>
           ))}
@@ -912,8 +999,8 @@ export default function App() {
             <div className="mx-auto mt-4 max-w-3xl space-y-4">
               <div className="glass glass-sweep eagle-settle p-6">
                 <div className="eagle-label">EagleForge</div>
-                <h1 className="mt-1 max-w-[24ch] text-2xl font-semibold leading-snug text-slate-900">What are we working on today?</h1>
-                <p className="mt-1 max-w-[65ch] text-sm text-slate-500">Describe a task, drop a file or folder, or connect live context. EagleForge composes the working environment — and verifies it.</p>
+                <h1 className="mt-1 max-w-[28ch] text-2xl font-semibold leading-snug text-ink">{greeting} what are we working on?</h1>
+                <p className="mt-1 max-w-[65ch] text-sm text-muted">Describe a task, drop a file or folder, or connect live context. EagleForge composes the working environment — and verifies it.</p>
                 <textarea
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
@@ -946,32 +1033,60 @@ export default function App() {
                   </button>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="eagle-chip bg-white/50 text-slate-600">1 · Plan</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-ink-2">1 · Plan</span>
                   <span className="text-slate-300">→</span>
-                  <span className="eagle-chip bg-white/50 text-slate-600">2 · Execute locally</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Execute locally</span>
                   <span className="text-slate-300">→</span>
-                  <span className="eagle-chip bg-white/50 text-slate-600">3 · Verify</span>
-                  <span className="ml-auto text-[11px] text-slate-400">open-weight models · nothing uploaded</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Verify</span>
+                  <span className="ml-auto text-[11px] text-muted">open-weight models · nothing uploaded</span>
                 </div>
               </div>
+
+              {sessions.length > 0 && (
+                <div className="eagle-hero eagle-settle-2 p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="eagle-label">Continue</div>
+                      <div className="mt-1 text-lg font-semibold">{sessions[0].title}</div>
+                      <div className="mt-0.5 text-[11px] text-white/50">saved {new Date(sessions[0].savedAt).toLocaleString()} · restore brings back the committed snapshot</div>
+                    </div>
+                    <button className="eagle-btn eagle-btn-primary !px-4" onClick={() => void restoreSession(sessions[0].id)}>Restore workspace</button>
+                  </div>
+                </div>
+              )}
+
+              {suggestions.length > 0 && (
+                <div className="glass eagle-settle-2 p-4">
+                  <div className="eagle-label">Suggested next</div>
+                  {suggestions.map((sg) => (
+                    <div key={sg.id} className="eagle-panel mt-2 flex items-center justify-between gap-3 p-3">
+                      <div className="text-sm text-ink-2">{sg.text}</div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs" onClick={sg.apply}>Apply</button>
+                        <button className="eagle-btn eagle-btn-ghost !px-2 !py-1 !text-xs" onClick={() => dismissSuggestion(sg.id)}>Later</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {sessions.length > 0 && (
                 <div className="glass eagle-settle-2 p-5">
                   <div className="flex items-center justify-between">
                     <div className="eagle-label">Recent sessions</div>
-                    <span className="text-[11px] text-slate-400">saved on this device</span>
+                    <span className="text-[11px] text-muted">saved on this device</span>
                   </div>
-                  <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-                    {sessions.slice(0, 4).map((s) => (
-                      <div key={s.id} className="eagle-panel eagle-panel-hover flex items-center justify-between p-3">
+                  <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                    {sessions.slice(0, 8).map((s) => (
+                      <div key={s.id} className="eagle-panel eagle-panel-hover flex w-44 shrink-0 flex-col justify-between p-3">
                         <button className="text-left" onClick={() => void restoreSession(s.id)}>
-                          <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                          <div className="flex items-center gap-2 text-sm font-medium text-ink">
                             {s.businessVerified ? <IconCheck size={13} className="text-emerald-500" /> : <span className="h-3 w-3 rounded-full bg-amber-400" />}
-                            {s.title}
+                            <span className="truncate">{s.title}</span>
                           </div>
-                          <div className="text-[11px] text-slate-400">{new Date(s.savedAt).toLocaleString()}</div>
+                          <div className="mt-1 text-[11px] text-muted">{new Date(s.savedAt).toLocaleTimeString()}</div>
                         </button>
-                        <button className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[11px]" onClick={() => void removeSession(s.id)}>✕</button>
+                        <button className="self-end text-[11px] text-muted hover:text-ink-2" onClick={() => void removeSession(s.id)}>remove</button>
                       </div>
                     ))}
                   </div>
@@ -979,8 +1094,19 @@ export default function App() {
               )}
 
               <div className="glass eagle-settle-3 p-4">
-                <div className="eagle-label">Activity</div>
-                <div className="eagle-mono mt-2 space-y-1 text-[11px] text-slate-500">
+                <div className="eagle-label">Activity — runs per day, last 8 weeks</div>
+                <div className="mt-2 flex gap-1">
+                  {heatmapArr.map((count, i) => (
+                    <div
+                      key={i}
+                      title={heatmapLabels[i]}
+                      className={`h-4 w-4 rounded-[4px] ${count ? '' : 'opacity-40'}`}
+                      style={{ background: count ? `rgba(16, 185, 129, ${Math.min(1, 0.35 + count * 0.3)})` : 'rgba(120,120,128,0.18)' }}
+                    />
+                  ))}
+                </div>
+                <div className="eagle-label mt-3">Log</div>
+                <div className="eagle-mono mt-2 space-y-1 text-[11px] text-muted">
                   {log.length === 0 ? (
                     <div className="flex items-center gap-1.5">drop files or folders anywhere — every step reports here <span className="inline-block h-3 w-1.5 animate-pulse bg-emerald-400/70" /></div>
                   ) : log.slice(0, 8).map((l, i) => <div key={i}>{l}</div>)}
@@ -991,7 +1117,7 @@ export default function App() {
                 <div className="glass eagle-settle-3 flex items-start justify-between p-4">
                   <div>
                     <div className="eagle-label">First time here</div>
-                    <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-slate-500">
+                    <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-muted">
                       Every workspace EagleForge builds is real: plans execute in your browser, numbers come from your data,
                       and nothing ships without a validator. Sessions save locally — your files never leave this device.
                     </p>
@@ -1005,17 +1131,17 @@ export default function App() {
           {area === 'canvas' && (
             workspaceSpec
               ? <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
-              : <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-slate-700">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-slate-500">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
+              : <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
           )}
 
           {area === 'lens' && <LensPanel />}
 
           {area === 'control' && (
             <div className="glass mt-4 p-6">
-              <div className="font-semibold text-slate-800">Eagle Control — execution trace</div>
-              {!snapshot ? <div className="mt-2 text-xs text-slate-500">no runs yet — build a workspace from Home</div> : (
+              <div className="font-semibold text-ink">Eagle Control — execution trace</div>
+              {!snapshot ? <div className="mt-2 text-xs text-muted">no runs yet — build a workspace from Home</div> : (
                 <div className="mt-3 space-y-1 font-mono text-xs">
-                  <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-slate-500'}>
+                  <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
                     business constraints: {snapshot.businessVerification.toUpperCase()}
                   </div>
                   <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
@@ -1024,9 +1150,9 @@ export default function App() {
                   {receipt?.nodes.map((n) => (
                     <div key={n.nodeId} className="flex items-center gap-2">
                       <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
-                      <span className="text-slate-700">{n.nodeId}</span>
-                      <span className="text-slate-400">{n.durationMs}ms{n.cached ? ' (cached)' : ''}</span>
-                      {n.validation.map((v) => <span key={v.validator} className="text-slate-400">[{v.validator}: {v.valid ? 'ok' : 'FAIL'}]</span>)}
+                      <span className="text-ink-2">{n.nodeId}</span>
+                      <span className="text-muted">{n.durationMs}ms{n.cached ? ' (cached)' : ''}</span>
+                      {n.validation.map((v) => <span key={v.validator} className="text-muted">[{v.validator}: {v.valid ? 'ok' : 'FAIL'}]</span>)}
                     </div>
                   ))}
                 </div>
@@ -1036,10 +1162,10 @@ export default function App() {
 
           {area === 'vault' && (
             <div className="glass mt-4 p-6">
-              <div className="font-semibold text-slate-800">Eagle Vault — artifacts & memory</div>
-              {world.artifacts.length === 0 ? <div className="mt-2 text-xs text-slate-500">no artifacts yet — drop a file from Home</div> : (
+              <div className="font-semibold text-ink">Eagle Vault — artifacts & memory</div>
+              {world.artifacts.length === 0 ? <div className="mt-2 text-xs text-muted">no artifacts yet — drop a file from Home</div> : (
                 <div className="mt-3 space-y-1 text-xs">
-                  {world.artifacts.map((a) => <div key={a.id}>▤ {a.name} <span className="text-slate-400">({a.kind}{a.byteSize ? `, ${a.byteSize}B` : ''})</span></div>)}
+                  {world.artifacts.map((a) => <div key={a.id}>▤ {a.name} <span className="text-muted">({a.kind}{a.byteSize ? `, ${a.byteSize}B` : ''})</span></div>)}
                 </div>
               )}
             </div>
@@ -1047,8 +1173,8 @@ export default function App() {
 
           {area === 'lab' && (
             <div className="glass mt-4 p-6">
-              <div className="font-semibold text-slate-800">Eagle Lab — evaluations</div>
-              <p className="mt-2 text-xs text-slate-500">Awaiting benchmark — bare model vs context-compiled vs verified Eagle vs adaptive routing. Measured numbers only; never fabricated.</p>
+              <div className="font-semibold text-ink">Eagle Lab — evaluations</div>
+              <p className="mt-2 text-xs text-muted">Awaiting benchmark — bare model vs context-compiled vs verified Eagle vs adaptive routing. Measured numbers only; never fabricated.</p>
             </div>
           )}
         </main>
@@ -1065,7 +1191,7 @@ export default function App() {
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void buildWorkspace(); }}
-          className="flex-1 bg-transparent text-sm text-slate-700 outline-none"
+          className="flex-1 bg-transparent text-sm text-ink-2 outline-none"
           placeholder={listening ? (interimText ? `“${interimText}”` : 'Listening…') : 'Ask, speak or add context… (Enter to build)'}
         />
         <button onClick={() => void buildWorkspace()} disabled={busy} className="eagle-btn eagle-btn-primary disabled:opacity-40">

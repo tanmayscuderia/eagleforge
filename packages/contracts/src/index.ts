@@ -175,6 +175,7 @@ export interface WorkspaceSpec {
 
 export type WorkspaceComponentType =
   | 'metric'
+  | 'trustgauge'
   | 'slider'
   | 'select'
   | 'table'
