@@ -55,12 +55,16 @@ slots — Fireworks platform, Nexus account, Z.ai **Coding Plan**, Z.ai **API
 Plan** — each with a live model catalog fetched through the hardened proxy,
 pin-one-model or deterministic-lane routing, and keys that never leave this
 browser (session memory, or AES-GCM device-key encryption when remembered).
+Chat-only plans (Z.ai Coding Plan) have no catalog endpoint — the proxy
+verifies the key with a 1-token test call and serves the known GLM set.
+The header pill shows the honest state at a glance: `✦ AI · off / auto ·
+slot / pinned model / deterministic fallback`.
 
 ## Status
 
 - 16 registered capabilities (data · SQL · documents + OCR · media · Eagle-engine remote)
 - 21 workspace components · Liquid Glass design system · dynamic bento layouts
-- 79 unit tests + 20 browser E2E (against the live deploy) · CI green · sessions persist locally
+- 86 unit tests + 25 browser E2E (CI vs preview) · nightly live audit vs the deploy · CI green · sessions persist locally
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
@@ -84,8 +88,8 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 79 unit tests (parsers, kernel, goldens)
-pnpm test:e2e                             # 20 browser tests against the live deploy
+pnpm --filter @eagle/web test             # 86 unit tests (parsers, kernel, goldens)
+pnpm test:e2e                             # 25 browser tests (E2E_LOCAL=1 → preview; default → live deploy)
 pnpm quality:report                       # assemble the quality ledger
 ```
 

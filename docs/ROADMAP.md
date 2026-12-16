@@ -8,7 +8,7 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [x] ExecutionSnapshot: atomic snapshot commits, inputVersion CAS
 - [x] Renderer reads committed snapshots only (mixed-run race fixed)
 - [x] Lens correction executes through the same pipeline
-- [x] executionVerified ⊕ businessVerification separated (receipts, badges, Control)
+- [x] executionVerified ⊕ businessVerification separated (receipts, badges, Canvas trace rail)
 - [x] DuckDB multi-dataset registration (boolean bug fixed)
 - [x] Goldens: 0/12/18/20% acceptance cases + max-discount solver + race regression
 - [x] CI repaired (pnpm policy conflict) and green
@@ -58,14 +58,17 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [ ] Image OCR (images currently go to Image Studio)
 
 ## ⏳ Stage 5 — Intelligence
-- [ ] Fireworks key on the demo deployment (harness ready: pnpm eval:models)
+- [ ] Server-side Fireworks key on the demo deployment (harness ready: pnpm eval:models)
+- [x] Model Access hub — 4 BYOK slots (Fireworks · Nexus · Z.ai Coding/API), catalogs with chat-only-plan fallback, pin/auto routing, slot vault
+- [x] Pitch home (outcome hero + proof montage + recipes) · AI pill · connect-a-model onboarding · nav as journey (trace rail on Canvas, Quality Lab as Vault tab)
 - [ ] Model eval A–F matrix run (docs/EVALUATION-METHODOLOGY.md)
 - [ ] Standard vs Ultra-fast serving-mode benchmark
 - [ ] ModelCallReceipt telemetry → receipts
 
 ## ⏳ Stage 6 — Verification & release
 - [x] Quality Ledger + stable test IDs + coverage matrix (quality/)
-- [x] CI browser E2E on every commit (local preview) · live quality report
+- [x] CI browser E2E on every commit (local preview) · nightly live audit
+- [x] `pnpm deploy:live` — deploy gated on SHA identity + live smoke
 - [ ] Grow the catalogue toward the full matrix (docs/TEST-MATRIX.md)
 - [ ] Accessibility pass (axe-core) · visual regression snapshots
 - [ ] Demo recording (docs/BUILDATHON.md sequence)

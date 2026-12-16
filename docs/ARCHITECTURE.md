@@ -14,9 +14,10 @@ CONTEXT FABRIC (packages/context-fabric)
   WorldState → context compiler → bounded model request
         │
         ▼
-INTELLIGENCE ROUTER (packages/intelligence-router → apps/api → Fireworks)
-  lanes: fast (GLM Flash) · orchestration (DeepSeek V4.1) · escalation
-  open-weight-only policy enforced server-side (model allowlist)
+INTELLIGENCE ROUTER (packages/intelligence-router → apps/api proxy)
+  lanes: fast (GLM Flash) · orchestration (DeepSeek V4.1) · escalation ·
+  user (pinned via the Model Access hub) · open-weight-only policy enforced
+  server-side (model allowlist) · BYOK slots: Fireworks · Nexus · Z.ai Coding/API
         │  validated composition {plan, workspace}
         ▼
 CAPABILITY REGISTRY (packages/capability-registry)
@@ -61,8 +62,8 @@ nodes finish:
 
 1. **Context Fabric** — world model + bounded compiler (see
    [CONTEXT-FABRIC.md](CONTEXT-FABRIC.md)).
-2. **Intelligence Router** — lanes, open-weight allowlist, BYOK headers (see
-   [MODEL-ROUTING.md](MODEL-ROUTING.md)).
+2. **Intelligence Router** — lanes, open-weight allowlist, BYOK slots with
+   per-plan endpoints and catalog fallback (see [MODEL-ROUTING.md](MODEL-ROUTING.md)).
 3. **Capability Registry** — 16 capabilities, lazy execution, retrieval (see
    [CAPABILITY-REGISTRY.md](CAPABILITY-REGISTRY.md)).
 4. **Eagle DAG** — see [DAG-EXECUTION.md](DAG-EXECUTION.md).
@@ -77,8 +78,11 @@ nodes finish:
 
 ## Honest states
 
-- Model unreachable → **deterministic mode** (labeled) — parsing, planning
-  fallback, execution, workspace and export stay real.
+- Model unreachable → **deterministic mode** (labeled: the AI pill reads
+  `deterministic fallback`) — parsing, planning fallback, execution,
+  workspace and export stay real; receipts record what actually served.
+- Chat-only BYOK plans (Z.ai Coding) → catalog served from the known GLM
+  set after a 1-token key verification (labeled in the response).
 - Remote capability without gateway env → registered, `E_UNAVAILABLE`.
 - Business constraint unsatisfied → amber **NOT SATISFIED**, never green.
 - Lab → "awaiting benchmark" until measured.

@@ -15,7 +15,7 @@ is the newly-built integration + product shell that binds them.
 Newly created during the buildathon: this repository — typed contracts, capability
 registry + retrieval, context fabric, snapshot-committing DAG adapter (topo/cycle/
 cache/retries/invalidate), intelligence router with open-weight lanes, an 18-component
-workspace renderer, the EagleForge Liquid Glass UI (Home/Canvas/Lens/Control/Vault/Lab),
+workspace renderer, the EagleForge Liquid Glass UI (Home/Canvas/Lens/Vault),
 DuckDB-WASM SQL capability, media capabilities (audio/video), a document-search workflow,
 a hardened inference proxy (allowlists/budgets/CORS), IndexedDB session persistence, a
 deterministic golden test suite and CI.

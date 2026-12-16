@@ -33,7 +33,7 @@ propagation · parameter invalidation (`invalidatedBy(inputKey)`).
 ## Node statuses
 
 `pending → ready → running → validating → succeeded | failed | cancelled`
-(+ `awaiting_approval`, `stale`) — live in Control and `dagview`.
+(+ `awaiting_approval`, `stale`) — live in the Canvas trace rail and `dagview`.
 
 ## Receipt + verification levels
 
