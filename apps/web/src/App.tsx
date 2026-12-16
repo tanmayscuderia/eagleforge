@@ -16,7 +16,7 @@ import LensPanel from './components/LensPanel';
 import { loadProviderKeys } from './lib/secureKey';
 import { QualityLab } from './components/QualityLab';
 import { ModelAccessHub } from './components/ModelAccessHub';
-import { loadSettings, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
+import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
@@ -29,17 +29,29 @@ import { listTables, registerDataset } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { verificationBadge } from '@eagle/contracts';
-import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
+import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
 import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec } from '@eagle/contracts';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
   { id: 'canvas', label: 'Canvas', Icon: IconGrid },
   { id: 'lens', label: 'Lens', Icon: IconLens },
-  { id: 'control', label: 'Control', Icon: IconControl },
   { id: 'vault', label: 'Vault', Icon: IconVault },
-  { id: 'lab', label: 'Lab', Icon: IconLab },
 ] as const;
+
+/** Home proof montage — real studios, crossfading. */
+const SHOTS = [
+  { src: 'canvas.png', caption: 'A pricing studio — from one sentence' },
+  { src: 'analytics.png', caption: 'Analytics — from a CSV drop' },
+  { src: 'document.png', caption: 'Document studio — from a PDF' },
+];
+
+/** One-click recipes — fill the objective (sample data where useful). */
+const RECIPES: Array<{ label: string; objective: string; sample?: boolean }> = [
+  { label: 'Pricing calculator', objective: 'Build an enterprise pricing calculator with a minimum margin of 25%', sample: true },
+  { label: 'Sales analytics from a CSV', objective: 'Analyze sales by region — totals, chart and ranking', sample: true },
+  { label: 'Contract review from a PDF', objective: 'Review this contract: parties, term, payment and termination' },
+];
 
 function objectiveTextFor(c: { goal: string }): string { return c.goal; }
 
@@ -81,6 +93,15 @@ export default function App() {
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
   const [keyPanel, setKeyPanel] = useState(false);
   const lastModelCall = useRef<Array<{ purpose: string; model: string; latencyMs?: number }> | null>(null);
+  const [shotIdx, setShotIdx] = useState(0);
+  const [traceOpen, setTraceOpen] = useState(true);
+  const [vaultTab, setVaultTab] = useState<'artifacts' | 'lab'>('artifacts');
+  const [keyHelpOpen, setKeyHelpOpen] = useState(false);
+  const [connectCardDismissed, setConnectCardDismissed] = useState(() => localStorage.getItem('eagleforge.hubcard') === '1');
+  useEffect(() => {
+    const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
+    return () => clearInterval(t);
+  }, []);
   const [modelSettingsUi, setModelSettingsUi] = useState<ModelSettings>(() => loadSettings());
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>(() => (localStorage.getItem('eagleforge.theme') as 'light' | 'dark' | 'auto') || 'auto');
   useEffect(() => {
@@ -1036,14 +1057,13 @@ export default function App() {
           </span>
           <button
             onClick={() => setKeyPanel((v) => !v)}
-            title="Model access — bring your own Fireworks key (stored in this browser)"
-            className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted'}`}
+            title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys never leave this browser."
+            className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
           >
-            {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
+            ✦ AI · {modelStatus === 'available'
+              ? (modelSettingsUi.mode === 'pinned' ? `${shortModel(modelSettingsUi.pinnedModel)} · ${modelSettingsUi.activeSlot}` : `auto · ${modelSettingsUi.activeSlot}`)
+              : modelStatus === 'unavailable' ? 'key rejected' : 'off — add a key'}
           </button>
-          <span className="eagle-chip bg-[var(--chip)] text-muted">
-            {modelSettingsUi.mode === 'pinned' ? `pinned · ${modelSettingsUi.pinnedModel}` : 'routing · auto'} · {modelSettingsUi.activeSlot}
-          </span>
           <button
             className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
             title="Cycle theme: auto (follows system) → dark → light"
@@ -1083,11 +1103,13 @@ export default function App() {
 
         <main className="flex-1 overflow-auto pb-2">
           {area === 'home' && (
-            <div className="mx-auto mt-4 max-w-3xl space-y-4">
+            <div className="mx-auto mt-4 max-w-6xl space-y-4">
               <div className="glass glass-sweep eagle-settle p-6">
-                <div className="eagle-label">EagleForge</div>
-                <h1 className="mt-1 max-w-[28ch] text-2xl font-semibold leading-snug text-ink">{greeting} what are we working on?</h1>
-                <p className="mt-1 max-w-[65ch] text-sm text-muted">Describe a task, drop a file or folder, or connect live context. EagleForge composes the working environment — and verifies it.</p>
+                <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]">
+                <div className="min-w-0">
+                <div className="eagle-label">{greeting} — EagleForge, the model-optional AI workspace</div>
+                <h1 className="mt-2 text-3xl font-semibold leading-tight text-ink">Describe it. Drop your data.<br />Get a working app.</h1>
+                <p className="mt-2 max-w-[62ch] text-sm text-muted">Parsed locally, composed by open-weight models, verified with receipts. Your data never leaves this browser — and it works with or without a model key.</p>
                 <textarea
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
@@ -1127,7 +1149,62 @@ export default function App() {
                   <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Verify</span>
                   <span className="ml-auto text-[11px] text-muted">open-weight models · nothing uploaded</span>
                 </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-muted">Try:</span>
+                  {RECIPES.map((r) => (
+                    <button key={r.label} onClick={() => { setObjective(r.objective); if (r.sample) void loadFixture(); }}
+                      className="eagle-chip bg-[var(--chip)] text-ink-2 hover:text-ink"
+                      title="Fills the objective — sample recipe">
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {['25+ formats in', 'DAG runs in your browser', 'Model-optional — works keyless', 'Verified receipts · honest exports'].map((t) => (
+                    <span key={t} className="eagle-chip bg-[var(--chip)] text-muted">{t}</span>
+                  ))}
+                </div>
+                </div>
+                <div className="hidden min-w-0 xl:block">
+                  <div className="relative h-60 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                    {SHOTS.map((sh, i) => (
+                      <img key={sh.src} src={`${import.meta.env.BASE_URL}shots/${sh.src}`} alt={sh.caption}
+                        className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${i === shotIdx ? 'opacity-100' : 'opacity-0'}`} />
+                    ))}
+                  </div>
+                  <div className="mt-2 text-center text-[11px] text-muted">{SHOTS[shotIdx].caption}</div>
+                </div>
+                </div>
               </div>
+
+              {modelStatus !== 'available' && !connectCardDismissed && (
+                <div className="glass p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold text-ink">✦ Connect a model — unlock AI composition</div>
+                      <div className="mt-1 text-xs text-muted">Deterministic mode already works. Add a key and the model composes bespoke workspaces from your objective.</div>
+                    </div>
+                    <button className="eagle-collapse" title="Dismiss" onClick={() => { localStorage.setItem('eagleforge.hubcard', '1'); setConnectCardDismissed(true); }}>✕</button>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="eagle-chip bg-[var(--chip)] text-ink-2">1 · Pick a provider — Fireworks · Nexus · Z.ai</span>
+                    <span className="text-slate-300">→</span>
+                    <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Paste your key — never leaves this browser</span>
+                    <span className="text-slate-300">→</span>
+                    <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Pick a model from the live catalog</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button onClick={() => setKeyPanel(true)} className="eagle-btn eagle-btn-primary !px-4 !py-1.5 !text-xs">Open Model Access →</button>
+                    <button onClick={() => setKeyHelpOpen((v) => !v)} className="eagle-btn eagle-btn-ghost !px-3 !py-1.5 !text-xs">How do I get a key?</button>
+                    {keyHelpOpen && (
+                      <div className="mt-2 w-full space-y-1 text-[11px] text-muted">
+                        <div>· Fireworks — <span className="eagle-mono">console.fireworks.ai → API keys</span> · key looks like <span className="eagle-mono">fw_…</span></div>
+                        <div>· Z.ai — <span className="eagle-mono">z.ai → Coding Plan (or API) → keys</span> · key looks like <span className="eagle-mono">id.secret</span></div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {sessions.length > 0 && (
                 <div className="eagle-hero eagle-settle-2 p-5">
@@ -1216,8 +1293,10 @@ export default function App() {
           )}
 
           {area === 'canvas' && (
-            workspaceSpec
-              ? <>
+            <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+            {workspaceSpec ? (
+              <>
                 {batchProgress && (
                   <div className="glass mb-3 flex items-center gap-3 px-4 py-2">
                     <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
@@ -1244,7 +1323,44 @@ export default function App() {
                 )}
                 <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
               </>
-              : <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
+              ) : (
+              <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
+              )}
+            </div>
+            <aside className="hidden w-80 shrink-0 xl:block">
+              <div className="glass sticky top-2 p-4">
+                <div className="flex items-center justify-between">
+                  <div className="eagle-label">Execution trace</div>
+                  <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide' : 'show'}</button>
+                </div>
+                {traceOpen && (!snapshot ? (
+                  <div className="mt-2 text-xs text-muted">no runs yet — build a workspace from Home</div>
+                ) : (
+                  <div className="mt-3 space-y-1 font-mono text-xs">
+                    <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
+                      business constraints: {snapshot.businessVerification.toUpperCase()}
+                    </div>
+                    <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
+                      execution: {snapshot.executionVerified ? 'VERIFIED' : 'INCOMPLETE'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                    </div>
+                    {receipt && receipt.modelCalls.length > 0 && (
+                      <div className="text-muted">
+                        composed by {shortModel(receipt.modelCalls[0].model)}{receipt.modelCalls[0].latencyMs ? ` · ${receipt.modelCalls[0].latencyMs}ms` : ''}{routerConfig.provider !== 'server' ? ` · via ${routerConfig.provider}` : ''}
+                      </div>
+                    )}
+                    {receipt?.nodes.map((n) => (
+                      <div key={n.nodeId} className="flex items-center gap-2">
+                        <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
+                        <span className="text-ink-2">{n.nodeId}</span>
+                        <span className="text-muted">{n.durationMs}ms{n.cached ? ' (cached)' : ''}</span>
+                        {n.validation.map((v) => <span key={v.validator} className="text-muted">[{v.validator}: {v.valid ? 'ok' : 'FAIL'}]</span>)}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </aside>
+            </div>
           )}
 
           {area === 'lens' && <LensPanel />}
@@ -1275,20 +1391,28 @@ export default function App() {
 
           {area === 'vault' && (
             <div className="glass mt-4 p-6">
-              <div className="font-semibold text-ink">Eagle Vault — artifacts & memory</div>
-              {world.artifacts.length === 0 ? <div className="mt-2 text-xs text-muted">no artifacts yet — drop a file from Home</div> : (
+              <div className="flex items-center justify-between gap-3">
+                <div className="font-semibold text-ink">Eagle Vault — artifacts & memory</div>
+                <div className="flex gap-1">
+                  <button onClick={() => setVaultTab('artifacts')} className={`eagle-chip ${vaultTab === 'artifacts' ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Artifacts</button>
+                  <button onClick={() => setVaultTab('lab')} className={`eagle-chip ${vaultTab === 'lab' ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Quality Lab</button>
+                </div>
+              </div>
+              {vaultTab === 'lab' ? (
+                <div className="mt-3"><QualityLab buildSha={__EAGLEFORGE_BUILD__} /></div>
+              ) : world.artifacts.length === 0 ? (
+                <div className="mt-2 text-xs text-muted">no artifacts yet — drop a file from Home</div>
+              ) : (
                 <div className="mt-3 space-y-1 text-xs">
                   {world.artifacts.map((a) => <div key={a.id}>▤ {a.name} <span className="text-muted">({a.kind}{a.byteSize ? `, ${a.byteSize}B` : ''})</span></div>)}
                 </div>
               )}
             </div>
           )}
-
-          {area === 'lab' && <QualityLab buildSha={__EAGLEFORGE_BUILD__} />}
         </main>
       </div>
 
-      <footer className="glass-strong flex items-center gap-3 px-4 py-2.5">
+      <footer className={`glass-strong flex items-center gap-3 px-4 py-2.5 ${area === 'home' ? 'hidden' : ''}`}>
         <button
           onClick={() => (listening ? stopVoice() : startVoice())}
           title={listening ? 'Stop listening' : 'Talk — speak your objective'}
