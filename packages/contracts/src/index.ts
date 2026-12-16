@@ -321,7 +321,7 @@ export interface BadgeState {
 export function verificationBadge(
   snap: {
     status: ExecutionSnapshot['status'];
-    executionVerified: boolean;
+    executionVerified?: boolean;
     businessVerification: ExecutionSnapshot['businessVerification'];
   } | null,
 ): BadgeState {
