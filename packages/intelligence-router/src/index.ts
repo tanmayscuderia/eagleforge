@@ -83,6 +83,9 @@ export async function chat<T = { text: string }>(
       messages,
       temperature: opts.temperature ?? 0.2,
       ...(opts.jsonSchemaHint ? { response_format: { type: 'json_object' } } : {}),
+      // GLM-5.x are reasoning models: hidden thinking burned 6k+ tokens and
+      // 80s per compose. Structured JSON tasks run with thinking disabled.
+      ...(provider.startsWith('zai') ? { thinking: { type: 'disabled' } } : {}),
     }),
   });
   if (!res.ok) {
