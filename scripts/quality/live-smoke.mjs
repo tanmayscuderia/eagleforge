@@ -44,7 +44,7 @@ const heroSeen = await visible(page.getByText(/get a working app/i), 10_000);
 rec('DEPLOY-SMOKE-006', 'pitch home is live (outcome hero, proof montage)', heroSeen && await visible(page.locator('img[src*="shots/"]').first()) ? 'passed' : 'failed');
 rec('DEPLOY-PERF-001', 'homepage usable < 2s (warm)', Date.now() - t0 <= 2000 && heroSeen ? 'passed' : 'failed', { actual: { ms: Date.now() - t0, heroSeen }, durationMs: Date.now() - t0 });
 perfMeasurements.push({ op: 'homepage-usable', ms: Date.now() - t0, budgetMs: 2000 });
-rec('DEPLOY-SMOKE-007', 'AI pill present + nav is the 4-area journey', await visible(page.getByText(/✦ AI ·/)) && (await page.locator('nav button').allInnerTexts()).join(',') === 'Home,Canvas,Lens,Vault' ? 'passed' : 'failed');
+rec('DEPLOY-SMOKE-007', 'AI pill present + nav is the 4-area journey', await visible(page.getByText(/✦ AI ·/)) && (await page.locator('nav button').evaluateAll((els) => els.map((e) => e.title))).join(',') === 'Home,Canvas,Lens,Vault' ? 'passed' : 'failed');
 
 // 2. model hub — fake key must be honestly rejected, never claimed live
 await page.getByText(/✦ AI ·/).click();
