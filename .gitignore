@@ -13,3 +13,6 @@ test-results/
 playwright-report/
 e2e/.tmp/
 quality/raw/
+# provider keys — NEVER commit
+.env.secrets
+.env*.local
