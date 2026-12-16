@@ -6,8 +6,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import { zipSync, strToU8, gzipSync } from 'fflate';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { detectKind, SIZE_CAPS } from './detect';
-import { jsonToRows, ndjsonToRows, rowsFromYaml, rowsFromToml, rowsFromXml, rowsFromSheet } from './tabular';
+import { jsonToRows, ndjsonToRows, rowsFromYaml, rowsFromToml, rowsFromXml, rowsFromSheet, rowsFromParquet } from './tabular';
 import {
   docPagesFromPptx, docPagesFromOdt, docPagesFromEpub, docPagesFromRtf,
   docPagesFromHtml, docPagesFromPlainText, docPagesFromEml, docPagesFromIcs,
@@ -190,5 +192,21 @@ describe('archive re-routing', () => {
     for (let i = 0; i < SIZE_CAPS.zipEntries + 10; i++) many['f' + i + '.txt'] = 'x';
     const inner = await filesFromZip(f('big.zip', mkZip(many)));
     expect(inner.length).toBeLessThanOrEqual(SIZE_CAPS.zipEntries);
+  });
+});
+
+describe('stage B formats', () => {
+  it('detects CFB containers: .msg parseable, legacy .doc honestly refused', async () => {
+    const cfb = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
+    expect(await detectKind(f('mail.msg', cfb))).toBe('msg');
+    expect(await detectKind(f('old.doc', cfb))).toBe('unsupported');
+  });
+
+  it('reads the Apache parquet test fixture via hyparquet', async () => {
+    const { readFileSync } = await import('node:fs');
+    const buf = readFileSync(fileURLToPath(new URL('../../../../fixtures/parquet_plain.parquet', import.meta.url)));
+    const rows = await rowsFromParquet(f('data.parquet', buf));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(Object.keys(rows[0]).length).toBeGreaterThan(3);
   });
 });

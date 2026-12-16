@@ -150,3 +150,39 @@ test('EXE upload → honest refusal, no crash', async ({ page }) => {
   await expect(page.getByText('no supported files found').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('What are we working on today?')).toBeVisible();
 });
+
+test('Parquet upload → analytics studio', async ({ page }) => {
+  await page.goto('./');
+  const fs = await import('node:fs');
+  const pq = fs.readFileSync(fileURLToPath(new URL('../fixtures/parquet_plain.parquet', import.meta.url)));
+  await page.locator('#file-input').setInputFiles([{ name: 'data.parquet', mimeType: '', buffer: Buffer.from(pq) }]);
+  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Rows ingested')).toBeVisible();
+});
+
+test('Scanned PDF (image-only) → local OCR extraction', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('./');
+  // canvas-rendered text embedded as an image → page.pdf yields a PDF with NO text layer
+  const pdfPath = fileURLToPath(new URL('.tmp/scanned.pdf', import.meta.url));
+  const p2 = await page.context().newPage();
+  await p2.setContent(`<html><body style="margin:0"><img id="i"></body><script>
+    const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#000000';
+    g.font = '700 72px Helvetica';
+    g.fillText('EAGLEFORGE OCR TEST', 100, 300);
+    g.font = '700 56px Helvetica';
+    g.fillText('Sandbox providers memo', 100, 440);
+    document.getElementById('i').src = c.toDataURL('image/png');
+  </script></html>`);
+  await p2.waitForTimeout(600);
+  await p2.pdf({ path: pdfPath, format: 'A4' });
+  await p2.close();
+  await page.locator('#file-input').setInputFiles(pdfPath);
+  await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/\[ocr\]/).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/EAGLEFORGE/i).first()).toBeVisible({ timeout: 30_000 });
+});
+

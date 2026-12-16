@@ -16,13 +16,13 @@ folder drops often carry empty MIME types).
 | YAML | js-yaml (MIT) | via the JSON row pipeline |
 | TOML | smol-toml (MIT) | via the JSON row pipeline |
 | XML | fast-xml-parser (MIT) | widest repeating element becomes the table |
-| Parquet | hyparquet (MIT) | 🟡 Stage B |
+| Parquet | hyparquet (MIT) | first row group → rows |
 
 ## Documents → Document Studio (+ SQL-searchable pages table)
 
 | Format | Engine | Notes |
 |---|---|---|
-| PDF | pdf.js (Apache-2.0, lazy worker) | per-page text; scanned pages → OCR (🟡 Stage B) |
+| PDF | pdf.js (Apache-2.0, lazy worker) | per-page text; scanned pages (empty text layer) → **local OCR** via tesseract.js (eng model, ≤10 pages, labeled `[ocr]`) |
 | DOCX | mammoth (BSD-2) | blocks as pages |
 | PPTX | fflate + OOXML text runs | one page per slide, slide order |
 | ODT | fflate + ODF XML | paragraphs chunked 30/page |
@@ -30,6 +30,7 @@ folder drops often carry empty MIME types).
 | RTF | built-in control-word stripper | `\'hh` hex escapes decoded |
 | HTML / MD / TXT | built-in | tag stripping / paragraph blocks |
 | EML | built-in | headers + first text/plain part (QP-decoded); base64 bodies noted |
+| MSG (Outlook) | @kenjiuno/msgreader (MIT) | subject/sender/recipients + body |
 | ICS | built-in | one page per event (≤50) |
 | VCF | built-in | one page per contact (≤100) |
 | IPYNB | built-in | markdown/code cells (outputs summarized) |
@@ -48,11 +49,11 @@ folder drops often carry empty MIME types).
 | Audio (mp3/wav/m4a/ogg/flac/aac) | Audio Studio — WebAudio waveform + trim, local |
 | Video (mp4/webm/mov/mkv/avi) | Video Inspector — seek-and-draw thumbnails, local |
 | Images (png/jpg/webp/gif) | Image Studio — canvas compress to WebP, local |
-| HEIC/HEIF, image OCR | 🟡 Stage B |
+| Image OCR | 🟠 later (drop a scanned PDF today) |
 
 ## Honestly unsupported (with a clear message, never a crash)
 
-Executables (MZ/ELF), disk images, legacy binary `.doc`/`.ppt`, DRM'd files.
+Executables (MZ/ELF), CFB containers other than `.msg` (legacy `.doc`/`.ppt`), disk images, DRM'd files.
 These are the formats the (optional, gateway-backed) **Mortar** service could
 handle later — see INTEGRATIONS.md. The app stays fully functional without it.
 

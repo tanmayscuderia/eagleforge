@@ -114,3 +114,34 @@ export function dedupeFiles(files: File[]): File[] {
     return true;
   });
 }
+/**
+ * Render PDF pages to canvases (for OCR of scanned documents).
+ * Same worker setup as text extraction; capped page count + side length.
+ */
+export async function renderPdfPagesToCanvas(
+  file: Blob,
+  maxPages = 10,
+  maxSide = 1600,
+): Promise<Array<{ page: number; canvas: HTMLCanvasElement }>> {
+  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out: Array<{ page: number; canvas: HTMLCanvasElement }> = [];
+  const count = Math.min(doc.numPages, maxPages);
+  for (let p = 1; p <= count; p++) {
+    const page = await doc.getPage(p);
+    const base = page.getViewport({ scale: 1 });
+    const scale = Math.min(3, Math.max(1, maxSide / Math.max(base.width, base.height)));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw Object.assign(new Error('canvas 2d unavailable'), { code: 'E_OCR' });
+    await page.render({ canvas, viewport }).promise;
+    out.push({ page: p, canvas });
+  }
+  await doc.destroy();
+  return out;
+}

@@ -8,19 +8,34 @@
 import type { CapabilityManifest } from '@eagle/contracts';
 import { validateAgainstSchema } from '@eagle/contracts';
 import { profileTable } from '@eagle/capability-registry';
-import { extractPdfText, extractDocxText, xlsxToRows, rowsToCsv, type DocExtract } from './documents';
+import { extractPdfText, extractDocxText, xlsxToRows, rowsToCsv, renderPdfPagesToCanvas, type DocExtract } from './documents';
+import { ocrCanvases } from './ocr';
 import { detectKind } from './detect';
 import {
-  docPagesFromPptx, docPagesFromOdt, docPagesFromEpub, docPagesFromRtf,
+  docPagesFromMsg, docPagesFromPptx, docPagesFromOdt, docPagesFromEpub, docPagesFromRtf,
   docPagesFromHtml, docPagesFromPlainText, docPagesFromEml, docPagesFromIcs,
   docPagesFromVcf, docPagesFromIpynb,
 } from './docformats';
-import { jsonToRows, ndjsonToRows, rowsFromYaml, rowsFromToml, rowsFromXml, rowsFromSheet } from './tabular';
+import { jsonToRows, ndjsonToRows, rowsFromYaml, rowsFromToml, rowsFromXml, rowsFromSheet, rowsFromParquet } from './tabular';
 
 async function extractAny(file: File): Promise<{ pages: Array<{ page: number; text: string }>; kind: DocExtract['meta']['kind'] }> {
   const kind = await detectKind(file);
   switch (kind) {
-    case 'pdf': { const d = await extractPdfText(file); return { pages: d.pages, kind: 'pdf' }; }
+    case 'pdf': {
+      const d = await extractPdfText(file);
+      const total = d.pages.reduce((a, p) => a + p.text.length, 0);
+      if (total < 30 && d.pages.length <= 20) {
+        // scanned document — no text layer → local OCR (tesseract, capped 10 pages)
+        try {
+          const canvases = await renderPdfPagesToCanvas(file, 10);
+          const pages = await ocrCanvases(canvases);
+          if (pages.some((p) => p.text.length > 6)) return { pages, kind: 'pdf' };
+        } catch {
+          // OCR engine unavailable — keep the honest (empty) text layer
+        }
+      }
+      return { pages: d.pages, kind: 'pdf' };
+    }
     case 'docx': { const d = await extractDocxText(file); return { pages: d.pages, kind: 'docx' }; }
     case 'pptx': return { pages: await docPagesFromPptx(file), kind: 'pdf' };
     case 'odt': return { pages: await docPagesFromOdt(file), kind: 'pdf' };
@@ -33,6 +48,7 @@ async function extractAny(file: File): Promise<{ pages: Array<{ page: number; te
     case 'ics': return { pages: await docPagesFromIcs(file), kind: 'docx' };
     case 'vcf': return { pages: await docPagesFromVcf(file), kind: 'docx' };
     case 'ipynb': return { pages: await docPagesFromIpynb(file), kind: 'docx' };
+    case 'msg': return { pages: await docPagesFromMsg(file), kind: 'docx' };
     default:
       throw Object.assign(new Error(`unsupported document type: ${file.name} (${kind})`), { code: 'E_BAD_INPUT', recoverable: true });
   }
@@ -54,6 +70,7 @@ async function importAnyTable(file: File): Promise<{ rows: Array<Record<string, 
     case 'ndjson': return { rows: ndjsonToRows(await file.text()) };
     case 'yaml': return { rows: await rowsFromYaml(await file.text()) };
     case 'toml': return { rows: await rowsFromToml(await file.text()) };
+    case 'parquet': return { rows: await rowsFromParquet(file) };
     case 'xml': return { rows: await rowsFromXml(await file.text()) };
     default:
       throw Object.assign(new Error(`unsupported table type: ${file.name} (${kind})`), { code: 'E_BAD_INPUT', recoverable: true });
@@ -65,10 +82,10 @@ export const documentExtractCap: CapabilityManifest = {
   version: '0.2.0',
   description: 'Extract text from documents locally in the browser (pdf.js, mammoth, fflate + small parsers): PDF, DOCX, PPTX, ODT, EPUB, RTF, HTML, Markdown, TXT, EML, ICS, VCF, IPYNB. Per-page text plus word/char counts. Deterministic — bytes never leave the device.',
   category: 'documents',
-  tags: ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'txt', 'eml', 'ics', 'vcf', 'ipynb', 'document', 'extract', 'text', 'pages', 'local'],
+  tags: ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'txt', 'eml', 'ics', 'vcf', 'ipynb', 'msg', 'ocr', 'scanned', 'document', 'extract', 'text', 'pages', 'local'],
   inputSchema: { type: 'object', required: ['file'], properties: { file: { type: 'object' } } },
   outputSchema: { type: 'object', required: ['pages', 'meta'], properties: { pages: { type: 'array' }, meta: { type: 'object' } } },
-  accepts: ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'text', 'eml', 'ics', 'vcf', 'ipynb', 'application/pdf'],
+  accepts: ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'text', 'eml', 'ics', 'vcf', 'ipynb', 'msg', 'application/pdf'],
   produces: ['document'],
   executionTarget: 'browser-main',
   deterministic: true,
@@ -93,10 +110,10 @@ export const tableImportCap: CapabilityManifest = {
   version: '0.1.0',
   description: 'Import tabular data into a typed table with column profiling: XLSX, legacy XLS, ODS, JSON, NDJSON, YAML, TOML, XML. Local, deterministic — no model call, nothing uploaded.',
   category: 'data',
-  tags: ['xlsx', 'xls', 'ods', 'excel', 'json', 'ndjson', 'yaml', 'toml', 'xml', 'workbook', 'spreadsheet', 'import', 'parse', 'table', 'data'],
+  tags: ['xlsx', 'xls', 'ods', 'excel', 'json', 'ndjson', 'yaml', 'toml', 'xml', 'parquet', 'workbook', 'spreadsheet', 'import', 'parse', 'table', 'data'],
   inputSchema: { type: 'object', required: ['file'], properties: { file: { type: 'object' } } },
   outputSchema: { type: 'object', required: ['rows', 'profile', 'csv'], properties: { rows: { type: 'array' }, profile: { type: 'object' }, csv: { type: 'string' } } },
-  accepts: ['xlsx', 'xls', 'ods', 'json', 'ndjson', 'yaml', 'toml', 'xml', 'table'],
+  accepts: ['xlsx', 'xls', 'ods', 'json', 'ndjson', 'yaml', 'toml', 'xml', 'parquet', 'table'],
   produces: ['table'],
   executionTarget: 'browser-main',
   deterministic: true,

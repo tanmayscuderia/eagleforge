@@ -7,7 +7,7 @@ export type FileKind =
   | 'csv' | 'tsv' | 'xlsx' | 'xls' | 'ods' | 'parquet'
   | 'json' | 'ndjson' | 'yaml' | 'toml' | 'xml'
   | 'pdf' | 'docx' | 'pptx' | 'odt' | 'epub' | 'rtf' | 'html' | 'markdown' | 'text'
-  | 'eml' | 'ics' | 'vcf' | 'ipynb'
+  | 'eml' | 'ics' | 'vcf' | 'ipynb' | 'msg'
   | 'zip' | 'gz'
   | 'audio' | 'video' | 'image'
   | 'unsupported';
@@ -26,8 +26,8 @@ export const SIZE_CAPS = {
 const EXT_AUDIO = ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'weba'];
 const EXT_VIDEO = ['mp4', 'webm', 'mov', 'mkv', 'avi'];
 const EXT_IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'];
-const DOC_KINDS: FileKind[] = ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'text', 'eml', 'ics', 'vcf', 'ipynb'];
-const TABLE_KINDS: FileKind[] = ['csv', 'tsv', 'xlsx', 'xls', 'ods', 'json', 'ndjson', 'yaml', 'toml', 'xml'];
+const DOC_KINDS: FileKind[] = ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'text', 'eml', 'ics', 'vcf', 'ipynb', 'msg'];
+const TABLE_KINDS: FileKind[] = ['csv', 'tsv', 'xlsx', 'xls', 'ods', 'json', 'ndjson', 'yaml', 'toml', 'xml', 'parquet'];
 
 export function isDocumentKind(kind: FileKind): boolean { return DOC_KINDS.includes(kind); }
 export function isTableKind(kind: FileKind): boolean { return TABLE_KINDS.includes(kind); }
@@ -69,6 +69,7 @@ function fromTextContent(name: string, text: string): FileKind {
   if (e === 'md' || e === 'markdown') return 'markdown';
   if (e === 'html' || e === 'htm') return 'html';
   if (e === 'eml') return 'eml';
+  if (e === 'msg') return 'msg';
   if (e === 'csv') return 'csv';
   if (e === 'tsv') return 'tsv';
   if (e === 'rtf') return 'rtf';
@@ -106,6 +107,11 @@ export async function detectKind(file: File): Promise<FileKind> {
     return 'zip';
   }
   if (magic.startsWith(String.raw`{\rtf`)) return 'rtf';
+  // CFB (Compound File Binary): .msg is parseable; legacy .doc/.ppt stay honest
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
+    if (e === 'msg') return 'msg';
+    return 'unsupported';
+  }
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return 'unsupported'; // PE executable — never route
   if (magic.startsWith('PAR1')) return 'parquet';
   if (EXT_AUDIO.includes(e) || mime.startsWith('audio/')) return 'audio';

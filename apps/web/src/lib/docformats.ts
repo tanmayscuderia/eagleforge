@@ -169,3 +169,23 @@ export async function docPagesFromIpynb(file: Blob): Promise<DocPage[]> {
   }
   return chunkBlocks(blocks.length ? blocks : ['(empty notebook)'], 15);
 }
+
+/** Outlook MSG (CFB) via @kenjiuno/msgreader (MIT) — headers + body. */
+export async function docPagesFromMsg(file: Blob): Promise<DocPage[]> {
+  const mod = (await import('@kenjiuno/msgreader')) as unknown as {
+    default: new (buf: ArrayBuffer) => {
+      extractMsg(): {
+        subject?: string; senderName?: string; body?: string;
+        recipients?: Array<{ name?: string; email?: string }>;
+      };
+    };
+  };
+  const msg = new mod.default(await file.arrayBuffer()).extractMsg();
+  const blocks: string[] = [];
+  if (msg.subject) blocks.push('Subject: ' + msg.subject);
+  if (msg.senderName) blocks.push('From: ' + msg.senderName);
+  const to = (msg.recipients ?? []).map((r) => r.name || r.email).filter(Boolean).join(', ');
+  if (to) blocks.push('To: ' + to);
+  if (msg.body?.trim()) blocks.push(msg.body.trim());
+  return chunkBlocks(blocks.length ? blocks : ['(empty message)'], 40);
+}
