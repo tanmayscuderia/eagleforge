@@ -61,6 +61,10 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [ ] Server-side Fireworks key on the demo deployment (harness ready: pnpm eval:models)
 - [x] Model Access hub — 4 BYOK slots (Fireworks · Nexus · Z.ai Coding/API), catalogs with chat-only-plan fallback, pin/auto routing, slot vault
 - [x] Pitch home (outcome hero + proof montage + recipes) · AI pill · connect-a-model onboarding · nav as journey (trace rail on Canvas, Quality Lab as Vault tab)
+- [x] Provider-aware auto lanes — z.ai slots route GLM-5.x (fast → 5.3-Flash · compose → 5.3 · verify/repair/vision → 5.4); routed() honors pin + provider
+- [x] Vision describe on image ingest (client-side downscale → GLM-5.4 → bullets in Image Studio)
+- [x] User-journey suite on the private corpus: 9 journeys incl. PII canary (identity values never in model requests), prompt-injection-as-data, voice intent via stubbed SpeechRecognition
+- [x] Opt-in LLM tier (E2E_LLM=1 + ZAI_KEY): real catalog, 5.3-flash vs 5.4 architect receipts, vision, invoice composition
 - [ ] Model eval A–F matrix run (docs/EVALUATION-METHODOLOGY.md)
 - [ ] Standard vs Ultra-fast serving-mode benchmark
 - [ ] ModelCallReceipt telemetry → receipts
