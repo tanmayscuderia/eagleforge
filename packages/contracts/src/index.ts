@@ -194,7 +194,13 @@ export type WorkspaceComponentType =
   | 'waveform'
   | 'videoinspector'
   | 'image'
-  | 'audio';
+  | 'audio'
+  | 'stattile'
+  | 'heatmap'
+  | 'timeline'
+  | 'progress'
+  | 'quote'
+  | 'medialist';
 
 export interface WorkspaceComponent {
   id: string;
