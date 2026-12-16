@@ -74,8 +74,8 @@ importers:
         specifier: ^1.9.1
         version: 1.9.1
       xlsx:
-        specifier: file:vendor/xlsx-0.20.3.tgz
-        version: file:apps/web/vendor/xlsx-0.20.3.tgz
+        specifier: file:vendor/xlsx
+        version: file:apps/web/vendor/xlsx
       zustand:
         specifier: ^5.0.0
         version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
@@ -1411,9 +1411,8 @@ packages:
     resolution: {integrity: sha512-U4x0Z6qFKcadZjc0HbSxzlWogppygs0U48mRNSaqdAiRBIuItvbiuZmG268SxwGcot8pkhuqNERfVrEcmmGtKg==}
     engines: {node: '>=12'}
 
-  xlsx@file:apps/web/vendor/xlsx-0.20.3.tgz:
-    resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==}
-    version: 0.20.3
+  xlsx@file:apps/web/vendor/xlsx:
+    resolution: {directory: apps/web/vendor/xlsx, type: directory}
     engines: {node: '>=0.8'}
     hasBin: true
 
@@ -2534,7 +2533,7 @@ snapshots:
 
   worker-f@0.1.26: {}
 
-  xlsx@file:apps/web/vendor/xlsx-0.20.3.tgz: {}
+  xlsx@file:apps/web/vendor/xlsx: {}
 
   xml-naming@0.3.1: {}
 
