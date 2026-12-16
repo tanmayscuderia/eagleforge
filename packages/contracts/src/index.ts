@@ -136,6 +136,8 @@ export interface ExecutionReceipt {
   verified: boolean;
   /** Business-level: workspace rule constraints satisfied. */
   businessVerified?: boolean;
+  /** Detailed business state for badges and export gating. */
+  businessVerification?: 'passed' | 'failed' | 'unknown' | 'not-applicable';
 }
 
 /**
@@ -279,6 +281,59 @@ export interface ModelOutcome<T = unknown> {
   servedModel: string;
   latencyMs: number;
   usage?: { inputTokens: number; outputTokens: number };
+}
+
+
+// ─── Workspace actions (typed patches — spec §8) ────────────────────────────
+
+export interface WorkspaceBinding {
+  source: 'node' | 'input' | 'literal';
+  ref?: string;
+  value?: unknown;
+}
+
+export type WorkspaceAction =
+  | { type: 'input.update'; key: string; value: unknown }
+  | { type: 'node.add'; node: ExecutionNode }
+  | { type: 'node.update'; nodeId: string; node: ExecutionNode }
+  | { type: 'node.remove'; nodeId: string }
+  | { type: 'component.add'; component: WorkspaceComponent }
+  | { type: 'component.remove'; componentId: string }
+  | { type: 'component.update'; componentId: string; props: Record<string, unknown> }
+  | { type: 'binding.update'; componentId: string; field: string; binding: WorkspaceBinding }
+  | { type: 'constraint.add'; label: string; a: WorkspaceBinding; b: WorkspaceBinding };
+
+export interface WorkspacePatch {
+  /** Revision this patch was computed against — stale patches are rejected. */
+  baseRevision: number;
+  actions: WorkspaceAction[];
+}
+
+// ─── Verification badge matrix (audit P0 — single source of truth) ─────────
+
+export interface BadgeState {
+  label: 'VERIFIED' | 'CONSTRAINT FAILED' | 'UNVERIFIED' | 'EXECUTED' | 'COMPUTING' | 'EXECUTION FAILED' | 'NO RUNS';
+  tone: 'ok' | 'warn' | 'danger' | 'muted' | 'accent';
+  /** True only when execution completed AND business rules passed (if any). */
+  exportAllowed: boolean;
+}
+
+export function verificationBadge(
+  snap: {
+    status: ExecutionSnapshot['status'];
+    executionVerified: boolean;
+    businessVerification: ExecutionSnapshot['businessVerification'];
+  } | null,
+): BadgeState {
+  if (!snap) return { label: 'NO RUNS', tone: 'muted', exportAllowed: false };
+  if (snap.status === 'running') return { label: 'COMPUTING', tone: 'accent', exportAllowed: false };
+  if (snap.status === 'failed') return { label: 'EXECUTION FAILED', tone: 'danger', exportAllowed: false };
+  switch (snap.businessVerification) {
+    case 'passed': return { label: 'VERIFIED', tone: 'ok', exportAllowed: true };
+    case 'failed': return { label: 'CONSTRAINT FAILED', tone: 'warn', exportAllowed: false };
+    case 'unknown': return { label: 'UNVERIFIED', tone: 'warn', exportAllowed: false };
+    default: return { label: 'EXECUTED', tone: 'muted', exportAllowed: true };
+  }
 }
 
 // ─── Lightweight schema validation (no ajv dependency in v1) ────────────────

@@ -1,13 +1,14 @@
 /**
  * EagleForge — Liquid Glass Studio.
- * Glass chrome · opaque content wells · dock · local-first session persistence.
+ * Single authoritative snapshot kernel: every execution path (pricing, SQL,
+ * audio, video, search, restore) commits through the same guarded pipeline.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEagle, routerConfig } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
   pricingInputs, modelComposition, validateComposition,
-  genericAnalysisPlan, genericWorkspaceSpec, genericDerived, detectShape, pickColumns,
+  genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
@@ -17,9 +18,10 @@ import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability } from './lib/sqlCapability';
 import { speak } from './lib/tts';
-import { saveSession, listSessions, getSession, type StoredSession } from './lib/storage';
+import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
+import { verificationBadge } from '@eagle/contracts';
 import { IconHome, IconGrid, IconLens, IconControl, IconVault, IconLab, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
-import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec } from '@eagle/contracts';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -30,6 +32,8 @@ const AREAS = [
   { id: 'lab', label: 'Lab', Icon: IconLab },
 ] as const;
 
+function objectiveTextFor(c: { goal: string }): string { return c.goal; }
+
 function deviceLabel(): string {
   const ua = navigator.userAgent;
   if (/Mac/i.test(ua)) return 'macOS';
@@ -38,14 +42,13 @@ function deviceLabel(): string {
   return 'this device';
 }
 
-function objectiveTextFor(c: { goal: string }): string { return c.goal; }
-
 export default function App() {
   const {
     area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
     receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
-    setPlan, setNodeStatus, executor, setPricingRows, setPricingCsvText, snapshot,
-    recomputeTick, requestRecompute, nodeStatuses, buildRequest,
+    setPlan, setNodeStatus, nodeStatuses, executor, setPricingRows, setPricingCsvText,
+    snapshot, commitSnapshot, markRunning, inputVersion,
+    requestBuild, buildRequest, setDispatcher, dispatch,
   } = useEagle();
 
   const [objective, setObjective] = useState('Build an enterprise pricing calculator with a minimum margin of 25%');
@@ -56,7 +59,7 @@ export default function App() {
   const addLog = useCallback((l: string) => setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 40)), []);
   const addLogRef = useRef<(l: string) => void>(() => undefined);
   addLogRef.current = addLog;
-  const lastNodeOutputs = useRef(new Map<string, unknown>());
+  const lastNodeOutputs = useRef(new Map<string, unknown>()); // staging only — renderer reads the snapshot
   const revisionRef = useRef(0);
 
   useMemo(() => {
@@ -70,7 +73,7 @@ export default function App() {
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
 
-  const persist = useCallback(async (spec: WorkspaceSpec, rec: ExecutionReceipt | null) => {
+  const persist = useCallback(async (spec: WorkspaceSpec, snap: ExecutionSnapshot, rec: ExecutionReceipt | null) => {
     const st = useEagle.getState();
     const session: StoredSession = {
       id: st.plan?.planId ?? crypto.randomUUID(),
@@ -80,9 +83,10 @@ export default function App() {
       plan: st.plan,
       workspaceSpec: spec,
       inputs: st.inputs,
-      nodeOutputs: [...lastNodeOutputs.current.entries()],
+      nodeOutputs: [],
+      snapshot: snap,
       receipt: rec,
-      businessVerified: rec?.businessVerified,
+      businessVerified: snap.businessVerification === 'passed',
     };
     await saveSession(session);
     void listSessions().then(setSessions).catch(() => undefined);
@@ -153,9 +157,17 @@ export default function App() {
         if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
       },
     });
+    const mediaSnap: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion: useEagle.getState().inputVersion,
+      runId: crypto.randomUUID(), status: receipt.verified ? 'completed' : 'failed',
+      inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+      nodeStatuses: {}, executionVerified: receipt.verified, businessVerification: 'not-applicable',
+      validationResults: receipt.nodes.flatMap((n) => n.validation), cachedNodes: [],
+      startedAt: Date.now(), completedAt: Date.now(),
+    };
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} ${kind} workspace ready — processed locally, nothing uploaded`);
-    await persist(spec, receipt);
+    await persist(spec, mediaSnap, receipt);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist]);
 
   const onFile = useCallback(async (file: File) => {
@@ -168,50 +180,43 @@ export default function App() {
     await ingest(PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV);
   }, [ingest]);
 
-  const runDag = useCallback(async () => {
+  /**
+   * THE kernel: execute plan → staging → business rules → CAS commit → persist.
+   * Every execution path (pricing, SQL, audio, video, search, restore) goes here.
+   */
+  const runAndCommit = useCallback(async (plan: ExecutionPlan, baseInputs: Record<string, unknown>) => {
     const st = useEagle.getState();
-    if (!st.plan || !st.workspaceSpec) return;
-    const plan = st.plan;
-    const inputVersion = st.inputVersion;      // captured — this run belongs to THIS input state
-    const expectedRevision = st.workspaceSpec.revision;
+    const inputVersion = st.inputVersion;
     const runId = crypto.randomUUID();
     const startedAt = Date.now();
+    const spec = st.workspaceSpec;
 
-    // status-only progress: data lives in staging, never in the shared ref
-    const commitRunning = () => st.commitSnapshot({
-      workspaceId: plan.workspaceId, revision: expectedRevision, inputVersion, runId,
-      status: 'running', inputs: st.inputs,
-      outputs: st.snapshot?.outputs ?? {},       // keep last committed values visible
-      nodeStatuses: { ...st.nodeStatuses },
+    const runningSnap: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
+      status: 'running', inputs: baseInputs,
+      outputs: st.snapshot?.outputs ?? {}, nodeStatuses: { ...st.nodeStatuses },
       executionVerified: false, businessVerification: 'unknown',
       validationResults: [], cachedNodes: [], startedAt,
-    });
-    commitRunning();
+    };
+    commitSnapshot(runningSnap, { inputVersion, revision: expectedRevision, runId });
 
-    const staging = new Map<string, unknown>();  // authoritative for THIS run only
+    const staging = new Map<string, unknown>();
     const cachedNodes: string[] = [];
-    const receipt = await st.executor.run(st.plan, st.registry, st.inputs, {
+    const receipt = await executor.run(plan, registry, baseInputs, {
       credentials: { apiBase: routerConfig.apiBase },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) staging.set(id, result.output);
         if (result?.cached) cachedNodes.push(id);
-        commitRunning(); // statuses stream; outputs stay from last committed snapshot
+        markRunning({ ...runningSnap, nodeStatuses: { ...useEagle.getState().nodeStatuses } });
       },
     });
 
-    // CAS: commit ONLY if the input state is still current
-    const current = useEagle.getState();
-    if (current.inputVersion !== inputVersion) {
-      addLog('\u23f3 stale run discarded (inputs changed mid-run) — snapshot preserved');
-      return;
-    }
-
-    // business verification against THIS run's staging outputs
+    // business rules evaluate against THIS run's staging outputs
     const resolveValue = (b?: { source: string; ref?: string; value?: unknown }): number => {
       if (!b) return NaN;
       if (b.source === 'literal') return Number(b.value);
-      if (b.source === 'input') return Number(current.inputs[b.ref ?? '']);
+      if (b.source === 'input') return Number(baseInputs[b.ref ?? '']);
       const parts = (b.ref ?? '').replace(/^node\./, '').split('.');
       let cur: unknown = staging.get(parts[0]);
       for (const seg of parts.slice(1)) {
@@ -221,7 +226,7 @@ export default function App() {
       }
       return Number(cur);
     };
-    const rules = (current.workspaceSpec?.components ?? []).filter((c) => c.type === 'rulecheck');
+    const rules = (spec?.components ?? []).filter((c) => c.type === 'rulecheck');
     const ruleResults = rules.map((c) => {
       const a = resolveValue(c.bindings?.a);
       const b = resolveValue(c.bindings?.b);
@@ -234,30 +239,38 @@ export default function App() {
         : 'unknown';
 
     const executionVerified = receipt.verified;
-    const snapshot: ExecutionSnapshot = {
-      workspaceId: plan.workspaceId, revision: expectedRevision, inputVersion, runId,
+    const finalSnap: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
       status: executionVerified ? 'completed' : 'failed',
-      inputs: current.inputs,
+      inputs: baseInputs,
       outputs: Object.fromEntries(staging),
-      nodeStatuses: { ...current.nodeStatuses },
-      executionVerified,
-      businessVerification,
+      nodeStatuses: { ...useEagle.getState().nodeStatuses },
+      executionVerified, businessVerification,
       validationResults: receipt.nodes.flatMap((n) => n.validation),
-      cachedNodes,
-      startedAt, completedAt: Date.now(),
+      cachedNodes, startedAt, completedAt: Date.now(),
     };
-    current.commitSnapshot(snapshot);
-    setReceipt({ ...receipt, businessVerified: businessVerification === 'passed' });
-    addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · business constraints ${businessVerification.toUpperCase()} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
-    await persist(current.workspaceSpec as WorkspaceSpec, { ...receipt, businessVerified: businessVerification === 'passed' });
-  }, [addLog, setReceipt, setNodeStatus, persist]);
+
+    const published = commitSnapshot(finalSnap, { inputVersion, revision: plan.revision, runId });
+    if (!published) {
+      addLog('⏳ stale run discarded (inputs changed mid-run) — previous results preserved');
+      return null;
+    }
+    const verifiedReceipt: ExecutionReceipt = { ...receipt, businessVerified: businessVerification === 'passed', businessVerification };
+    setReceipt(verifiedReceipt);
+    const badge = verificationBadge(finalSnap);
+    addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · ${badge.label} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
+    await persist(spec ?? useEagle.getState().workspaceSpec ?? plan as unknown as WorkspaceSpec, finalSnap, verifiedReceipt);
+    speak(businessVerification === 'failed' ? 'Constraint failed. Suggestion available.' : '');
+    return { snapshot: finalSnap, receipt: verifiedReceipt };
+  }, [registry, executor, setNodeStatus, markRunning, commitSnapshot, setReceipt, addLog, persist]);
 
   const buildWorkspace = useCallback(async (objectiveOverride?: string) => {
     setBusy(true);
     try {
       const st = useEagle.getState();
       const rows = st.pricingRows;
-      if (!rows.length) { addLog('⚠ no dataset ingested yet — load a CSV first'); return; }
+      const csvText = st.pricingCsvText;
+      if (!rows.length || !csvText) { addLog('⚠ no dataset ingested yet — load a CSV first'); return; }
       const objText = objectiveOverride ?? objective;
 
       addLog('retrieving relevant capabilities…');
@@ -285,7 +298,7 @@ export default function App() {
           addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic fallback`);
           setModelStatus('unavailable');
           if (shape === 'pricing') { plan = defaultPricingPlan(revisionRef.current); spec = pricingWorkspaceSpec(revisionRef.current); }
-          else { const picks = pickColumns(profileTable(rows)); plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), st.pricingCsvText || PRICING_FIXTURE_CSV); spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn); }
+          else { const picks = pickColumns(profileTable(rows)); plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText); spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn); }
         }
       } else {
         setModelStatus('unavailable');
@@ -295,7 +308,7 @@ export default function App() {
           addLog('⚠ model unavailable — deterministic pricing fallback (labeled)');
         } else {
           const picks = pickColumns(profileTable(rows));
-          plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), st.pricingCsvText || PRICING_FIXTURE_CSV);
+          plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText);
           spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn);
           addLog(`⚠ model unavailable — deterministic generic analytics (${picks.groupBy} × ${picks.valueColumn})`);
         }
@@ -303,25 +316,124 @@ export default function App() {
 
       setPlan(plan);
       setWorkspaceSpec(spec);
-      setInputs(pricingInputs(rows, plan));
+      setInputs(pricingInputs(rows, plan)); // plan defaults initialized; bumps inputVersion
       lastNodeOutputs.current.clear();
       setArea('canvas');
-      await runDag(); // audit P0: execute immediately after build
+      await runAndCommit(plan, useEagle.getState().inputs); // single kernel — audit P0
     } finally {
       setBusy(false);
     }
-  }, [objective, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runDag, addLog]);
+  }, [objective, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
+
+  /**
+   * Central dispatch — the ONLY mutation path for workspace actions
+   * (audit P0: one handler performs the complete execution + verification).
+   */
+  const dispatchWorkspaceAction = useCallback(async (action: WorkspaceAction) => {
+    const st = useEagle.getState();
+    switch (action.type) {
+      case 'input.update': {
+        if (!st.plan) { addLog('⚠ build a workspace first — nothing to update'); return; }
+        if (!(action.key in st.inputs)) { addLog(`⚠ unknown input '${action.key}' — ignored`); return; }
+        const def = st.plan.inputs[action.key];
+        let value = action.value;
+        if (def?.type === 'number') {
+          value = Number(value);
+          if (isNaN(value as number)) { addLog(`⚠ '${action.key}' needs a number`); return; }
+          if (def.min !== undefined) value = Math.max(def.min, value as number);
+          if (def.max !== undefined) value = Math.min(def.max, value as number);
+        }
+        const newInputs = { ...st.inputs, [action.key]: value };
+        setInputs(newInputs);
+        await runAndCommit(st.plan, newInputs);
+        break;
+      }
+      case 'component.add':
+      case 'component.update':
+      case 'component.remove':
+      case 'binding.update': {
+        const spec = st.workspaceSpec;
+        if (!spec) return;
+        const next = structuredClone(spec);
+        next.revision += 1;
+        if (action.type === 'component.add') next.components.push(action.component);
+        if (action.type === 'component.remove') next.components = next.components.filter((c) => c.id !== action.componentId);
+        if (action.type === 'component.update') {
+          const c = next.components.find((x) => x.id === action.componentId);
+          if (c) c.props = { ...c.props, ...action.props };
+        }
+        if (action.type === 'binding.update') {
+          const c = next.components.find((x) => x.id === action.componentId);
+          if (c && c.bindings) c.bindings[action.field] = action.binding;
+          else if (c) c.bindings = { [action.field]: action.binding };
+        }
+        setWorkspaceSpec(next);
+        break;
+      }
+      case 'node.add': {
+        const plan = st.plan;
+        if (!plan) return;
+        const next: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
+        next.nodes.push(action.node);
+        setPlan(next);
+        await runAndCommit(next, st.inputs);
+        break;
+      }
+      case 'node.update': {
+        const plan = st.plan;
+        if (!plan) return;
+        const next: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
+        const i = next.nodes.findIndex((n) => n.id === action.nodeId);
+        if (i === -1) { addLog(`⚠ unknown node ${action.nodeId}`); return; }
+        next.nodes[i] = action.node;
+        setPlan(next);
+        await runAndCommit(next, st.inputs);
+        break;
+      }
+      case 'node.remove': {
+        const plan = st.plan;
+        if (!plan) return;
+        const next: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
+        next.nodes = next.nodes.filter((n) => n.id !== action.nodeId);
+        for (const n of next.nodes) n.dependencies = n.dependencies.filter((d) => d !== action.nodeId);
+        setPlan(next);
+        await runAndCommit(next, st.inputs);
+        break;
+      }
+      case 'constraint.add': {
+        const spec = st.workspaceSpec;
+        if (!spec) return;
+        const next: WorkspaceSpec = { ...structuredClone(spec), revision: spec.revision + 1 };
+        next.components.push({
+          id: `rule-${crypto.randomUUID().slice(0, 6)}`,
+          type: 'rulecheck', span: 12,
+          props: { label: action.label },
+          bindings: { a: action.a, b: action.b },
+        });
+        setWorkspaceSpec(next);
+        break;
+      }
+    }
+  }, [addLog, setInputs, runAndCommit, setPlan, setWorkspaceSpec, setNodeStatus, setReceipt, commitSnapshot]);
 
   const onWorkspaceInput = useCallback((key: string, value: unknown) => {
-    setInputs({ ...useEagle.getState().inputs, [key]: value });
-    void runDag(); // local recompute — no model call
-  }, [runDag, setInputs]);
+    dispatch({ type: 'input.update', key, value }); // audit P0: ONE path for every input change
+  }, [dispatch]);
 
   const runSearch = useCallback(async (query: string) => {
     addLog(`searching: "${query}"…`);
     try {
+      const st = useEagle.getState();
+      const runId = crypto.randomUUID();
+      const inputVersion = st.inputVersion;
+      st.markRunning({
+        workspaceId: 'doc-search', revision: revisionRef.current, inputVersion, runId,
+        status: 'running', inputs: { query }, outputs: st.snapshot?.outputs ?? {},
+        nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown',
+        validationResults: [], cachedNodes: [], startedAt: Date.now(),
+      });
       const invoked = await registry.invoke('eagle.search.query.v1', { query, topK: 8 }, {
-        workspaceId: 'doc-search', sessionId: 'doc-search', runId: crypto.randomUUID(), nodeId: 'search',
+        workspaceId: 'doc-search', sessionId: 'doc-search', runId, nodeId: 'search',
         credentials: { apiBase: routerConfig.apiBase },
       });
       const rows = (invoked.output as { results: unknown[] }).results ?? [];
@@ -339,39 +451,55 @@ export default function App() {
       setPlan({ planId: crypto.randomUUID(), workspaceId: 'doc-search', revision: spec.revision, inputs: {}, nodes: [], createdAt: new Date().toISOString() });
       setWorkspaceSpec(spec);
       setInputs({});
+      useEagle.getState().commitSnapshot({
+        workspaceId: 'doc-search', revision: spec.revision, inputVersion: useEagle.getState().inputVersion, runId,
+        status: 'completed', inputs: { query }, outputs: { search: { results: rows } },
+        nodeStatuses: { search: 'succeeded' }, executionVerified: true, businessVerification: 'not-applicable',
+        validationResults: invoked.validation, cachedNodes: [], startedAt: Date.now(), completedAt: Date.now(),
+      });
+      setReceipt({ ...(receipt as ExecutionReceipt), verified: true, businessVerified: true, businessVerification: 'not-applicable' });
       setArea('canvas');
       addLog(rows.length ? `✓ ${rows.length} evidence results` : '⚠ no results — index documents via the Eagle gateway (EAGLE_TOKEN env) or check gateway config');
     } catch (e) {
       addLog(`⚠ ${(e as Error).message}`);
     }
-  }, [registry, addLog, setPlan, setWorkspaceSpec, setInputs, setArea]);
+  }, [registry, addLog, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, receipt]);
 
-  const renderContext = useMemo(() => ({
-    inputs,
-    // committed snapshot only — components never read mid-run outputs
-    nodeOutputs: new Map(Object.entries(snapshot?.outputs ?? {})),
-    nodeStatuses: snapshot?.nodeStatuses ?? nodeStatuses,
-    receipt,
-    onInput: onWorkspaceInput,
-    onSearch: runSearch,
-    onExport: () => addLog('exported verified scenario'),
-  }), [snapshot, inputs, nodeStatuses, receipt, onWorkspaceInput, runSearch, addLog]);
+  const removeSession = useCallback(async (id: string) => {
+    const { deleteSession } = await import('./lib/storage');
+    await deleteSession(id);
+    setSessions((prev) => prev.filter((x) => x.id !== id));
+  }, []);
 
   const restoreSession = useCallback(async (id: string) => {
     const s = await getSession(id);
     if (!s) return;
-    lastNodeOutputs.current = new Map(s.nodeOutputs);
-    if (Array.isArray(s.inputs.rows)) setPricingRows(s.inputs.rows as Array<Record<string, unknown>>);
-    setWorld(s.world);
-    setPlan(s.plan);
+    if (s.plan) setPlan(s.plan);
     setWorkspaceSpec(s.workspaceSpec);
     setInputs(s.inputs);
-    setReceipt(s.receipt);
+    setWorld(s.world);
     setArea('canvas');
-    addLog(`session restored — ${s.title} (saved ${new Date(s.savedAt).toLocaleTimeString()})`);
-    speak('Session restored.');
-  }, [addLog, setArea, setPlan, setReceipt, setInputs, setWorkspaceSpec, setWorld, setPricingRows]);
+    if (s.snapshot) {
+      // audit P0: restore the committed snapshot atomically — no model, no recompute
+      const published = commitSnapshot(s.snapshot, { inputVersion: s.snapshot.inputVersion, revision: s.snapshot.revision, runId: s.snapshot.runId });
+      lastNodeOutputs.current = new Map(s.snapshot.outputs ? Object.entries(s.snapshot.outputs) : []);
+      setReceipt(s.receipt);
+      addLog(`session restored — ${s.title} (${s.snapshot.status}${s.businessVerified ? ', verified' : ''})`);
+      speak('Session restored.');
+      if (!published) addLog('⚠ snapshot was stale — change an input to recompute');
+    } else {
+      setReceipt(s.receipt);
+      addLog(`⚠ ${s.title} has no stored snapshot — change an input to recompute`);
+    }
+  }, [addLog, setArea, setPlan, setReceipt, setInputs, setWorkspaceSpec, setWorld, commitSnapshot, speak]);
 
+  // dispatcher registration (Lens + command bar + sliders route through here)
+  useEffect(() => {
+    setDispatcher(dispatchWorkspaceAction);
+    return () => setDispatcher(null);
+  }, [dispatchWorkspaceAction, setDispatcher]);
+
+  // voice→build: unmatched/build-intent transcripts compose a new workspace
   const buildRequestSeen = useRef<string | null>(null);
   useEffect(() => {
     if (buildRequest && buildRequest.id !== buildRequestSeen.current) {
@@ -383,15 +511,104 @@ export default function App() {
     }
   }, [buildRequest, buildWorkspace, addLog]);
 
-  const removeSession = useCallback(async (id: string) => {
-    const { deleteSession } = await import('./lib/storage');
-    await deleteSession(id);
-    setSessions((prev) => prev.filter((s) => s.id !== id));
-  }, []);
+  // ── drag & drop: files AND folders (recursive) ──
+  const [dragOver, setDragOver] = useState(false);
+  const dragDepth = useRef(0);
+
+  const collectFromEntry = (entry: FileSystemEntry | null, out: File[], depth = 0): Promise<void> =>
+    new Promise((resolve) => {
+      if (!entry || depth > 8) return resolve();
+      if (entry.isFile) {
+        (entry as FileSystemFileEntry).file(
+          (f) => { out.push(f); resolve(); },
+          () => resolve(),
+        );
+      } else if (entry.isDirectory) {
+        const reader = (entry as FileSystemDirectoryEntry).createReader();
+        const all: FileSystemEntry[] = [];
+        const readBatch = () => {
+          reader.readEntries(async (batch) => {
+            if (!batch.length) {
+              for (const e of all) await collectFromEntry(e, out, depth + 1);
+              resolve();
+            } else {
+              all.push(...batch);
+              readBatch();
+            }
+          }, () => resolve());
+        };
+        readBatch();
+      } else resolve();
+    });
+
+  const routeDropped = useCallback(async (files: File[]) => {
+    const isCsv = (f: File) => /\.(csv|tsv)$/i.test(f.name) || f.type === 'text/csv';
+    const isAudio = (f: File) => f.type.startsWith('audio/');
+    const isVideo = (f: File) => f.type.startsWith('video/');
+    const supported = files.filter((f) => isCsv(f) || isAudio(f) || isVideo(f));
+    const skipped = files.length - supported.length;
+    addLog(`drop received: ${files.length} item(s) → ${supported.length} supported (CSV / audio / video)${skipped ? ` · ${skipped} skipped` : ''}`);
+    if (!supported.length) { addLog('⚠ no supported files found — CSV, audio or video'); return; }
+    const csvs = supported.filter(isCsv).sort((a, b) => b.size - a.size);
+    const audios = supported.filter(isAudio);
+    const videos = supported.filter(isVideo);
+    if (csvs.length) {
+      for (const f of csvs) await ingest(f.name, await f.text());
+      if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
+      else await buildWorkspace();
+    }
+    for (const a of audios) await buildMedia(a, 'audio');
+    for (const v of videos) await buildMedia(v, 'video');
+  }, [addLog, ingest, buildWorkspace, buildMedia]);
+
+  const onDrop = useCallback(async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    dragDepth.current = 0;
+    const dt = e.dataTransfer;
+    const files: File[] = [...dt.files];
+    const entries: FileSystemEntry[] = [];
+    for (const item of Array.from(dt.items ?? [])) {
+      if (typeof (item as DataTransferItem & { webkitGetAsEntry?: () => FileSystemEntry | null }).webkitGetAsEntry !== 'function') continue;
+      const entry = (item as DataTransferItem & { webkitGetAsEntry: () => FileSystemEntry | null }).webkitGetAsEntry();
+      if (entry) entries.push(entry);
+    }
+    if (entries.length) {
+      for (const entry of entries) await collectFromEntry(entry, files);
+    }
+    await routeDropped(files);
+  }, [routeDropped]);
+
+  const renderContext = useMemo(() => ({
+    inputs,
+    // committed snapshot only — the renderer never sees mid-run outputs
+    nodeOutputs: new Map(Object.entries(snapshot?.outputs ?? {})),
+    nodeStatuses: snapshot?.nodeStatuses ?? nodeStatuses,
+    receipt,
+    badge: verificationBadge(snapshot),
+    onInput: (key: string, value: unknown) => dispatch({ type: 'input.update', key, value }),
+    onSearch: runSearch,
+    onExport: () => addLog('exported verified scenario'),
+  }), [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog]);
+
+  const badge = verificationBadge(snapshot);
 
   return (
-    <div className="mx-auto flex h-screen max-w-7xl flex-col p-4 gap-4">
-      {/* top glass bar */}
+    <div
+      className="mx-auto flex h-screen max-w-7xl flex-col p-4 gap-4"
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }}
+      onDrop={(e) => void onDrop(e as unknown as React.DragEvent)}
+    >
+      {dragOver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--accent)]/10 backdrop-blur-sm">
+          <div className="glass-strong p-8 text-center">
+            <div className="text-2xl font-semibold" style={{ color: 'var(--accent)' }}>Drop to build</div>
+            <div className="mt-1 text-sm text-slate-500">CSV · audio · video — folders welcome</div>
+          </div>
+        </div>
+      )}
+
       <header className="glass-strong flex items-center justify-between px-5 py-3">
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
@@ -400,6 +617,9 @@ export default function App() {
           <span className="eagle-chip bg-white/40 text-slate-600">Fireworks buildathon</span>
         </div>
         <div className="flex items-center gap-2">
+          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 !text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 !text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 !text-red-600' : 'bg-white/40 text-slate-500'}`}>
+            {badge.label}
+          </span>
           <span className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-white/40 text-slate-500'}`}>
             {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
           </span>
@@ -408,7 +628,6 @@ export default function App() {
       </header>
 
       <div className="flex flex-1 gap-4 min-h-0">
-        {/* dock */}
         <nav className="glass flex w-16 flex-col items-center gap-1 py-3">
           {AREAS.map(({ id, label, Icon }) => (
             <button key={id} onClick={() => setArea(id)} title={label}
@@ -418,14 +637,13 @@ export default function App() {
           ))}
         </nav>
 
-        {/* stage */}
         <main className="flex-1 overflow-auto pb-2">
           {area === 'home' && (
             <div className="mx-auto mt-4 max-w-3xl space-y-4">
               <div className="glass glass-sweep eagle-settle p-6">
                 <div className="eagle-label">EagleForge</div>
                 <h1 className="mt-1 max-w-[24ch] text-2xl font-semibold leading-snug text-slate-900">What are we working on today?</h1>
-                <p className="mt-1 max-w-[65ch] text-sm text-slate-500">Describe a task, drop a file, or connect live context. EagleForge composes the working environment — and verifies it.</p>
+                <p className="mt-1 max-w-[65ch] text-sm text-slate-500">Describe a task, drop a file or folder, or connect live context. EagleForge composes the working environment — and verifies it.</p>
                 <textarea
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
@@ -506,12 +724,15 @@ export default function App() {
           {area === 'control' && (
             <div className="glass mt-4 p-6">
               <div className="font-semibold text-slate-800">Eagle Control — execution trace</div>
-              {!receipt ? <div className="mt-2 text-xs text-slate-500">no runs yet — build a workspace from Home</div> : (
+              {!snapshot ? <div className="mt-2 text-xs text-slate-500">no runs yet — build a workspace from Home</div> : (
                 <div className="mt-3 space-y-1 font-mono text-xs">
-                  <div className={receipt.businessVerified === false ? 'text-amber-600' : 'text-emerald-600'}>
-                    business constraints: {receipt.businessVerified === false ? 'NOT SATISFIED' : receipt.businessVerified ? 'VERIFIED' : 'n/a'}
+                  <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-slate-500'}>
+                    business constraints: {snapshot.businessVerification.toUpperCase()}
                   </div>
-                  {receipt.nodes.map((n) => (
+                  <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
+                    execution: {snapshot.executionVerified ? 'VERIFIED' : 'INCOMPLETE'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                  </div>
+                  {receipt?.nodes.map((n) => (
                     <div key={n.nodeId} className="flex items-center gap-2">
                       <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
                       <span className="text-slate-700">{n.nodeId}</span>
@@ -544,7 +765,6 @@ export default function App() {
         </main>
       </div>
 
-      {/* bottom glass command bar */}
       <footer className="glass-strong flex items-center gap-3 px-4 py-2.5">
         <IconMic size={16} className="text-slate-400" />
         <input

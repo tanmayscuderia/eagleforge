@@ -220,15 +220,13 @@ function applyVoiceIntent(text: string): string | null {
   const d = text.match(/discount\D{0,16}(\d{1,2})(?!\d)/i);
   if (d && 'discount' in st.inputs) {
     const v = Math.max(0, Math.min(30, Number(d[1])));
-    st.setInputs({ ...st.inputs, discount: v });
-    st.requestRecompute();
+    st.dispatch({ type: 'input.update', key: 'discount', value: v });
     applied.push(`discount = ${v}%`);
   }
   const m = text.match(/(?:margin\s*target|target\s*margin)\D{0,16}(\d{1,3})(?!\d)/i);
   if (m && 'marginTarget' in st.inputs) {
     const v = Math.max(0, Math.min(60, Number(m[1])));
-    st.setInputs({ ...st.inputs, marginTarget: v });
-    st.requestRecompute();
+    st.dispatch({ type: 'input.update', key: 'marginTarget', value: v });
     applied.push(`marginTarget = ${v}%`);
   }
   if (applied.length) {
@@ -240,14 +238,13 @@ function applyVoiceIntent(text: string): string | null {
 }
 
 const SuggestionCard: React.FC = () => {
-  const { receipt, inputs, setInputs, requestRecompute } = useEagle.getState();
+  const { receipt, inputs, dispatch } = useEagle.getState();
   const [note, setNote] = useState<string | null>(null);
   if (receipt?.businessVerified !== false) return null;
   const rev = Number(inputs.totalListRevenue), cost = Number(inputs.totalCost), target = Number(inputs.marginTarget);
   const max = maxDiscountAtMargin(rev, cost, target);
   const apply = () => {
-    setInputs({ ...useEagle.getState().inputs, discount: max });
-    requestRecompute();
+    dispatch({ type: 'input.update', key: 'discount', value: max });
     setNote(`applied discount = ${max}% — margin target now satisfied`);
   };
   return (

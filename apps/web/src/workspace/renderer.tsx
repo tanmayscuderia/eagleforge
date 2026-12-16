@@ -13,6 +13,7 @@ export interface RenderContext {
   inputs: Record<string, unknown>;
   nodeOutputs: Map<string, unknown>;
   nodeStatuses: Record<string, string>;
+  badge: { label: string; tone: string; exportAllowed: boolean };
   receipt: { verified: boolean; nodes: ExecutionResult[] } | null;
   onInput: (key: string, value: unknown) => void;
   onSearch: (query: string) => void;
@@ -157,12 +158,20 @@ const RuleCheck: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 };
 
 const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
-  const scenario = { generatedBy: 'EagleForge', verified: ctx.receipt?.verified ?? false, inputs: ctx.inputs, at: new Date().toISOString() };
+  const scenario = {
+    generatedBy: 'EagleForge',
+    verified: ctx.receipt?.verified ?? false,
+    businessVerification: ctx.badge.label,
+    inputs: ctx.inputs,
+    at: new Date().toISOString(),
+  };
   return (
     <div className="eagle-panel flex items-center justify-between p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Export')}</div>
       <button
-        className="eagle-btn eagle-btn-primary"
+        disabled={!ctx.badge.exportAllowed}
+        title={ctx.badge.exportAllowed ? '' : 'Business constraint failed — fix the scenario or export will be labeled NOT VERIFIED'}
+        className="eagle-btn eagle-btn-primary disabled:opacity-40"
         onClick={() => {
           const blob = new Blob([JSON.stringify(scenario, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
@@ -394,8 +403,8 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
   <div>
     <div className="mb-4 flex items-center gap-3">
       <h2 className="text-lg font-semibold">{spec.title}</h2>
-      <span className={`rounded-full px-2 py-0.5 text-xs ${ctx.receipt?.verified ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
-        {ctx.receipt?.verified ? 'VERIFIED' : 'PROVISIONAL'}
+      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-white/50 text-slate-500'}`}>
+        {ctx.badge.label}
       </span>
       <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">rev {spec.revision}</span>
     </div>
