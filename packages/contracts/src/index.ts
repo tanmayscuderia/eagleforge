@@ -192,6 +192,7 @@ export type WorkspaceComponentType =
   | 'evidence'
   | 'waveform'
   | 'videoinspector'
+  | 'image'
   | 'audio';
 
 export interface WorkspaceComponent {

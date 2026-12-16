@@ -387,6 +387,19 @@ const VideoInspector: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>
   );
 };
 
+const ImagePreview: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const src = resolveBinding(ctx, comp.bindings?.value);
+  const caption = resolveBinding(ctx, comp.bindings?.caption);
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Preview')}</div>
+      {typeof src === 'string' && src
+        ? <img src={src} alt={String(caption ?? 'preview')} className="mt-2 max-h-64 rounded-lg border border-white/10" />
+        : <div className="mt-2 text-xs text-slate-500">no image — run a transform or ingest a file</div>}
+    </div>
+  );
+};
+
 const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>> = {
   metric: MetricCard,
   slider: SliderInput,
