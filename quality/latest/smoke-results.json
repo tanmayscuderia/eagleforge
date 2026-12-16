@@ -7,18 +7,18 @@
       "title": "deployment version.json matches tested commit",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:07:31.007Z",
-      "completedAt": "2026-12-16T11:07:31.007Z",
+      "startedAt": "2026-12-16T11:28:40.351Z",
+      "completedAt": "2026-12-16T11:28:40.351Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "deployed": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
-        "tested": "9ef0f17cbe65634e0363fff1904e9ab008763c6d"
+        "deployed": "05b013baa6495b02e9b67f4b407d66744e8d2311",
+        "tested": "05b013baa6495b02e9b67f4b407d66744e8d2311"
       },
-      "durationMs": 903,
-      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "durationMs": 776,
+      "commitSha": "05b013baa6495b02e9b67f4b407d66744e8d2311",
       "environment": "live-deployment"
     },
     {
@@ -27,18 +27,18 @@
       "title": "homepage usable < 2s (warm)",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:07:31.007Z",
-      "completedAt": "2026-12-16T11:07:31.007Z",
+      "startedAt": "2026-12-16T11:28:40.351Z",
+      "completedAt": "2026-12-16T11:28:40.351Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 903,
+        "ms": 776,
         "heroSeen": true
       },
-      "durationMs": 903,
-      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "durationMs": 776,
+      "commitSha": "05b013baa6495b02e9b67f4b407d66744e8d2311",
       "environment": "live-deployment"
     },
     {
@@ -47,17 +47,17 @@
       "title": "live pricing flow reaches VERIFIED",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:07:31.511Z",
-      "completedAt": "2026-12-16T11:07:31.511Z",
+      "startedAt": "2026-12-16T11:28:41.230Z",
+      "completedAt": "2026-12-16T11:28:41.230Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 504
+        "ms": 879
       },
-      "durationMs": 504,
-      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "durationMs": 879,
+      "commitSha": "05b013baa6495b02e9b67f4b407d66744e8d2311",
       "environment": "live-deployment"
     },
     {
@@ -66,18 +66,18 @@
       "title": "slider→delta latency measured",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:07:31.529Z",
-      "completedAt": "2026-12-16T11:07:31.529Z",
+      "startedAt": "2026-12-16T11:28:41.247Z",
+      "completedAt": "2026-12-16T11:28:41.247Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 18,
+        "ms": 17,
         "budgetMs": 1000
       },
-      "durationMs": 18,
-      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "durationMs": 17,
+      "commitSha": "05b013baa6495b02e9b67f4b407d66744e8d2311",
       "environment": "live-deployment"
     }
   ]
