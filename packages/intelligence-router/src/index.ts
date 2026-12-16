@@ -91,7 +91,7 @@ export async function chat<T = { text: string }>(
     body: payload,
   });
   // quota politeness: one backoff retry on 429 — coding-plan windows refill fast
-  if (res.status === 429 && !opts.signal?.aborted) {
+  if (res.status === 429 && cfg.fireworksKey && !opts.signal?.aborted) {
     await new Promise((r) => setTimeout(r, 16_000));
     res = await fetch(endpoint, { method: 'POST', headers, signal: opts.signal, body: payload });
   }
