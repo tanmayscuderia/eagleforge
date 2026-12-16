@@ -4,7 +4,7 @@
  * Keys live only in this browser; sent solely as bearer headers to our proxy.
  */
 import React, { useEffect, useState } from 'react';
-import { PROVIDERS, providerDef, fetchCatalog, loadSettings, saveSettings, type ModelSettings, type ProviderSlot } from '../lib/modelAccess';
+import { PROVIDERS, providerDef, fetchCatalog, loadSettings, saveSettings, shortModel, type ModelSettings, type ProviderSlot } from '../lib/modelAccess';
 import { loadProviderKeys, saveProviderKey, clearProviderKey } from '../lib/secureKey';
 
 interface SlotState { status: 'empty' | 'live' | 'rejected' | 'unreachable'; models: string[]; masked: string }
@@ -84,7 +84,7 @@ export const ModelAccessHub: React.FC<{
     if (settings.activeSlot === slot) {
       const s = persistSettings({ ...settings, activeSlot: 'fireworks', mode: 'auto', pinnedModel: undefined });
       onApply('fireworks', undefined, s);
-      setMsg(`${slot} key removed — back to deterministic/server mode`);
+      setMsg(`${slot} key removed — deterministic/server mode`);
     }
   };
 
@@ -92,7 +92,7 @@ export const ModelAccessHub: React.FC<{
     const s = persistSettings({ ...settings, activeSlot: slot, mode: 'pinned', pinnedModel: model });
     const key = keys[slot] ?? '';
     onApply(slot, key, s);
-    setMsg(`pinned ${model} (${providerDef(slot).label} · ${providerDef(slot).plan})`);
+    setMsg(`pinned ${shortModel(model)} (${providerDef(slot).label} · ${providerDef(slot).plan})`);
   };
 
   const setMode = (mode: 'auto' | 'pinned'): void => {
@@ -172,6 +172,9 @@ export const ModelAccessHub: React.FC<{
           placeholder={providerDef(addSlot).keyHint}
           className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-ink outline-none"
         />
+        <div className="mt-1 text-[10px] text-muted">
+          {addSlot.startsWith('zai') ? 'e.g. 68be…f2.secret — z.ai console → API keys' : 'e.g. fw_a1b2c3d4… — console.fireworks.ai → API keys'}
+        </div>
         <label id="hub-remember-label" className="mt-1.5 flex items-center gap-2 text-xs text-ink-2">
           <input id="hub-remember" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           remember on this device (encrypted)
@@ -204,7 +207,7 @@ export const ModelAccessHub: React.FC<{
                     className="hub-model eagle-panel eagle-panel-hover flex w-full items-center justify-between px-2 py-1 text-left text-xs"
                     onClick={() => pinModel(settings.activeSlot, m)}
                   >
-                    <span className="eagle-mono truncate text-ink-2">{m}</span>
+                    <span className="eagle-mono truncate text-ink-2" title={m}>{shortModel(m)}</span>
                     {settings.mode === 'pinned' && settings.pinnedModel === m && <span className="eagle-chip bg-emerald-500/10 !text-emerald-600">pinned</span>}
                   </button>
                 ))}

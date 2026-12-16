@@ -12,7 +12,7 @@ const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, i
 
 test('home loads with the studio shell', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByText(/what are we working on/i)).toBeVisible();
+  await expect(page.getByText(/get a working app/i)).toBeVisible();
   await expect(page.getByText('Build workspace')).toBeVisible();
 });
 
@@ -151,7 +151,7 @@ test('EXE upload → honest refusal, no crash', async ({ page }) => {
     buffer: Buffer.from('MZ' + 'x'.repeat(64)),
   }]);
   await expect(page.getByText('no supported files found').first()).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText(/what are we working on/i)).toBeVisible();
+  await expect(page.getByText(/get a working app/i)).toBeVisible();
 });
 
 test('Parquet upload → analytics studio', async ({ page }) => {
@@ -196,15 +196,15 @@ test('bento canvas: trust rings, dark hero, collapse override', async ({ page })
   await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
   // bento hierarchy: a dark hero card and the four trust rings
   await expect(page.locator('.eagle-hero').first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Execution')).toBeVisible();
-  await expect(page.getByText('Cache')).toBeVisible();
+  await expect(page.getByText('Execution', { exact: true })).toBeVisible();
+  await expect(page.getByText('Cache', { exact: true })).toBeVisible();
   // manual override: collapsing a card hides its body, keeps its header
   const discount = page.getByText('Customer discount', { exact: true }).first();
   const chevron = page.locator('.eagle-collapse').first();
   await chevron.click();
-  await expect(page.getByText('Execution')).toBeHidden({ timeout: 5_000 });
+  await expect(page.getByText('Execution', { exact: true })).toBeHidden({ timeout: 5_000 });
   await chevron.click();
-  await expect(page.getByText('Execution')).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText('Execution', { exact: true })).toBeVisible({ timeout: 5_000 });
 });
 
 test('PRICING-E2E-004: Lens repair → compliant discount → export gating → model-free restore', async ({ page }) => {
@@ -332,13 +332,13 @@ test('OBJECTIVE-E2E-001: objective shapes the deterministic analytics (pie + avg
 test('BYOK-E2E-001: hub slot live via /fw/v1/models catalog, key encrypted at rest, removal clears vault', async ({ page }) => {
   await page.route('**/eagleforge/api/fw/v1/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'accounts/fireworks/models/kimi-k2-instruct' }, { id: 'accounts/fireworks/models/glm-4p6' }] }) }));
   await page.goto('./');
-  await page.getByRole('button', { name: /deterministic mode|models not probed|open-weight models/ }).click();
+  await page.getByRole('button', { name: /✦ AI ·/ }).click();
   await page.locator('#hub-provider').selectOption('fireworks');
   await page.locator('#hub-key').fill('fw_e2e_test_key_0123456789abcdef');
   await page.locator('#hub-remember').check();
   await page.locator('#hub-connect').click();
   await expect(page.locator('#model-hub')).toContainText('models loaded: 2');
-  await expect(page.getByText('open-weight models live')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/✦ AI · auto · fireworks/)).toBeVisible({ timeout: 15_000 });
   // 'remember' stores ONLY AES-GCM ciphertext in localStorage (never plaintext)
   const enc = await page.evaluate(() => localStorage.getItem('eagleforge.keys.enc') ?? '');
   expect(enc).not.toContain('fw_e2e_test_key');
@@ -346,10 +346,10 @@ test('BYOK-E2E-001: hub slot live via /fw/v1/models catalog, key encrypted at re
   expect(await page.evaluate(() => sessionStorage.getItem('eagleforge.keys.session'))).not.toBeNull(); // session copy is the documented design
   // pin a model from the catalog → chip reflects pinned routing
   await page.locator('.hub-model', { hasText: 'kimi-k2-instruct' }).click();
-  await expect(page.getByText(/pinned · accounts\/fireworks\/models\/kimi-k2-instruct/)).toBeVisible();
+  await expect(page.getByText(/✦ AI · kimi-k2-instruct/)).toBeVisible();
   // remove the slot → vault + session cleared, back to server fallback
   await page.getByTitle('Remove Fireworks key').click();
-  await expect(page.getByText('back to deterministic/server mode')).toBeVisible();
+  await expect(page.getByText(/deterministic\/server mode/)).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('eagleforge.keys.enc'))).toBeNull();
   const session = JSON.parse((await page.evaluate(() => sessionStorage.getItem('eagleforge.keys.session'))) ?? '{}');
   expect(session.fireworks ?? null).toBeNull();
@@ -361,14 +361,14 @@ test('BYOK-HUB-E2E-001: z.ai Coding Plan slot — plan badge, glm catalog, pin m
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: plan === 'coding' ? 'glm-4.6' : 'glm-4.5-air' }] }) });
   });
   await page.goto('./');
-  await page.getByRole('button', { name: /deterministic mode|models not probed|open-weight models/ }).click();
+  await page.getByRole('button', { name: /✦ AI ·/ }).click();
   await page.locator('#hub-provider').selectOption('zai-coding');
   await expect(page.locator('#hub-connect')).toContainText('Coding Plan');
   await page.locator('#hub-key').fill('abcd1234efgh5678.secret.part-09');
   await page.locator('#hub-connect').click();
   await expect(page.locator('#model-hub')).toContainText('models loaded: 1');
   await page.locator('.hub-model', { hasText: 'glm-4.6' }).click();
-  await expect(page.getByText(/pinned · glm-4\.6/)).toBeVisible();
-  await expect(page.locator('header')).toContainText('zai-coding');
+  await expect(page.getByText(/✦ AI · glm-4\.6/)).toBeVisible();
+  await expect(page.locator('header')).toContainText('✦ AI · glm-4.6 · zai-coding');
 });
 

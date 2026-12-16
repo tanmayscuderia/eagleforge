@@ -22,6 +22,13 @@ export const PROVIDERS: ProviderDef[] = [
   { slot: 'zai-api', label: 'Z.ai', plan: 'API Plan', keyPattern: /^[A-Za-z0-9]{8,64}\.[A-Za-z0-9._-]{8,64}$/, keyHint: 'id.secret', modelsPath: '/zai/v1/models?plan=api' },
 ];
 
+
+/** Display form of a model id — strips provider path prefixes. */
+export function shortModel(model?: string | null): string {
+  if (!model) return 'auto';
+  return model.replace(/^accounts\/fireworks\/models\//, '').slice(0, 32);
+}
+
 export const providerDef = (slot: ProviderSlot): ProviderDef => PROVIDERS.find((p) => p.slot === slot) ?? PROVIDERS[0];
 
 export interface ModelSettings {
