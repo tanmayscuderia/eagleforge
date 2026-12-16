@@ -9,7 +9,7 @@
  * · streaming pass-through (SSE) — no buffering
  */
 import http from 'node:http';
-import { resolveUpstreamKey, scrub, isValidZaiKey, zaiBaseFor } from './key.js';
+import { resolveUpstreamKey, scrub, isValidZaiKey, zaiBaseFor, zaiKnownModels } from './key.js';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787;
 const FIREWORKS_API_KEY = process.env.FIREWORKS_API_KEY ?? '';
@@ -114,7 +114,7 @@ const server = http.createServer(async (req, res) => {
     const action = zai[1];
     const plan = zai[3] ?? 'coding';
     const auth = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
-    const zaiKey = auth?.[1] ?? '';
+    const zaiKey = (auth?.[1] ?? '').trim();
     if (!isValidZaiKey(zaiKey)) {
       json(res, 401, { error: { message: `Add your Z.ai ${plan}-plan key in the Model Access panel (BYOK).` } });
       return;
@@ -143,11 +143,32 @@ const server = http.createServer(async (req, res) => {
       }
       if (Number(body.max_tokens ?? 0) > MAX_TOKENS) body.max_tokens = MAX_TOKENS;
     }
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${zaiKey}` };
     const up = await fetch(base + '/' + action, {
       method: action === 'models' ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${zaiKey}` },
+      headers,
       body: action === 'chat/completions' ? JSON.stringify(body) : undefined,
     });
+    if (action === 'models' && !up.ok) {
+      // Chat-only plans (e.g. Z.ai Coding Plan) do not expose GET /models — verify the key with a 1-token call instead.
+      const ping = await fetch(base + '/chat/completions', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model: plan === 'coding' ? 'glm-4.6' : 'glm-4.5-flash', messages: [{ role: 'user', content: 'ping' }], max_tokens: 1 }),
+      });
+      if (ping.ok) {
+        json(res, 200, {
+          object: 'list',
+          data: zaiKnownModels(plan).map((id) => ({ id })),
+          eagleNote: 'provider catalog endpoint unavailable for this plan — key verified via 1-token test call; list is the known model set',
+        });
+        return;
+      }
+      const pingText = await ping.text();
+      res.writeHead(ping.status === 401 || ping.status === 403 ? 401 : up.status, { 'content-type': 'application/json' });
+      res.end(scrub(pingText));
+      return;
+    }
     const text = await up.text();
     res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
     res.end(text);
