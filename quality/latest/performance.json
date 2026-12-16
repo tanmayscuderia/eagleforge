@@ -1,0 +1,30 @@
+{
+  "status": "measured",
+  "targets": [
+    {
+      "op": "homepage-usable",
+      "budgetMs": 2000
+    },
+    {
+      "op": "slider-delta-live",
+      "budgetMs": 1000
+    },
+    {
+      "op": "workspace-restore",
+      "budgetMs": 500
+    }
+  ],
+  "measurements": [
+    {
+      "op": "homepage-usable",
+      "ms": 903,
+      "budgetMs": 2000
+    },
+    {
+      "op": "slider-delta-live",
+      "ms": 18,
+      "budgetMs": 1000
+    }
+  ],
+  "note": "Live-deployment timings include network latency; local budgets are enforced in CI against the preview build."
+}

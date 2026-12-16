@@ -13,6 +13,7 @@ import {
 } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
+import { QualityLab } from './components/QualityLab';
 import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
@@ -165,8 +166,10 @@ export default function App() {
           layout: { type: 'grid', columns: 12 },
           components: [
             { id: 'wave', type: 'waveform', span: 12, props: { label: file.name }, bindings: { value: { source: 'node', ref: 'node.analyze.output.peaks' } } },
-            { id: 'meta', type: 'badge', span: 6, props: { label: 'Format' }, bindings: { value: { source: 'node', ref: 'node.analyze.output.meta' } } },
-            { id: 'export', type: 'export', span: 6, props: { label: 'Export inspection (JSON)' } },
+            { id: 'duration', type: 'metric', span: 4, props: { label: 'Duration (s)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.analyze.output.meta.durationSec' } } },
+            { id: 'channels', type: 'badge', span: 4, props: { label: 'Channels' }, bindings: { value: { source: 'node', ref: 'node.analyze.output.meta.channels' } } },
+            { id: 'sampleRate', type: 'metric', span: 4, props: { label: 'Sample rate (Hz)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.analyze.output.meta.sampleRate' } } },
+            { id: 'export', type: 'export', span: 12, props: { label: 'Export inspection (JSON)' } },
           ],
         }
       : {
@@ -1171,12 +1174,7 @@ export default function App() {
             </div>
           )}
 
-          {area === 'lab' && (
-            <div className="glass mt-4 p-6">
-              <div className="font-semibold text-ink">Eagle Lab — evaluations</div>
-              <p className="mt-2 text-xs text-muted">Awaiting benchmark — bare model vs context-compiled vs verified Eagle vs adaptive routing. Measured numbers only; never fabricated.</p>
-            </div>
-          )}
+          {area === 'lab' && <QualityLab buildSha={__EAGLEFORGE_BUILD__} />}
         </main>
       </div>
 
@@ -1197,6 +1195,7 @@ export default function App() {
         <button onClick={() => void buildWorkspace()} disabled={busy} className="eagle-btn eagle-btn-primary disabled:opacity-40">
           <IconBolt size={14} /> Build
         </button>
+        <span className="eagle-chip bg-[var(--chip)] text-muted" title={__EAGLEFORGE_BUILD__}>build {__EAGLEFORGE_BUILD__.slice(0, 7)}</span>
       </footer>
     </div>
   );

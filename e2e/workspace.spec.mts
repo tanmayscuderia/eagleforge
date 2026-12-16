@@ -5,6 +5,7 @@
  * Runs against the live deploy (override with E2E_BASE_URL).
  */
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
@@ -204,5 +205,85 @@ test('bento canvas: trust rings, dark hero, collapse override', async ({ page })
   await expect(page.getByText('Execution')).toBeHidden({ timeout: 5_000 });
   await chevron.click();
   await expect(page.getByText('Execution')).toBeVisible({ timeout: 5_000 });
+});
+
+test('PRICING-E2E-004: Lens repair → compliant discount → export gating → model-free restore', async ({ page }) => {
+  const modelCalls: string[] = [];
+  await page.route('**/eagleforge/api/fw/**', (route) => { modelCalls.push(route.request().url()); return route.abort(); });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try sample data' }).click();
+  await page.getByRole('button', { name: 'Build workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  await page.locator('input[type=range]').first().fill('18');
+  await expect(page.getByText('⚠ FAIL').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Export' })).toBeDisabled();
+  // deterministic repair from Lens — the maximum compliant discount
+  await page.getByRole('button', { name: 'Lens' }).click();
+  await expect(page.getByRole('button', { name: /Apply 13\.13% discount/ })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: /Apply 13\.13% discount/ }).click();
+  await page.getByRole('button', { name: 'Canvas' }).click();
+  await expect(page.getByText('VERIFIED').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
+  // restore must bring back the same verified state with ZERO model calls
+  modelCalls.length = 0; // count only post-reload calls (the initial build may attempt composition)
+  await page.reload();
+  await page.getByRole('button', { name: /Enterprise Pricing Studio/ }).first().click();
+  await expect(page.getByText('VERIFIED').first()).toBeVisible({ timeout: 15_000 });
+  expect(modelCalls).toHaveLength(0);
+});
+
+test('ISOLATION-E2E-001: sequential datasets never cross-contaminate the shared query alias', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'deals.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([{ city: 'NYC', pay: 175000 }, { city: 'Miami', pay: 125000 }])),
+  }]);
+  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('NYC').first()).toBeVisible();
+  // the upload input lives on Home — navigate back before the second drop
+  await page.getByRole('button', { name: 'Home' }).click();
+  await page.locator('#file-input').setInputFiles('/Users/tanmaytiwari/Development/eagle-live/fixtures/citadel_roles_sample.csv');
+  await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('NYC')).toHaveCount(0);
+  await expect(page.getByText('Software engineering').first()).toBeVisible();
+});
+
+test('STRESS-E2E-001: rapid slider interaction — export matches the displayed snapshot', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try sample data' }).click();
+  await page.getByRole('button', { name: 'Build workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  const slider = page.locator('input[type=range]').first();
+  for (let i = 0; i < 25; i++) await slider.fill(String((i * 7) % 31));
+  await slider.fill('12');
+  await expect(page.getByText('VERIFIED').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('₹2,41,62,160')).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const scenario = JSON.parse(fs.readFileSync(path, 'utf8'));
+  expect(scenario.verified).toBe(true);
+  expect(scenario.inputs.discount).toBe(12);
+});
+
+test('AUDIO-E2E-001: synthetic WAV → audio studio with correct duration', async ({ page }) => {
+  await page.goto('./');
+  const wav = fs.readFileSync(fileURLToPath(new URL('../fixtures/generated/tone-5s.wav', import.meta.url)));
+  await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
+  await expect(page.getByText('Audio Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Duration (s)')).toBeVisible();
+  await expect(page.locator('.eagle-mono', { hasText: /^5$/ }).first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('VIDEO-E2E-001: synthetic WebM → video inspector duration + thumbnails', async ({ page }) => {
+  await page.goto('./');
+  const webmPath = fileURLToPath(new URL('../fixtures/generated/clip-10s.webm', import.meta.url));
+  if (!fs.existsSync(webmPath)) test.skip(true, 'ffmpeg unavailable at fixture-generation time');
+  await page.locator('#file-input').setInputFiles([{ name: 'clip-10s.webm', mimeType: 'video/webm', buffer: fs.readFileSync(webmPath) }]);
+  await expect(page.getByText('Video Inspector')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('img').first()).toBeVisible({ timeout: 20_000 });
+  expect(await page.locator('img').count()).toBeGreaterThanOrEqual(4);
 });
 

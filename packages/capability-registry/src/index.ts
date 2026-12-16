@@ -30,7 +30,13 @@ function splitCsvLine(line: string): string[] {
 
 function parseCsv(text: string): Record<string, unknown>[] {
   const lines = text.trim().split(/\r?\n/);
-  const header = splitCsvLine(lines[0]);
+  const seen = new Set<string>();
+  const header = splitCsvLine(lines[0]).map((h, i) => {
+    const name = h.trim() || `column_${i + 1}`;
+    const unique = seen.has(name) ? `${name}_col${i + 1}` : name;
+    seen.add(unique);
+    return unique;
+  });
   return lines.slice(1).filter((l) => l.trim()).map((line) => {
     const cells = splitCsvLine(line);
     const row: Record<string, unknown> = {};

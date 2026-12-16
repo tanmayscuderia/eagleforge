@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0",
+  "testedCommit": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+  "deploymentCommit": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+  "deploymentMatchesTested": true,
+  "generatedAt": "2026-12-16T11:10:29.862Z",
+  "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
+  "overallStatus": "pass",
+  "suites": {
+    "unit": {
+      "passed": 79,
+      "failed": 0,
+      "skipped": 0
+    },
+    "integration": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "smoke": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "modelEvaluations": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 6
+    }
+  },
+  "criticalFailures": [],
+  "knownLimitations": [
+    "Legacy binary .doc/.ppt refused",
+    "OCR is English-only and capped at 10 pages",
+    "EML base64 bodies are skipped",
+    "Multi-dataset JOINs not exposed in the planner",
+    "Computer-use runtime not implemented",
+    "Template gallery not built",
+    "Voice uses the browser Speech API",
+    "Export JSON carries inputs + verification, not full outputs"
+  ],
+  "reports": {
+    "summary": "quality/latest/SUMMARY.md",
+    "unit": "quality/latest/unit-results.json",
+    "browser": "quality/latest/browser-results.json",
+    "visual": "quality/latest/visual-results.json",
+    "performance": "quality/latest/performance.json",
+    "modelEvals": "quality/latest/model-evals.json",
+    "security": "quality/latest/security-results.json",
+    "coverage": "quality/coverage-matrix.json",
+    "environment": "quality/latest/environment.json"
+  },
+  "ciRunUrl": null
+}

@@ -10,6 +10,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useEagle } from '../state/store';
 import { maxDiscountAtMargin } from '../lib/workflows';
+import { extractVoicePatches } from '../lib/voiceIntents';
 import { IconWarn } from '../ui/icons';
 import { speak } from '../lib/tts';
 
@@ -212,22 +213,14 @@ const ScreenContext: React.FC = () => {
   );
 };
 
-/** Deterministic intent extraction: "change the discount to 18%" → workspace input patch. */
+/** Deterministic intent extraction (pure logic in lib/voiceIntents.ts) + store dispatch. */
 function applyVoiceIntent(text: string): string | null {
   const st = useEagle.getState();
   if (!st.workspaceSpec) return 'no workspace yet — build one from Home first';
-  const applied: string[] = [];
-  const d = text.match(/discount\D{0,16}(\d{1,2})(?!\d)/i);
-  if (d && 'discount' in st.inputs) {
-    const v = Math.max(0, Math.min(30, Number(d[1])));
-    st.dispatch({ type: 'input.update', key: 'discount', value: v });
-    applied.push(`discount = ${v}%`);
-  }
-  const m = text.match(/(?:margin\s*target|target\s*margin)\D{0,16}(\d{1,3})(?!\d)/i);
-  if (m && 'marginTarget' in st.inputs) {
-    const v = Math.max(0, Math.min(60, Number(m[1])));
-    st.dispatch({ type: 'input.update', key: 'marginTarget', value: v });
-    applied.push(`marginTarget = ${v}%`);
+  const keys = Object.keys(st.inputs);
+  const { patches, applied } = extractVoicePatches(text, keys);
+  for (const patch of patches) {
+    st.dispatch({ type: 'input.update', key: patch.key, value: patch.value });
   }
   if (applied.length) {
     st.requestRecompute();

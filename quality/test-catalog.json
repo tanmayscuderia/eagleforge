@@ -1,0 +1,204 @@
+{
+  "$comment": "Stable test identifiers. Ledgerize FAILS if a browser test title is missing here — IDs cannot drift.",
+  "browser": [
+    {
+      "id": "HOME-E2E-001",
+      "title": "home loads with the studio shell",
+      "priority": "P0"
+    },
+    {
+      "id": "PRICING-E2E-001",
+      "title": "sample data → build → verified pricing studio",
+      "priority": "P0",
+      "expected": {
+        "badge": "VERIFIED",
+        "discount": 12,
+        "grossMargin": 25.97
+      }
+    },
+    {
+      "id": "PRICING-E2E-002",
+      "title": "slider change recomputes and flips the constraint badge",
+      "priority": "P0",
+      "expected": {
+        "discount": 20,
+        "constraintStatus": "failed",
+        "deltaChipVisible": true
+      }
+    },
+    {
+      "id": "PRICING-E2E-003",
+      "title": "session restores after reload without rebuilding",
+      "priority": "P0",
+      "expected": {
+        "restorationRequired": true
+      }
+    },
+    {
+      "id": "PRICING-E2E-004",
+      "title": "lens repair: apply compliant discount, verify export gating, restore without model",
+      "priority": "P0",
+      "expected": {
+        "initialConstraintStatus": "failed",
+        "correctedDiscount": 13.13,
+        "finalConstraintStatus": "passed",
+        "modelCallsDuringRestore": 0
+      }
+    },
+    {
+      "id": "INGEST-E2E-001",
+      "title": "CSV upload → analytics studio grouped by role family",
+      "priority": "P0"
+    },
+    {
+      "id": "INGEST-E2E-002",
+      "title": "XLSX upload → same analytics pipeline as CSV",
+      "priority": "P1"
+    },
+    {
+      "id": "INGEST-E2E-003",
+      "title": "PDF upload → document studio extracts text locally",
+      "priority": "P0"
+    },
+    {
+      "id": "INGEST-E2E-004",
+      "title": "plain TXT upload → document studio (text is a format now)",
+      "priority": "P2"
+    },
+    {
+      "id": "INGEST-E2E-005",
+      "title": "ZIP bundle → inner files routed per format",
+      "priority": "P1"
+    },
+    {
+      "id": "INGEST-E2E-006",
+      "title": "JSON upload → analytics studio",
+      "priority": "P1"
+    },
+    {
+      "id": "INGEST-E2E-007",
+      "title": "PPTX upload → document studio extracts slides",
+      "priority": "P1"
+    },
+    {
+      "id": "INGEST-E2E-008",
+      "title": "EXE upload → honest refusal, no crash",
+      "priority": "P0",
+      "expected": {
+        "status": "refused"
+      }
+    },
+    {
+      "id": "INGEST-E2E-009",
+      "title": "Parquet upload → analytics studio",
+      "priority": "P1"
+    },
+    {
+      "id": "INGEST-E2E-010",
+      "title": "Scanned PDF (image-only) → local OCR extraction",
+      "priority": "P1",
+      "expected": {
+        "ocrPrefix": "[ocr]"
+      }
+    },
+    {
+      "id": "UI-E2E-001",
+      "title": "bento canvas: trust rings, dark hero, collapse override",
+      "priority": "P1"
+    },
+    {
+      "id": "STRESS-E2E-001",
+      "title": "rapid slider interaction — final state consistent + export matches",
+      "priority": "P0",
+      "expected": {
+        "iterations": 25,
+        "sameSnapshot": true
+      }
+    },
+    {
+      "id": "ISOLATION-E2E-001",
+      "title": "two datasets in sequence — restored session shows its own values",
+      "priority": "P0",
+      "expected": {
+        "crossContamination": false
+      }
+    },
+    {
+      "id": "AUDIO-E2E-001",
+      "title": "synthetic WAV → audio studio with correct duration",
+      "priority": "P1",
+      "expected": {
+        "durationSec": 5
+      }
+    },
+    {
+      "id": "VIDEO-E2E-001",
+      "title": "synthetic WebM → video inspector duration + thumbnails",
+      "priority": "P1",
+      "expected": {
+        "durationSec": 10,
+        "thumbnailsAtLeast": 4
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "DEPLOY-SMOKE-001",
+      "title": "deployment version.json matches tested commit",
+      "priority": "P0"
+    },
+    {
+      "id": "DEPLOY-SMOKE-002",
+      "title": "live pricing flow reaches VERIFIED",
+      "priority": "P0"
+    },
+    {
+      "id": "DEPLOY-PERF-001",
+      "title": "homepage usable < 2s (warm)",
+      "priority": "P1",
+      "expected": {
+        "budgetMs": 2000
+      }
+    },
+    {
+      "id": "DEPLOY-PERF-002",
+      "title": "slider→delta latency measured",
+      "priority": "P1",
+      "expected": {
+        "budgetMs": 1000
+      }
+    }
+  ],
+  "model": [
+    {
+      "id": "MODEL-EVAL-A",
+      "title": "bare model composition",
+      "priority": "P1"
+    },
+    {
+      "id": "MODEL-EVAL-B",
+      "title": "structured schema composition",
+      "priority": "P1"
+    },
+    {
+      "id": "MODEL-EVAL-C",
+      "title": "context-retrieval composition",
+      "priority": "P1"
+    },
+    {
+      "id": "MODEL-EVAL-D",
+      "title": "registry+DAG composition",
+      "priority": "P1"
+    },
+    {
+      "id": "MODEL-EVAL-E",
+      "title": "verified composition with repair",
+      "priority": "P1"
+    },
+    {
+      "id": "MODEL-EVAL-F",
+      "title": "adaptive routing with memory",
+      "priority": "P1"
+    }
+  ]
+}

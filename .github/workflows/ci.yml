@@ -2,6 +2,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'quality/**'
+      - 'README.md'
   pull_request:
 jobs:
   ci:
@@ -15,5 +18,28 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r typecheck
-      - run: pnpm --filter @eagle/web test
+      - name: Unit tests (JSON evidence)
+        run: pnpm --filter @eagle/web exec vitest run --reporter=json --outputFile=../../quality/raw/unit-results.json
       - run: pnpm --filter @eagle/web build
+      - name: Browser E2E against local preview (tests THIS commit)
+        env:
+          E2E_LOCAL: '1'
+          E2E_BASE_URL: http://127.0.0.1:4173/eagleforge/
+          E2E_TARGET: local-preview
+          CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter @eagle/web exec playwright install --with-deps chromium && pnpm --filter @eagle/web exec playwright test
+      - name: Assemble quality ledger
+        if: always()
+        env:
+          CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/quality/report.mjs
+      - name: Upload evidence bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-evidence-${{ github.sha }}
+          path: |
+            quality/latest
+            quality/coverage-matrix.json
+            apps/web/test-results
+          if-no-files-found: ignore

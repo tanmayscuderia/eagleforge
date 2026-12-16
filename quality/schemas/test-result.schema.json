@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EagleTestResult",
+  "type": "object",
+  "required": ["testId", "category", "title", "status", "commitSha", "startedAt"],
+  "properties": {
+    "testId": { "type": "string", "pattern": "^[A-Z]+-[A-Z0-9]+-[0-9]+$" },
+    "category": { "type": "string" },
+    "title": { "type": "string" },
+    "priority": { "type": "string", "enum": ["P0", "P1", "P2"] },
+    "status": { "type": "string", "enum": ["passed", "failed", "skipped", "blocked", "not-run"] },
+    "expected": {},
+    "actual": {},
+    "commitSha": { "type": "string" },
+    "environment": { "type": "string" },
+    "durationMs": { "type": ["number", "null"] },
+    "modelCalls": { "type": ["number", "null"] },
+    "screenshotRefs": { "type": "array", "items": { "type": "string" } },
+    "executionReceiptRefs": { "type": "array", "items": { "type": "string" } },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "startedAt": { "type": "string" },
+    "completedAt": { "type": "string" }
+  }
+}

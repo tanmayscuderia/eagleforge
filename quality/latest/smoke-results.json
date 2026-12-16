@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0",
+  "records": [
+    {
+      "testId": "DEPLOY-SMOKE-001",
+      "category": "live-smoke",
+      "title": "deployment version.json matches tested commit",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T11:07:31.007Z",
+      "completedAt": "2026-12-16T11:07:31.007Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "actual": {
+        "deployed": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+        "tested": "9ef0f17cbe65634e0363fff1904e9ab008763c6d"
+      },
+      "durationMs": 903,
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-PERF-001",
+      "category": "live-smoke",
+      "title": "homepage usable < 2s (warm)",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T11:07:31.007Z",
+      "completedAt": "2026-12-16T11:07:31.007Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "actual": {
+        "ms": 903,
+        "heroSeen": true
+      },
+      "durationMs": 903,
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-SMOKE-002",
+      "category": "live-smoke",
+      "title": "live pricing flow reaches VERIFIED",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T11:07:31.511Z",
+      "completedAt": "2026-12-16T11:07:31.511Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "actual": {
+        "ms": 504
+      },
+      "durationMs": 504,
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-PERF-002",
+      "category": "live-smoke",
+      "title": "slider→delta latency measured",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T11:07:31.529Z",
+      "completedAt": "2026-12-16T11:07:31.529Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "actual": {
+        "ms": 18,
+        "budgetMs": 1000
+      },
+      "durationMs": 18,
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment"
+    }
+  ]
+}

@@ -12,3 +12,4 @@ tests/
 test-results/
 playwright-report/
 e2e/.tmp/
+quality/raw/

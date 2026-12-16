@@ -21,9 +21,21 @@ function stats(pages: DocPage[]): { pages: number; words: number; chars: number 
 
 /** Extract per-page text from a PDF with pdf.js (worker served as a Vite asset). */
 export async function extractPdfText(file: Blob): Promise<DocExtract> {
-  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const node = typeof document === 'undefined';
+  const workerUrl = node ? '' : (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  const pdfjs = (await import(node
+    ? 'pdfjs-dist/legacy/build/pdf.mjs'
+    : 'pdfjs-dist')) as typeof import('pdfjs-dist');
+  if (node) {
+    // Node/vitest: fake worker resolves the sibling worker module by absolute path
+    try {
+      const { createRequire } = await import('node:module');
+      const req = createRequire(import.meta.url);
+      pdfjs.GlobalWorkerOptions.workerSrc = req.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
+    } catch { /* fall through — extraction may still work inline */ }
+  } else {
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  }
   const data = await file.arrayBuffer();
   const doc = await pdfjs.getDocument({ data }).promise;
   const pages: DocPage[] = [];
