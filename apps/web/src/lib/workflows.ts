@@ -9,7 +9,7 @@
  * validationPlan}; a labeled deterministic fallback covers model-less mode.
  */
 import { PRICING_FIXTURE_CSV as fixtureCsv } from './pricingFixture';
-import type { ExecutionPlan, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, ModelRequest, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
 import { profileTable, type TableMeta } from '@eagle/capability-registry';
 import { routerConfig } from '../state/store';
 
@@ -182,7 +182,7 @@ export async function modelComposition(
         },
         { role: 'user', content: `Objective: ${objective}\n\nCapabilities:\n${capabilities.join('\n')}\n\nData profile: ${profileSummary}` },
       ],
-      { jsonSchemaHint: true, purpose: 'compose_ui' },
+      { jsonSchemaHint: true, purpose: 'compose_ui', signal: AbortSignal.timeout(120_000) },
     );
     const c = outcome.data;
     if (c?.plan?.nodes?.length && c.workspace?.components?.length) {
@@ -435,35 +435,45 @@ export async function fileToDownscaledDataUrl(file: File, max = 1024, quality = 
 export async function describeImage(dataUrl: string, prompt?: string): Promise<{ bullets: string[]; servedModel: string | null; modelLatencyMs?: number }> {
   const { routed } = await import('@eagle/intelligence-router');
   const t0 = performance.now();
-  try {
-    const outcome = await routed<{ bullets?: string[]; description?: string }>(
-      routerConfig, // full config: apiBase + provider + pin + key
-      { taskType: 'describe_image', complexity: 'high', requiresVision: true, requiresTools: false, inputTokenBudget: 1600, outputTokenBudget: 400, sessionId: 'eagleforge' },
-      [{ role: 'user', content: [
-          { type: 'image_url', image_url: { url: dataUrl } },
-          { type: 'text', text: prompt ?? 'Describe this image or document in exactly 3 short bullets. If it is a document, capture issuer, amounts and dates.' },
-        ] }],
-      { purpose: 'describe_image' },
-    );
-    // routed() returns the raw content string unless jsonSchemaHint is set —
-    // parse it ourselves: JSON {bullets}, JSON {description}, or plain lines.
-    const rawOut: unknown = outcome.data;
-    const raw = typeof rawOut === 'string' ? rawOut : '';
-    let bullets: string[] = [];
-    const asObj = typeof rawOut === 'object' && rawOut ? (rawOut as { bullets?: string[]; description?: string }) : null;
-    if (asObj?.bullets?.length) bullets = asObj.bullets;
-    else if (asObj?.description) bullets = [asObj.description];
-    else if (raw) {
+  const messages = [{ role: 'user' as const, content: [
+    { type: 'image_url', image_url: { url: dataUrl } },
+    { type: 'text', text: prompt ?? 'Describe this image or document in exactly 3 short bullets. If it is a document, capture issuer, amounts and dates.' },
+  ] }];
+  const req: ModelRequest = { taskType: 'describe_image', complexity: 'high', requiresVision: true, requiresTools: false, inputTokenBudget: 1600, outputTokenBudget: 400, sessionId: 'eagleforge' };
+  const parse = (raw: unknown): string[] => {
+    if (typeof raw === 'string') {
       try {
         const j = JSON.parse(raw) as { bullets?: string[]; description?: string };
-        bullets = j?.bullets?.length ? j.bullets : j?.description ? [j.description] : [];
-      } catch {
-        bullets = (raw as string)
-          .split('\n')
-          .map((l: string) => l.replace(/^[-•*\d.\s]+/, '').trim())
-          .filter((l: string) => l.length > 8)
-          .slice(0, 4);
-      }
+        if (j?.bullets?.length) return j.bullets;
+        if (j?.description) return [j.description];
+      } catch { /* plain text below */ }
+      return raw
+        .split('\n')
+        .map((l: string) => l.replace(/^[-•*\d.\s]+/, '').trim())
+        .filter((l: string) => l.length > 8)
+        .slice(0, 4);
+    }
+    const o = raw as { bullets?: string[]; description?: string };
+    return o?.bullets?.length ? o.bullets : o?.description ? [o.description] : [];
+  };
+  const attempt = async (override?: string, timeoutMs = 45_000) => {
+    const cfg = override ? { ...routerConfig, modelOverride: override } : routerConfig;
+    return routed<{ bullets?: string[]; description?: string }>(
+      cfg, req, [{ role: 'user', content: [
+        { type: 'image_url', image_url: { url: dataUrl } },
+        { type: 'text', text: prompt ?? 'Describe this image or document in exactly 3 short bullets. If it is a document, capture issuer, amounts and dates.' },
+      ] }],
+      { purpose: 'describe_image', signal: AbortSignal.timeout(timeoutMs) },
+    );
+  };
+  try {
+    let outcome = await attempt();
+    let bullets = parse(outcome.data);
+    if (!bullets.length) {
+      // retry once on the fast flash lane — vision latency varies per provider load
+      const fast = String(routerConfig.provider).startsWith('zai') ? 'glm-5.3-flash' : 'glm-5p3-flash';
+      outcome = await attempt(fast, 45_000);
+      bullets = parse(outcome.data);
     }
     return { bullets, servedModel: outcome.servedModel, modelLatencyMs: Math.round(performance.now() - t0) };
   } catch {
