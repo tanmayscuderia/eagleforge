@@ -14,6 +14,10 @@ export interface RouterConfig {
   /** Optional direct base override (server-side use / tests). */
   fireworksBase?: string;
   fireworksKey?: string;
+  /** Active BYOK slot — selects the proxy endpoint (fw / zai?plan=…). */
+  provider?: 'fireworks' | 'nexus' | 'zai-coding' | 'zai-api' | 'server';
+  /** User-pinned model (Model Access hub). Overrides lane routing. */
+  modelOverride?: string;
   /** BYOK — forwarded as provider headers by apps/api. */
   anthropicKey?: string;
   openaiKey?: string;
@@ -21,7 +25,8 @@ export interface RouterConfig {
 }
 
 /** Route policies per spec §11 — deterministic, cheap, explainable. */
-export function decide(req: ModelRequest): RouteDecision {
+export function decide(req: ModelRequest, pinnedModel?: string): RouteDecision {
+  if (pinnedModel) return { model: pinnedModel, lane: 'user', reason: 'user-pinned model (Model Access hub)' };
   if (req.complexity === 'high' || req.taskType === 'verify_semantic' || req.taskType === 'repair') {
     return { model: 'auto', lane: 'verification', reason: 'high complexity / verification lane → Nexus Auto escalation' };
   }
@@ -44,13 +49,18 @@ export async function chat<T = { text: string }>(
   opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string } = {},
 ): Promise<ModelOutcome<T>> {
   const started = performance.now();
-  const base = cfg.fireworksBase ?? `${cfg.apiBase}/fw`;
+  const provider = cfg.provider ?? 'fireworks';
+  const endpoint = provider === 'zai-coding'
+    ? `${cfg.apiBase}/zai/v1/chat/completions?plan=coding`
+    : provider === 'zai-api'
+      ? `${cfg.apiBase}/zai/v1/chat/completions?plan=api`
+      : `${cfg.fireworksBase ?? `${cfg.apiBase}/fw`}/v1/chat/completions`;
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (cfg.fireworksKey) headers['authorization'] = `Bearer ${cfg.fireworksKey}`;
   if (cfg.anthropicKey) headers['x-anthropic-api-key'] = cfg.anthropicKey;
   if (cfg.openaiKey) headers['x-openai-api-key'] = cfg.openaiKey;
 
-  const res = await fetch(`${base}/v1/chat/completions`, {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers,
     signal: opts.signal,
@@ -82,6 +92,7 @@ export async function chat<T = { text: string }>(
   return {
     data: data as T,
     servedModel: json.model ?? decision.model,
+    servedProvider: provider,
     latencyMs: Math.round(performance.now() - started),
     usage: json.usage
       ? { inputTokens: json.usage.prompt_tokens ?? 0, outputTokens: json.usage.completion_tokens ?? 0 }

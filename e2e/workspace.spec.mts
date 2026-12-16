@@ -329,21 +329,46 @@ test('OBJECTIVE-E2E-001: objective shapes the deterministic analytics (pie + avg
   await expect(page.locator('svg[class*="rotate-90"]').first()).toBeVisible();
 });
 
-test('BYOK-E2E-001: key stored encrypted, probe flips chip, redaction, removal', async ({ page }) => {
+test('BYOK-E2E-001: hub slot live via /fw/v1/models catalog, key encrypted at rest, removal clears vault', async ({ page }) => {
+  await page.route('**/eagleforge/api/fw/v1/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'accounts/fireworks/models/kimi-k2-instruct' }, { id: 'accounts/fireworks/models/glm-4p6' }] }) }));
   await page.goto('./');
-  await page.route('**/eagleforge/api/fw/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: '{}' } }], model: 'glm-5p3-flash', usage: { total_tokens: 1 } }) }));
   await page.getByRole('button', { name: /deterministic mode|models not probed|open-weight models/ }).click();
-  await page.locator('input[type=password]').fill('fw_e2e_test_key_0123456789abcdef');
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Connect' }).click();
+  await page.locator('#hub-provider').selectOption('fireworks');
+  await page.locator('#hub-key').fill('fw_e2e_test_key_0123456789abcdef');
+  await page.locator('#hub-remember').check();
+  await page.locator('#hub-connect').click();
+  await expect(page.locator('#model-hub')).toContainText('models loaded: 2');
   await expect(page.getByText('open-weight models live')).toBeVisible({ timeout: 15_000 });
   // 'remember' stores ONLY AES-GCM ciphertext in localStorage (never plaintext)
-  const enc = await page.evaluate(() => localStorage.getItem('eagleforge.fwkey.enc') ?? '');
+  const enc = await page.evaluate(() => localStorage.getItem('eagleforge.keys.enc') ?? '');
   expect(enc).not.toContain('fw_e2e_test_key');
   expect(enc.length).toBeGreaterThan(50);
-  expect(await page.evaluate(() => sessionStorage.getItem('eagleforge.fwkey'))).not.toBeNull(); // session copy is the documented design
-  await page.getByRole('button', { name: 'Remove' }).click();
-  expect(await page.evaluate(() => localStorage.getItem('eagleforge.fwkey.enc'))).toBeNull();
-  expect(await page.evaluate(() => sessionStorage.getItem('eagleforge.fwkey'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('eagleforge.keys.session'))).not.toBeNull(); // session copy is the documented design
+  // pin a model from the catalog → chip reflects pinned routing
+  await page.locator('.hub-model', { hasText: 'kimi-k2-instruct' }).click();
+  await expect(page.getByText(/pinned · accounts\/fireworks\/models\/kimi-k2-instruct/)).toBeVisible();
+  // remove the slot → vault + session cleared, back to server fallback
+  await page.getByTitle('Remove Fireworks key').click();
+  await expect(page.getByText('back to deterministic/server mode')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('eagleforge.keys.enc'))).toBeNull();
+  const session = JSON.parse((await page.evaluate(() => sessionStorage.getItem('eagleforge.keys.session'))) ?? '{}');
+  expect(session.fireworks ?? null).toBeNull();
+});
+
+test('BYOK-HUB-E2E-001: z.ai Coding Plan slot — plan badge, glm catalog, pin model, routing chip', async ({ page }) => {
+  await page.route('**/eagleforge/api/zai/v1/models**', (route) => {
+    const plan = route.request().url().includes('plan=api') ? 'api' : 'coding';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: plan === 'coding' ? 'glm-4.6' : 'glm-4.5-air' }] }) });
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: /deterministic mode|models not probed|open-weight models/ }).click();
+  await page.locator('#hub-provider').selectOption('zai-coding');
+  await expect(page.locator('#hub-connect')).toContainText('Coding Plan');
+  await page.locator('#hub-key').fill('abcd1234efgh5678.secret.part-09');
+  await page.locator('#hub-connect').click();
+  await expect(page.locator('#model-hub')).toContainText('models loaded: 1');
+  await page.locator('.hub-model', { hasText: 'glm-4.6' }).click();
+  await expect(page.getByText(/pinned · glm-4\.6/)).toBeVisible();
+  await expect(page.locator('header')).toContainText('zai-coding');
 });
 

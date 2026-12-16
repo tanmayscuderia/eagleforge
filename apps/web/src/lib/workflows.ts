@@ -159,8 +159,9 @@ export async function modelComposition(
   objective: string,
   capabilities: string[],
   profileSummary: string,
-): Promise<{ composition: { plan: ExecutionPlan; workspace: WorkspaceSpec } | null; servedModel: string | null }> {
+): Promise<{ composition: { plan: ExecutionPlan; workspace: WorkspaceSpec } | null; servedModel: string | null; modelLatencyMs?: number }> {
   const { routed } = await import('@eagle/intelligence-router');
+  const t0 = performance.now();
   try {
     const outcome = await routed<{
       intent?: unknown;
@@ -185,9 +186,9 @@ export async function modelComposition(
     );
     const c = outcome.data;
     if (c?.plan?.nodes?.length && c.workspace?.components?.length) {
-      return { composition: { plan: c.plan, workspace: c.workspace }, servedModel: outcome.servedModel };
+      return { composition: { plan: c.plan, workspace: c.workspace }, servedModel: outcome.servedModel, modelLatencyMs: Math.round(performance.now() - t0) };
     }
-    return { composition: null, servedModel: outcome.servedModel };
+    return { composition: null, servedModel: outcome.servedModel, modelLatencyMs: Math.round(performance.now() - t0) };
   } catch {
     return { composition: null, servedModel: null };
   }

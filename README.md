@@ -50,6 +50,12 @@ delta chips. Sliders recompute instantly with no model call; the rule-check
 verifies; export the verified scenario. A different dataset → a different
 app, same runtime.
 
+The **Model Access hub** (header chip) is the BYOK control room: four provider
+slots — Fireworks platform, Nexus account, Z.ai **Coding Plan**, Z.ai **API
+Plan** — each with a live model catalog fetched through the hardened proxy,
+pin-one-model or deterministic-lane routing, and keys that never leave this
+browser (session memory, or AES-GCM device-key encryption when remembered).
+
 ## Status
 
 - 16 registered capabilities (data · SQL · documents + OCR · media · Eagle-engine remote)

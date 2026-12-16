@@ -48,3 +48,9 @@ SQL, compute and image processing. It is NOT true for model inference (text
 context is sent to Fireworks) or Lens voice recognition (may use a
 browser-vendor service depending on browser). Mortar document processing runs
 on our gateway when configured — labeled as remote, never as local.
+
+### Multi-slot key vault (Model Access Hub)
+
+- Each provider slot (Fireworks, Nexus, Z.ai Coding, Z.ai API) is stored separately: plaintext ONLY in sessionStorage for the tab lifetime; the encrypted blob in localStorage covers all remembered slots as one AES-GCM payload keyed by a non-extractable WebCrypto key in IndexedDB.
+- Threat model: defeats casual localStorage copying and XSS dump-and-exfiltrate of persisted keys; NOT a defense against full device or browser-profile compromise. The session map remains readable by same-tab script by design.
+- Proxy surface: GET /fw/v1/models (client key or server key), GET/POST /zai/v1/models|chat/completions?plan=coding|api (client id.secret key required, validated server-side, glm-* allowlist, same token bucket + 256 KB body cap). Provider keys are never logged; fw_ patterns are scrubbed from error passthroughs.

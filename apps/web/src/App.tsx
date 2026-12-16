@@ -13,8 +13,10 @@ import {
 } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
-import { saveKey, loadKey, clearKey } from './lib/secureKey';
+import { loadProviderKeys } from './lib/secureKey';
 import { QualityLab } from './components/QualityLab';
+import { ModelAccessHub } from './components/ModelAccessHub';
+import { loadSettings, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
@@ -78,10 +80,8 @@ export default function App() {
   const [sessions, setSessions] = useState<StoredSession[]>([]);
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
   const [keyPanel, setKeyPanel] = useState(false);
-  const [keyInput, setKeyInput] = useState('');
-  const [keyRemember, setKeyRemember] = useState(false);
-  const [keyBusy, setKeyBusy] = useState(false);
-  const [keyMsg, setKeyMsg] = useState<string | null>(null);
+  const lastModelCall = useRef<Array<{ purpose: string; model: string; latencyMs?: number }> | null>(null);
+  const [modelSettingsUi, setModelSettingsUi] = useState<ModelSettings>(() => loadSettings());
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>(() => (localStorage.getItem('eagleforge.theme') as 'light' | 'dark' | 'auto') || 'auto');
   useEffect(() => {
     const apply = () => {
@@ -125,11 +125,19 @@ export default function App() {
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
   useEffect(() => {
-    void loadKey().then((k) => {
-      if (!k) return;
-      setByokKey(k);
-      void probeModel(routerConfig.apiBase, k).then((r) => setModelStatus(r === 'available' ? 'available' : 'unavailable'));
-    });
+    void (async () => {
+      const keys = await loadProviderKeys();
+      const settings = loadSettings();
+      const key = keys[settings.activeSlot];
+      setByokKey(key);
+      routerConfig.provider = settings.activeSlot;
+      routerConfig.modelOverride = settings.mode === 'pinned' ? settings.pinnedModel : undefined;
+      setModelSettingsUi(settings);
+      if (key) {
+        const r = await probeModel(routerConfig.apiBase, key);
+        setModelStatus(r === 'available' ? 'available' : 'unavailable');
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -458,7 +466,7 @@ export default function App() {
       addLog('⏳ stale run discarded (inputs changed mid-run) — previous results preserved');
       return null;
     }
-    const verifiedReceipt: ExecutionReceipt = { ...receipt, businessVerified: businessVerification === 'passed', businessVerification };
+    const verifiedReceipt: ExecutionReceipt = { ...receipt, businessVerified: businessVerification === 'passed', businessVerification, modelCalls: lastModelCall.current ?? [] };
     setReceipt(verifiedReceipt);
     const badge = verificationBadge(finalSnap);
     addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · ${badge.label} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
@@ -485,7 +493,8 @@ export default function App() {
       const capLines = caps.map((c) => `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`);
       const profileSummary = `table with ${rows.length} rows; columns: ${Object.keys(rows[0]).join(', ')}`;
       const shape = detectShape(profileTable(rows));
-      const { composition, servedModel } = await modelComposition(objectiveTextFor(compiled), capLines, profileSummary);
+      const { composition, servedModel, modelLatencyMs } = await modelComposition(objectiveTextFor(compiled), capLines, profileSummary);
+      lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
 
       revisionRef.current += 1;
       let plan: ExecutionPlan;
@@ -954,18 +963,6 @@ export default function App() {
     return h < 5 ? 'Late night —' : h < 12 ? 'Good morning —' : h < 18 ? 'Good afternoon —' : 'Good evening —';
   })();
 
-  const connectKey = async () => {
-    const key = keyInput.trim();
-    if (!/^fw_[A-Za-z0-9_-]{20,}$/.test(key)) { setKeyMsg('that does not look like a Fireworks key (starts with fw_)'); return; }
-    setKeyBusy(true);
-    await saveKey(key, keyRemember);
-    setByokKey(key);
-    const r = await probeModel(routerConfig.apiBase, key);
-    setModelStatus(r === 'available' ? 'available' : 'unavailable');
-    setKeyMsg(r === 'available' ? 'connected — composition now uses your key (still: files stay local)' : r === 'rejected' ? 'key rejected by Fireworks — check it and try again' : 'could not reach the inference endpoint');
-    setKeyBusy(false);
-  };
-
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const dismissSuggestion = (id: string) => setDismissed((prev) => new Set(prev).add(id));
   const suggestions = (() => {
@@ -1044,6 +1041,9 @@ export default function App() {
           >
             {modelStatus === 'available' ? 'open-weight models live' : modelStatus === 'unavailable' ? 'deterministic mode' : 'models not probed'}
           </button>
+          <span className="eagle-chip bg-[var(--chip)] text-muted">
+            {modelSettingsUi.mode === 'pinned' ? `pinned · ${modelSettingsUi.pinnedModel}` : 'routing · auto'} · {modelSettingsUi.activeSlot}
+          </span>
           <button
             className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
             title="Cycle theme: auto (follows system) → dark → light"
@@ -1055,27 +1055,20 @@ export default function App() {
         </div>
       </header>
 
-      {keyPanel && (
-        <div className="absolute right-4 top-16 z-50 eagle-panel w-80 p-4">
-          <div className="eagle-label">Model access — bring your own key</div>
-          <input
-            type="password"
-            value={keyInput}
-            onChange={(e) => setKeyInput(e.target.value)}
-            placeholder="fw_…"
-            className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-ink outline-none"
-          />
-          <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
-            <input type="checkbox" checked={keyRemember} onChange={(e) => setKeyRemember(e.target.checked)} />
-            remember on this device (encrypted)
-          </label>
-          <div className="mt-2 flex items-center gap-2">
-            <button className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs" disabled={keyBusy || !keyInput.trim()} onClick={() => void connectKey()}>Connect</button>
-            <button className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs" onClick={() => { clearKey(); setByokKey(undefined); setModelStatus('unknown'); setKeyMsg('key removed — deterministic mode'); }}>Remove</button>
-          </div>
-          {keyMsg && <div className="mt-2 text-xs text-muted">{keyMsg}</div>}
-          <p className="mt-2 text-[11px] text-muted">Stored in this browser only — session memory, or encrypted with a device key when 'remember' is on. Sent as a bearer header to our proxy; never logged, never in exports or the ledger.</p>
-        </div>
+{keyPanel && (
+        <ModelAccessHub
+          apiBase={routerConfig.apiBase}
+          buildSha={__EAGLEFORGE_BUILD__}
+          onClose={() => setKeyPanel(false)}
+          onApply={(slot: ProviderSlot, key: string | undefined, ms: ModelSettings) => {
+            setByokKey(key);
+            routerConfig.provider = slot;
+            routerConfig.modelOverride = ms.mode === 'pinned' ? ms.pinnedModel : undefined;
+            setModelSettingsUi(ms);
+            setModelStatus(key ? 'available' : 'unknown');
+            addLog(`model access: ${ms.mode === 'pinned' ? `${ms.pinnedModel} (pinned)` : 'auto routing'} via ${slot}${key ? '' : ' — server fallback'}`);
+          }}
+        />
       )}
 
       <div className="flex flex-1 gap-4 min-h-0">

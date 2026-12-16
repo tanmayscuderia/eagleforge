@@ -22,4 +22,18 @@ function scrub(text) {
   return String(text ?? '').replace(/fw_[A-Za-z0-9_-]{8,}/g, 'fw_[redacted]');
 }
 
-module.exports = { resolveUpstreamKey, scrub, isValidClientKey };
+const ZAI_KEY_RE = /^[A-Za-z0-9]{8,64}\.[A-Za-z0-9._-]{8,64}$/;
+const ZAI_BASES = {
+  coding: 'https://api.z.ai/api/coding/paas/v4',
+  api: 'https://api.z.ai/api/paas/v4',
+};
+
+function isValidZaiKey(key) {
+  return ZAI_KEY_RE.test(String(key ?? ''));
+}
+
+function zaiBaseFor(plan) {
+  return ZAI_BASES[plan] ?? null;
+}
+
+export { resolveUpstreamKey, scrub, isValidClientKey, isValidZaiKey, zaiBaseFor };

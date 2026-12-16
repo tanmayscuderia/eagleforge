@@ -1,18 +1,20 @@
 /**
- * BYOK key storage — carefully.
+ * BYOK key vault — carefully.
  *
- * Default: sessionStorage (memory for the tab lifetime; cleared on close).
- * Optional 'remember': AES-GCM ciphertext in localStorage, encrypted with a
- * NON-EXTRACTABLE CryptoKey persisted in IndexedDB. The key material never
- * leaves the device and cannot be read out via JS; this defeats casual
- * copying of localStorage, not full device compromise (documented in
- * docs/SECURITY.md). Keys never enter snapshots, exports, logs or the ledger.
+ * Session map: plaintext values in sessionStorage (tab lifetime).
+ * Remembered: the whole slot map encrypted (AES-GCM) in localStorage with a
+ * NON-EXTRACTABLE device CryptoKey persisted in IndexedDB. Defeats casual
+ * copying of localStorage; not a defense against full device compromise.
+ * Keys never enter snapshots, exports, logs or the quality ledger.
  */
-const SS = 'eagleforge.fwkey';
-const LS = 'eagleforge.fwkey.enc';
+import type { ProviderSlot } from './modelAccess';
+
+const SS = 'eagleforge.keys.session';
+const LS = 'eagleforge.keys.enc';
 const DB = 'eagleforge-keys';
 const STORE = 'keys';
 const KEY_ID = 'device-aes';
+type Slots = Partial<Record<ProviderSlot, string>>;
 
 function idb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -22,7 +24,6 @@ function idb(): Promise<IDBDatabase> {
     req.onerror = () => reject(req.error);
   });
 }
-
 async function idbPut(id: string, value: CryptoKey): Promise<void> {
   const db = await idb();
   await new Promise<void>((resolve, reject) => {
@@ -32,7 +33,6 @@ async function idbPut(id: string, value: CryptoKey): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
 }
-
 async function idbGet(id: string): Promise<CryptoKey | null> {
   const db = await idb();
   return new Promise((resolve, reject) => {
@@ -42,7 +42,6 @@ async function idbGet(id: string): Promise<CryptoKey | null> {
     req.onerror = () => reject(req.error);
   });
 }
-
 async function deviceKey(): Promise<CryptoKey> {
   const existing = await idbGet(KEY_ID);
   if (existing) return existing;
@@ -50,41 +49,61 @@ async function deviceKey(): Promise<CryptoKey> {
   await idbPut(KEY_ID, key);
   return key;
 }
-
-export async function saveKey(key: string, remember: boolean): Promise<void> {
-  sessionStorage.setItem(SS, key);
-  localStorage.removeItem(LS);
-  if (remember) {
-    const k = await deviceKey();
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(key));
-    localStorage.setItem(LS, JSON.stringify({ iv: Array.from(iv), ct: Array.from(new Uint8Array(ct)) }));
-  }
+function readSession(): Slots {
+  try { return JSON.parse(sessionStorage.getItem(SS) ?? '{}') as Slots; } catch { return {}; }
 }
-
-export async function loadKey(): Promise<string | null> {
-  const session = sessionStorage.getItem(SS);
-  if (session) return session;
+function writeSession(map: Slots): void {
+  sessionStorage.setItem(SS, JSON.stringify(map));
+}
+async function readRemembered(): Promise<Slots> {
   const enc = localStorage.getItem(LS);
-  if (!enc) return null;
+  if (!enc) return {};
   try {
     const { iv, ct } = JSON.parse(enc) as { iv: number[]; ct: number[] };
     const k = await deviceKey();
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(iv) }, k, new Uint8Array(ct));
-    const key = new TextDecoder().decode(pt);
-    sessionStorage.setItem(SS, key); // promote to session for this tab
-    return key;
+    return JSON.parse(new TextDecoder().decode(pt)) as Slots;
   } catch {
     localStorage.removeItem(LS); // undecryptable (device key rotated) — treat as gone
-    return null;
+    return {};
+  }
+}
+async function writeRemembered(map: Slots): Promise<void> {
+  if (!Object.keys(map).length) { localStorage.removeItem(LS); return; }
+  const k = await deviceKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(map)));
+  localStorage.setItem(LS, JSON.stringify({ iv: Array.from(iv), ct: Array.from(new Uint8Array(ct)) }));
+}
+
+export async function saveProviderKey(slot: ProviderSlot, key: string, remember: boolean): Promise<void> {
+  const session = readSession();
+  session[slot] = key;
+  writeSession(session);
+  if (remember) {
+    const remembered = await readRemembered();
+    remembered[slot] = key;
+    await writeRemembered(remembered);
   }
 }
 
-export function clearKey(): void {
-  sessionStorage.removeItem(SS);
-  localStorage.removeItem(LS);
+export async function loadProviderKeys(): Promise<Partial<Record<ProviderSlot, string>>> {
+  const session = readSession();
+  const remembered = await readRemembered();
+  return { ...remembered, ...session };
 }
 
-export function hasRememberedKey(): boolean {
+export async function clearProviderKey(slot: ProviderSlot): Promise<void> {
+  const session = readSession();
+  delete session[slot];
+  writeSession(session);
+  const remembered = await readRemembered();
+  if (slot in remembered) {
+    delete remembered[slot];
+    await writeRemembered(remembered);
+  }
+}
+
+export function hasRememberedKeys(): boolean {
   return !!localStorage.getItem(LS);
 }

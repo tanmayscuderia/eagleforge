@@ -235,6 +235,8 @@ export interface WorldState {
   observations: Observation[];
   artifacts: ArtifactRef[];
   availableCapabilities: string[];
+  /** Active model-access selection (BYOK hub) — destination metadata only. */
+  model?: { slot: string; mode: 'auto' | 'pinned'; model?: string };
   activeRuns: Array<{ runId: string; planId: string }>;
   permissions: string[];
   workspaceSpec?: WorkspaceSpec;
@@ -275,7 +277,7 @@ export interface ModelRequest {
 
 export interface RouteDecision {
   model: string;
-  lane: 'fast' | 'verification';
+  lane: 'fast' | 'verification' | 'user';
   reason: string;
 }
 
@@ -283,6 +285,7 @@ export interface RouteDecision {
 export interface ModelOutcome<T = unknown> {
   data: T;
   servedModel: string;
+  servedProvider?: string;
   latencyMs: number;
   usage?: { inputTokens: number; outputTokens: number };
 }
