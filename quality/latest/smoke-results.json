@@ -7,18 +7,32 @@
       "title": "deployment version.json matches tested commit",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:31:14.980Z",
-      "completedAt": "2026-12-16T11:31:14.980Z",
+      "startedAt": "2026-12-16T21:57:48.240Z",
+      "completedAt": "2026-12-16T21:57:48.240Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "deployed": "c578ee48fd74f9e5b5f076b7bb1dd51c76d9b2c3",
-        "tested": "c578ee48fd74f9e5b5f076b7bb1dd51c76d9b2c3"
+        "deployed": "0f061cb6acf8c8995198d9505478b85d797ab03c",
+        "tested": "0f061cb6acf8c8995198d9505478b85d797ab03c"
       },
-      "durationMs": 493,
-      "commitSha": "c578ee48fd74f9e5b5f076b7bb1dd51c76d9b2c3",
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-SMOKE-006",
+      "category": "live-smoke",
+      "title": "pitch home is live (outcome hero, proof montage)",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T21:57:48.271Z",
+      "completedAt": "2026-12-16T21:57:48.271Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
       "environment": "live-deployment"
     },
     {
@@ -27,18 +41,51 @@
       "title": "homepage usable < 2s (warm)",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:31:14.980Z",
-      "completedAt": "2026-12-16T11:31:14.980Z",
+      "startedAt": "2026-12-16T21:57:48.271Z",
+      "completedAt": "2026-12-16T21:57:48.271Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 493,
+        "ms": 456,
         "heroSeen": true
       },
-      "durationMs": 493,
-      "commitSha": "c578ee48fd74f9e5b5f076b7bb1dd51c76d9b2c3",
+      "durationMs": 456,
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-SMOKE-007",
+      "category": "live-smoke",
+      "title": "AI pill present + nav is the 4-area journey",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T21:57:48.282Z",
+      "completedAt": "2026-12-16T21:57:48.282Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-SMOKE-003",
+      "category": "live-smoke",
+      "title": "model hub rejects a fake key honestly (proxy → provider)",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T21:57:54.545Z",
+      "completedAt": "2026-12-16T21:57:54.545Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "actual": {
+        "pill": "✦ AI · off — add a key"
+      },
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
       "environment": "live-deployment"
     },
     {
@@ -47,17 +94,54 @@
       "title": "live pricing flow reaches VERIFIED",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:31:15.359Z",
-      "completedAt": "2026-12-16T11:31:15.359Z",
+      "startedAt": "2026-12-16T21:57:54.784Z",
+      "completedAt": "2026-12-16T21:57:54.784Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 379
+        "ms": 160
       },
-      "durationMs": 379,
-      "commitSha": "c578ee48fd74f9e5b5f076b7bb1dd51c76d9b2c3",
+      "durationMs": 160,
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-SMOKE-005",
+      "category": "live-smoke",
+      "title": "design markers: trust rings · dark hero · trace rail",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T21:57:55.033Z",
+      "completedAt": "2026-12-16T21:57:55.033Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "actual": {
+        "markers": [
+          true,
+          true,
+          true
+        ]
+      },
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
+      "environment": "live-deployment"
+    },
+    {
+      "testId": "DEPLOY-SMOKE-004",
+      "category": "live-smoke",
+      "title": "journey surfaces: vault lab tab + lens",
+      "priority": "P0",
+      "status": "passed",
+      "startedAt": "2026-12-16T21:57:55.193Z",
+      "completedAt": "2026-12-16T21:57:55.193Z",
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
       "environment": "live-deployment"
     },
     {
@@ -66,18 +150,18 @@
       "title": "slider→delta latency measured",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-16T11:31:15.380Z",
-      "completedAt": "2026-12-16T11:31:15.380Z",
+      "startedAt": "2026-12-16T21:57:55.234Z",
+      "completedAt": "2026-12-16T21:57:55.234Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 21,
+        "ms": 8,
         "budgetMs": 1000
       },
-      "durationMs": 21,
-      "commitSha": "c578ee48fd74f9e5b5f076b7bb1dd51c76d9b2c3",
+      "durationMs": 8,
+      "commitSha": "0f061cb6acf8c8995198d9505478b85d797ab03c",
       "environment": "live-deployment"
     }
   ]

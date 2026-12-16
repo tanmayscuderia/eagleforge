@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **79 unit · 20 browser** (fail: 0) |
-| Tested commit | c578ee4 · deployed c578ee4 ✅ |
+| Automated tests | **79 unit · 25 browser** (fail: 0) |
+| Tested commit | 0f061cb · deployed 0f061cb ✅ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-16T11:31:16.969Z |
+| Generated | 2026-12-16T21:59:38.317Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
