@@ -55,9 +55,20 @@ export default function App() {
   const [objective, setObjective] = useState('Build an enterprise pricing calculator with a minimum margin of 25%');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<string[]>([]);
+  const [toasts, setToasts] = useState<Array<{ id: number; text: string; tone: 'info' | 'ok' | 'warn' }>>([]);
   const [sessions, setSessions] = useState<StoredSession[]>([]);
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
-  const addLog = useCallback((l: string) => setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 40)), []);
+  const toastId = useRef(0);
+  const pushToast = useCallback((text: string, tone: 'info' | 'ok' | 'warn' = 'info') => {
+    const id = ++toastId.current;
+    setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 6000);
+  }, []);
+  const addLog = useCallback((l: string) => {
+    setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 40));
+    const tone = l.startsWith('✓') ? 'ok' as const : l.startsWith('⚠') ? 'warn' as const : 'info' as const;
+    pushToast(l.replace(/^[✓⚠ℹ⏳]\s*/, ''), tone);
+  }, [pushToast]);
   const addLogRef = useRef<(l: string) => void>(() => undefined);
   addLogRef.current = addLog;
   const lastNodeOutputs = useRef(new Map<string, unknown>()); // staging only — renderer reads the snapshot
@@ -173,11 +184,62 @@ export default function App() {
     await persist(spec, mediaSnap, receipt);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist]);
 
+  const buildImageStudio = useCallback(async (file: File) => {
+    addLog(`ingesting image: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+    revisionRef.current += 1;
+    const plan: ExecutionPlan = {
+      planId: crypto.randomUUID(), workspaceId: 'image-studio', revision: revisionRef.current,
+      inputs: {},
+      nodes: [{
+        id: 'compress', capabilityId: 'jellykit.image.compress.v1',
+        dependencies: [], validators: [],
+        input: { file: { source: 'literal', value: file }, quality: { source: 'literal', value: 0.7 }, maxWidth: { source: 'literal', value: 1600 } },
+        timeoutMs: 30000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false,
+      }],
+      createdAt: new Date().toISOString(),
+    };
+    const spec: WorkspaceSpec = {
+      schema: 'eagle.workspace.v1', revision: plan.revision, title: 'Image Studio',
+      layout: { type: 'grid', columns: 12 },
+      components: [
+        { id: 'preview', type: 'image', span: 6, props: { label: `Compressed · ${file.name}` }, bindings: { value: { source: 'node', ref: 'node.compress.output.url' } } },
+        { id: 'origBytes', type: 'metric', span: 3, props: { label: 'Original size (KB)', format: 'default' }, bindings: { value: { source: 'input', ref: 'originalKb' } } },
+        { id: 'newBytes', type: 'metric', span: 3, props: { label: 'Compressed size (KB)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.compress.output.bytes' } } },
+        { id: 'dims', type: 'badge', span: 6, props: { label: 'Dimensions' }, bindings: { value: { source: 'node', ref: 'node.compress.output.width' } } },
+        { id: 'export', type: 'export', span: 6, props: { label: 'Export result (JSON)' } },
+      ],
+    };
+    setPlan(plan);
+    setWorkspaceSpec(spec);
+    setInputs({ originalKb: Math.round(file.size / 1024) });
+    setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'image', name: file.name, byteSize: file.size }] });
+    setArea('canvas');
+    const receipt = await executor.run(plan, registry, {}, {
+      credentials: { apiBase: routerConfig.apiBase },
+      onNodeStatus: (id, status, result) => {
+        setNodeStatus(id, status);
+        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+      },
+    });
+    const mediaSnap: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion: useEagle.getState().inputVersion,
+      runId: crypto.randomUUID(), status: receipt.verified ? 'completed' : 'failed',
+      inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+      nodeStatuses: {}, executionVerified: receipt.verified, businessVerification: 'not-applicable',
+      validationResults: receipt.nodes.flatMap((n) => n.validation), cachedNodes: [],
+      startedAt: Date.now(), completedAt: Date.now(),
+    };
+    setReceipt({ ...receipt, businessVerified: true });
+    addLog(`${receipt.verified ? '✓' : '⚠'} image studio ready — compressed locally, nothing uploaded`);
+    await persist(spec, mediaSnap, receipt);
+  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist]);
+
   const onFile = useCallback(async (file: File) => {
     if (file.type.startsWith('audio/')) return buildMedia(file, 'audio');
     if (file.type.startsWith('video/')) return buildMedia(file, 'video');
+    if (file.type.startsWith('image/')) return buildImageStudio(file);
     await ingest(file.name, await file.text());
-  }, [ingest, buildMedia]);
+  }, [ingest, buildMedia, buildImageStudio]);
 
   const loadFixture = useCallback(async () => {
     await ingest(PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV);
@@ -547,16 +609,24 @@ export default function App() {
     });
 
   const routeDropped = useCallback(async (files: File[]) => {
-    const isCsv = (f: File) => /\.(csv|tsv)$/i.test(f.name) || f.type === 'text/csv';
-    const isAudio = (f: File) => f.type.startsWith('audio/');
-    const isVideo = (f: File) => f.type.startsWith('video/');
-    const supported = files.filter((f) => isCsv(f) || isAudio(f) || isVideo(f));
-    const skipped = files.length - supported.length;
-    addLog(`drop received: ${files.length} item(s) → ${supported.length} supported (CSV / audio / video)${skipped ? ` · ${skipped} skipped` : ''}`);
-    if (!supported.length) { addLog('⚠ no supported files found — CSV, audio or video'); return; }
+    // folder-collected Files often carry an empty MIME — detect by extension first
+    const ext = (f: File) => (f.name.split('.').pop() ?? '').toLowerCase();
+    const isCsv = (f: File) => ['csv', 'tsv'].includes(ext(f)) || f.type === 'text/csv';
+    const isAudio = (f: File) => ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'weba'].includes(ext(f)) || f.type.startsWith('audio/');
+    const isVideo = (f: File) => ['mp4', 'webm', 'mov', 'mkv', 'avi', 'webm'].includes(ext(f)) || f.type.startsWith('video/');
+    const isImage = (f: File) => ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext(f)) || f.type.startsWith('image/');
+    const supported = files.filter((f) => isCsv(f) || isAudio(f) || isVideo(f) || isImage(f));
+    const skippedFiles = files.filter((f) => !(isCsv(f) || isAudio(f) || isVideo(f) || isImage(f)));
+    addLog(`drop received: ${files.length} item(s) → ${supported.length} supported${skippedFiles.length ? ` · ${skippedFiles.length} skipped` : ''}`);
+    if (skippedFiles.length) {
+      const names = skippedFiles.slice(0, 5).map((f) => f.name).join(', ');
+      addLog(`⚠ skipped: ${names}${skippedFiles.length > 5 ? '…' : ''} — PDF/DOCX/XLSX come via the document pipeline (gateway)`);
+    }
+    if (!supported.length) { addLog('⚠ no supported files found — CSV, audio, video or images'); return; }
     const csvs = supported.filter(isCsv).sort((a, b) => b.size - a.size);
     const audios = supported.filter(isAudio);
     const videos = supported.filter(isVideo);
+    const images = supported.filter(isImage);
     if (csvs.length) {
       for (const f of csvs) await ingest(f.name, await f.text());
       if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
@@ -564,6 +634,7 @@ export default function App() {
     }
     for (const a of audios) await buildMedia(a, 'audio');
     for (const v of videos) await buildMedia(v, 'video');
+    for (const img of images) await buildImageStudio(img);
   }, [addLog, ingest, buildWorkspace, buildMedia]);
 
   const onDrop = useCallback(async (e: React.DragEvent) => {
@@ -584,6 +655,58 @@ export default function App() {
     await routeDropped(files);
   }, [routeDropped]);
 
+  // ── talk from anywhere: command-bar voice (same intents as Lens) ──
+  const [listening, setListening] = useState(false);
+  const [interimText, setInterimText] = useState('');
+  const voiceRec = useRef<{ stop: () => void } | null>(null);
+
+  const handleVoice = useCallback((text: string) => {
+    const st = useEagle.getState();
+    pushToast(`voice: "${text}"`, 'info');
+    const d = text.match(/discount\D{0,16}(\d{1,2})(?!\d)/i);
+    const m = text.match(/(?:margin\s*target|target\s*margin)\D{0,16}(\d{1,3})(?!\d)/i);
+    let acted = false;
+    if (d && 'discount' in st.inputs) { st.dispatch({ type: 'input.update', key: 'discount', value: Math.max(0, Math.min(30, Number(d[1]))) }); acted = true; }
+    if (m && 'marginTarget' in st.inputs) { st.dispatch({ type: 'input.update', key: 'marginTarget', value: Math.max(0, Math.min(60, Number(m[1]))) }); acted = true; }
+    if (acted) { speak('Updated.'); return; }
+    setObjective(text);
+    void buildWorkspace(text); // anything else becomes the objective — hands-free build
+  }, [pushToast, buildWorkspace]);
+
+  const startVoice = useCallback(() => {
+    const w = window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) { pushToast('Voice recognition unavailable in this browser — try Chrome or Edge', 'warn'); return; }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rec = new (Ctor as new () => any)();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.lang = navigator.language || 'en-US';
+    rec.onresult = (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => {
+      let finalText = '';
+      let interim = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const t = (e.results[i] as unknown as ArrayLike<{ transcript: string }>)[0].transcript.trim();
+        if ((e.results[i] as { isFinal: boolean }).isFinal) finalText += ` ${t}`;
+        else interim += ` ${t}`;
+      }
+      setInterimText(interim.trim());
+      if (finalText.trim()) handleVoice(finalText.trim());
+    };
+    rec.onerror = () => { setListening(false); setInterimText(''); };
+    rec.onend = () => { setListening(false); setInterimText(''); };
+    voiceRec.current = rec as { stop: () => void };
+    rec.start();
+    setListening(true);
+    pushToast('Listening… speak your objective or \'change the discount to 18%\'', 'info');
+  }, [handleVoice, pushToast]);
+
+  const stopVoice = useCallback(() => {
+    voiceRec.current?.stop();
+    setListening(false);
+    setInterimText('');
+  }, []);
+
   const renderContext = useMemo(() => ({
     inputs,
     // committed snapshot only — the renderer never sees mid-run outputs
@@ -601,8 +724,9 @@ export default function App() {
   return (
     <div
       className="mx-auto flex h-screen max-w-7xl flex-col p-4 gap-4"
-      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-      onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }}
+      onDragEnter={(e) => { e.preventDefault(); dragDepth.current++; setDragOver(true); }}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragOver(false); } }}
       onDrop={(e) => void onDrop(e as unknown as React.DragEvent)}
     >
       {dragOver && (
@@ -703,6 +827,15 @@ export default function App() {
                 </div>
               )}
 
+              <div className="glass eagle-settle-3 p-4">
+                <div className="eagle-label">Activity</div>
+                <div className="eagle-mono mt-2 space-y-1 text-[11px] text-slate-500">
+                  {log.length === 0 ? (
+                    <div className="flex items-center gap-1.5">drop files or folders anywhere — every step reports here <span className="inline-block h-3 w-1.5 animate-pulse bg-emerald-400/70" /></div>
+                  ) : log.slice(0, 8).map((l, i) => <div key={i}>{l}</div>)}
+                </div>
+              </div>
+
               {firstRun && (
                 <div className="glass eagle-settle-3 flex items-start justify-between p-4">
                   <div>
@@ -771,13 +904,18 @@ export default function App() {
       </div>
 
       <footer className="glass-strong flex items-center gap-3 px-4 py-2.5">
-        <IconMic size={16} className="text-slate-400" />
+        <button
+          onClick={() => (listening ? stopVoice() : startVoice())}
+          title={listening ? 'Stop listening' : 'Talk — speak your objective'}
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${listening ? 'animate-pulse bg-red-500/15 text-red-500' : 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)]/20'}`}>
+          <IconMic size={16} />
+        </button>
         <input
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void buildWorkspace(); }}
           className="flex-1 bg-transparent text-sm text-slate-700 outline-none"
-          placeholder="Ask, speak or add context… (Enter to build)"
+          placeholder={listening ? (interimText ? `“${interimText}”` : 'Listening…') : 'Ask, speak or add context… (Enter to build)'}
         />
         <button onClick={() => void buildWorkspace()} disabled={busy} className="eagle-btn eagle-btn-primary disabled:opacity-40">
           <IconBolt size={14} /> Build
