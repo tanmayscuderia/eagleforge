@@ -262,7 +262,9 @@ export type TaskType =
   | 'generate_sql'
   | 'repair'
   | 'verify_semantic'
-  | 'describe';
+  | 'describe'
+  | 'edit_ui'
+  | 'describe_image';
 
 export interface ModelRequest {
   taskType: TaskType;

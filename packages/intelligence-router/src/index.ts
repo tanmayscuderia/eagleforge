@@ -25,20 +25,34 @@ export interface RouterConfig {
 }
 
 /** Route policies per spec §11 — deterministic, cheap, explainable. */
-export function decide(req: ModelRequest, pinnedModel?: string): RouteDecision {
+/** Lane model ids per provider slot — auto routing respects where the call goes. */
+const LANES: Record<string, { fast: string; orchestration: string; verification: string }> = {
+  fireworks: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'auto' },
+  nexus: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'auto' },
+  server: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'auto' },
+  'zai-coding': { fast: 'glm-5.3-flash', orchestration: 'glm-5.3', verification: 'glm-5.4' },
+  'zai-api': { fast: 'glm-5.3-flash', orchestration: 'glm-5.3', verification: 'glm-5.4' },
+};
+
+export function decide(req: ModelRequest, pinnedModel?: string, provider?: RouterConfig['provider']): RouteDecision {
   if (pinnedModel) return { model: pinnedModel, lane: 'user', reason: 'user-pinned model (Model Access hub)' };
+  const lane = LANES[provider ?? 'fireworks'] ?? LANES.fireworks;
+  if (req.requiresVision) {
+    return { model: lane.verification, lane: 'verification', reason: 'vision understanding → strongest vision-capable model' };
+  }
   if (req.complexity === 'high' || req.taskType === 'verify_semantic' || req.taskType === 'repair') {
-    return { model: 'auto', lane: 'verification', reason: 'high complexity / verification lane → Nexus Auto escalation' };
+    return { model: lane.verification, lane: 'verification', reason: 'high complexity / verification lane → escalation model' };
   }
-  if (req.taskType === 'plan' || req.taskType === 'compose_ui' || req.taskType === 'generate_sql') {
-    return { model: 'deepseek-v4p1-flash-1214', lane: 'fast', reason: 'orchestration/composition → DeepSeek Flash (main lane)' };
+  if (req.taskType === 'plan' || req.taskType === 'compose_ui' || req.taskType === 'generate_sql' || req.taskType === 'edit_ui' || req.taskType === 'describe_image') {
+    return { model: lane.orchestration, lane: 'fast', reason: 'orchestration/composition → main lane' };
   }
-  return { model: 'glm-5p3-flash', lane: 'fast', reason: 'low-complexity semantic decision → GLM Flash' };
+  return { model: lane.fast, lane: 'fast', reason: 'low-complexity semantic decision → fast lane' };
 }
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  /** String for plain turns; OpenAI-style content parts for vision turns. */
+  content: string | Array<Record<string, unknown>>;
 }
 
 /** One model call through apps/api (or direct from the server). */
@@ -107,7 +121,7 @@ export async function routed<T = { text: string }>(
   messages: ChatMessage[],
   opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string } = {},
 ): Promise<ModelOutcome<T> & { decision: RouteDecision }> {
-  const decision = decide(req);
+  const decision = decide(req, cfg.modelOverride, cfg.provider);
   const outcome = await chat<T>(cfg, decision, messages, opts);
   return { ...outcome, decision };
 }

@@ -38,8 +38,8 @@ function zaiBaseFor(plan) {
 
 /** Known-good GLM sets per plan — used when the provider catalog endpoint is unavailable (chat-only plans). */
 const ZAI_KNOWN_MODELS = {
-  coding: ['glm-4.6', 'glm-4.5-air'],
-  api: ['glm-4.6', 'glm-4.5-air', 'glm-4.5v', 'glm-4.5-flash', 'glm-4.5'],
+  coding: ['glm-5.4', 'glm-5.3', 'glm-5.3-flash'],
+  api: ['glm-5.4', 'glm-5.3', 'glm-5.3-flash'],
 };
 
 function zaiKnownModels(plan) {
