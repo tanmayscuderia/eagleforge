@@ -1,5 +1,5 @@
 /**
- * Eagle Live — Workflow A orchestration: pricing workbook → live workspace.
+ * EagleForge — Workflow A orchestration: pricing workbook → live workspace.
  *
  * 1. Ingest CSV (deterministic capability)
  * 2. Ask the model (via /api, Fireworks open-weight) for a typed plan —
@@ -118,7 +118,7 @@ export async function modelPlan(objective: string, capabilities: string[], profi
   try {
     const outcome = await routed<{ plan: ExecutionPlan }>(
       { apiBase: routerConfig.apiBase },
-      { taskType: 'plan', complexity: 'medium', requiresVision: false, requiresTools: false, inputTokenBudget: 2000, outputTokenBudget: 1500, sessionId: 'eagle-live' },
+      { taskType: 'plan', complexity: 'medium', requiresVision: false, requiresTools: false, inputTokenBudget: 2000, outputTokenBudget: 1500, sessionId: 'eagleforge' },
       [
         {
           role: 'system',

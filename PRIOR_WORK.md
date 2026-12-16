@@ -1,10 +1,10 @@
 # PRIOR_WORK.md — what existed before the buildathon
 
-Eagle Live is the integration layer of a pre-existing, private ecosystem.
+EagleForge is the integration layer of a pre-existing, private ecosystem.
 Everything below predates the Fireworks Ultra-fast Buildathon; this submission
 is the newly-built integration + product shell that binds them.
 
-| Prior asset | Pre-existing role | Used in Eagle Live as |
+| Prior asset | Pre-existing role | Used in EagleForge as |
 |---|---|---|
 | **Eagle engine (LayerClaw, private)** | capability manifests, typed-plan compiler, runtime (budgets/artifacts/policy), z3 + OR-Tools capability fleet, 14 Mortar document ops, Perspective viz — all served over MCP by `eagle-gateway` on our VPS | remote capability execution target (`eagle.documents.*`, `eagle.perspective.*`, `eagle.verify.*` via the registry's `mcp` execution target) |
 | **ats-infrastructure (private)** | hardened VPS deployment: Supabase, Qdrant, nginx, oauth2 gate, evals (250-pass gate), deploy recipes | hosting for apps/api + the workspace frontend |
@@ -15,4 +15,4 @@ is the newly-built integration + product shell that binds them.
 Newly created during the buildathon: this repository — contracts, capability
 registry + retrieval, context fabric, DAG adapter (topo/cycle/cache/invalidate),
 Fireworks provider + router lanes, workspace renderer + component registry,
-Eagle Live UI (5 areas), pricing workflow, apps/api proxy.
+EagleForge UI (5 areas), pricing workflow, apps/api proxy.

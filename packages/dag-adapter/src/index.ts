@@ -1,5 +1,5 @@
 /**
- * Eagle Live — DAG adapter / execution runtime.
+ * EagleForge — DAG adapter / execution runtime.
  *
  * Executes an ExecutionPlan: typed bindings, topological order, cycle
  * detection, parallel-ready ordering, deterministic content-addressed

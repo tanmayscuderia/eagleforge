@@ -1,5 +1,5 @@
 /**
- * Eagle Live — shared typed contracts.
+ * EagleForge — shared typed contracts.
  * eagle.workspace.v1 · capability manifests · DAG execution · receipts.
  *
  * These types are the single source of truth between the model, the

@@ -1,5 +1,5 @@
 /**
- * Eagle Live — workspace renderer.
+ * EagleForge — workspace renderer.
  *
  * Renders eagle.workspace.v1 specs. Components bind to DAG outputs and user
  * inputs; interactions recompute locally (no model call). Provisional vs
@@ -130,7 +130,7 @@ const RuleCheck: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 };
 
 const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
-  const scenario = { generatedBy: 'Eagle Live', verified: ctx.receipt?.verified ?? false, inputs: ctx.inputs, at: new Date().toISOString() };
+  const scenario = { generatedBy: 'EagleForge', verified: ctx.receipt?.verified ?? false, inputs: ctx.inputs, at: new Date().toISOString() };
   return (
     <div className="eagle-panel flex items-center justify-between p-4">
       <div className="text-xs uppercase tracking-wider text-slate-400">{String(comp.props.label ?? 'Export')}</div>

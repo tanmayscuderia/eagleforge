@@ -15,10 +15,10 @@ Environment (apps/api): `FIREWORKS_API_KEY`, `FIREWORKS_BASE`
 ## VPS (existing Hostinger box, hardened)
 
 1. **Frontend** — `pnpm --filter @eagle/web build` → static `dist/` served by
-   nginx under `/eagle-live/` (SPA fallback), assets cached.
+   nginx under `/eagleforge/` (SPA fallback), assets cached.
 2. **API** — `apps/api` as a systemd service (or container in its own slice,
    MemoryMax-capped per house pattern), bound to `127.0.0.1:8787`; nginx
-   proxies `/eagle-live/api/ → 127.0.0.1:8787`.
+   proxies `/eagleforge/api/ → 127.0.0.1:8787`.
 3. **Launcher** — entry in the platform `deployment/hub/apps.json` + gated
    nginx subpath per the house recipe; certbot TLS already on the box.
 4. **Secrets** — `FIREWORKS_API_KEY` in a root-owned env file (0600), read by
