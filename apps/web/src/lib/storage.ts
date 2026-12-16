@@ -3,7 +3,7 @@
  * Sessions: world snapshot + workspace spec + inputs + receipt + node outputs.
  * Artifacts (files) are not persisted — stored outputs make restore work.
  */
-import type { ExecutionPlan, ExecutionReceipt, WorldState, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorldState, WorkspaceSpec } from '@eagle/contracts';
 
 const DB_NAME = 'eagleforge';
 const DB_VERSION = 1;
@@ -19,6 +19,7 @@ export interface StoredSession {
   inputs: Record<string, unknown>;
   nodeOutputs: Array<[string, unknown]>;
   receipt: ExecutionReceipt | null;
+  snapshot: ExecutionSnapshot | null;
   businessVerified: boolean | undefined;
 }
 
