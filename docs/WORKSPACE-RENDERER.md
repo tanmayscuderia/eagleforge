@@ -1,48 +1,31 @@
-# Workspace Renderer — eagle.workspace.v1
+# Workspace Renderer — eagle.workspace.v1 (18 components)
 
-The model generates a **structured UI specification**, not uncontrolled
-JavaScript. The renderer maps declarations to a reusable component registry
-bound to real DAG results.
+The model emits declarative component specs; the renderer maps them through a
+registry. Generated JavaScript never executes in the app. Every workspace
+carries a VERIFIED / PROVISIONAL / CONSTRAINT-FAILED badge from real validator
+outcomes.
 
-## Spec
-
-```json
-{
-  "schema": "eagle.workspace.v1",
-  "revision": 1,
-  "title": "Enterprise Pricing Studio",
-  "layout": { "type": "grid", "columns": 12 },
-  "components": [
-    { "id": "discount", "type": "slider", "span": 4,
-      "props": { "label": "Customer discount", "min": 0, "max": 30, "suffix": "%" },
-      "bindings": { "value": { "source": "input", "ref": "discount" } },
-      "actions": { "change": "workspace.update_input" } },
-    { "id": "netRev", "type": "metric", "span": 4,
-      "props": { "label": "Projected revenue", "format": "currency-inr" },
-      "bindings": { "value": { "source": "node", "ref": "node.listRevenueAfterDiscount.output.value" } } }
-  ]
-}
-```
-
-## Component library (v1: 6 live, target 12–18)
+## Component registry (all live)
 
 | Group | Components |
 |---|---|
-| Data | `metric` ✅, `table` ✅, pivot grids ○ |
-| Charts | `barchart` ✅, line/scatter/heatmap ○ |
-| Inputs | `slider` ✅, select/forms ○ |
-| Verification | `rulecheck` ✅, test results ○ |
-| Execution | `dagview` ○, timelines ○ |
-| Actions | `export` ✅, approve/regenerate ○ |
-| Documents/Media/Live | PDF preview, galleries, transcripts ○ |
+| Metrics | `metric` (tick-up animation, tabular numerals, dark-on-well contrast) |
+| Inputs | `slider` (Apple-style range, mono readout), `select` |
+| Data | `table` (mono cells, micro headers), `barchart` (SVG, mono values), `line` (SVG polyline), `pie` (donut + legend) |
+| Verification | `rulecheck` — three-state: SATISFIED / BELOW TARGET / **UNKNOWN (missing bindings never pass)** |
+| Documents | `searchinput`, `evidence` (score + source citations) |
+| Media | `waveform` (peak envelope), `audio` (player for transform output), `videoinspector` (thumbnail strip + metadata) |
+| Workflow | `dagview` (live node statuses), `export`, `badge`, `text`, `card`, `list` |
+
+`list` renders repeatable item cards (A2UI-style generative feeds) bound to
+array outputs.
 
 ## Binding + behavior rules
 
-- Components bind to **node outputs** (`node.<id>.output.<path>`) or **user
-  inputs** (`inputs.<name>`) — nothing renders from thin air.
-- Ordinary interactions (slider drags, filters) **execute locally** — no model
-  call; only affected DAG nodes re-run.
-- `revision` checks reject stale patches.
-- Every workspace shows VERIFIED / PROVISIONAL from actual validator outcomes.
-- Generated code is **never** executed in the app; components are registry
-  implementations of declared shapes.
+- Bindings resolve against the **committed snapshot** (`node.<id>.output.*`)
+  and user inputs — never partial outputs.
+- Ordinary interactions recompute locally; only affected DAG nodes re-run.
+- Missing/NaN bindings render UNKNOWN, never a false pass (audit P0 fix).
+- Components dock with spring-stagger on build (the authored Build moment);
+  metrics tick up to real computed values (reduced-motion aware).
+- `revision` gates stale patches.

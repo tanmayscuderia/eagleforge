@@ -1,27 +1,50 @@
-# Roadmap — sprint status
+# Roadmap — v2 tracker
 
-## ✅ Shipped (v0.1 vertical slice)
-- Typed contracts: capability manifests, DAG nodes/plans, receipts, eagle.workspace.v1
-- Capability registry: 5 local capabilities + 3 Eagle-engine remote caps (honest E_UNAVAILABLE), retrieval
-- Context fabric: WorldState + bounded context compiler (untrusted-data doctrine)
-- Intelligence router: fast/verification lanes, GLM-first + DeepSeek orchestration, BYOK headers
-- DAG adapter: topo/cycle/cache/retry/cancel/parameter-invalidation + receipts
-- Workspace renderer: 6 live components (metric, slider, barchart, table, rulecheck, export), binding model
-- EagleForge UI: Home (ingest + objective), Canvas, Lens (stub + privacy stance), Control (live trace), Vault, Lab (honest)
-- apps/api: server-side inference proxy, BYOK passthrough, deterministic-mode fallback
-- Workflow A: pricing fixture → parse → plan/fallback → execute → studio → local recompute → rule-check → export
+Tracks the implementation blueprint stages. Status is honest: items move to
+✅ only when test-verified in the deployed build.
 
-## 🔨 In flight (next sprint)
-1. Fireworks key wiring → real model-composed plans (GLM 5.4/5.3-flash + DeepSeek V4.1)
-2. DuckDB-WASM worker (Arrow interchange) replacing v1 aggregator for real SQL
-3. Workflow B: images + SKU catalogue (JellyKit capabilities end-to-end)
-4. Workflow C: document comparison via Mortar MCP (gateway credentials)
-5. ✅ Lens v1 SHIPPED — Web Speech API voice + getDisplayMedia screen sampling (1fps change-detection), visible capture indicators, stop controls, observations feed world state
-6. Eagle Lab: benchmark harness + first measured runs
-7. VPS deploy: static web + api service on the hardened box, launcher entry
+## ✅ Stage 1 — Stability (SHIPPED, CI green)
+- [x] ExecutionSnapshot: atomic snapshot commits, inputVersion CAS
+- [x] Renderer reads committed snapshots only (mixed-run race fixed)
+- [x] Lens correction executes through the same pipeline
+- [x] executionVerified ⊕ businessVerification separated (receipts, badges, Control)
+- [x] DuckDB multi-dataset registration (boolean bug fixed)
+- [x] Goldens: 0/12/18/20% acceptance cases + max-discount solver + race regression (7/7)
+- [x] CI repaired (pnpm policy conflict) and green
+- [x] Proxy hardening: path/model allowlists, 256KB cap, max_tokens clamp,
+      per-IP bucket + daily budget, CORS allowlist, loopback bind, SSE pass-through
 
-## 🎯 Cut for the sprint (P1/P2, deliberate)
-- Tauri desktop packaging · device pairing · ScreenCaptureKit native capture
-- Eagle Composer fine-tuning (trace exporter only) · simulation studio
-- Full incremental-recompute graph (binding-level invalidation ships instead)
-- OpenCode harness embedding
+## ✅ Also shipped pre-v2
+- Liquid Glass Studio design system (light-first, glass chrome, wells)
+- 18 workspace components (metric, slider, select, table, barchart, line,
+  pie, rulecheck, badge, text, dagview, export, card, list, searchinput,
+  evidence, waveform, audio, videoinspector)
+- Eagle Lens v1.5: voice intents → input patches → local recompute;
+  screen sampling with consent-first capture; violation suggestion card
+- DuckDB-WASM SQL capability (read-only, per-hash datasets)
+- Session persistence (IndexedDB) + Recent sessions restore
+- Eagle gateway proxy (Mortar/Perspective/z3 ready — env-gated)
+
+## 🔨 Stage 2 — Experience (next)
+- [ ] Canvas density pass: 4 metrics/row @1440, 360/768/1024/1440 breakpoints
+- [ ] Authoritative component registry (schema-derived validation)
+- [ ] Incremental workspace patches (typed ops + baseRevision)
+- [ ] Template gallery (6 P0 templates as declarative bundles)
+
+## ⏳ Stage 3 — Memory
+- [ ] MemoryEvent store (IndexedDB) · checkpoints · revision history
+- [ ] Memory compiled into model context
+- [ ] Workspace export/import (.eagle archive)
+
+## ⏳ Stage 4 — Multimodal
+- [ ] JellyKit real engine adapters (audio/media)
+- [ ] SpeechProvider contract (+ observation mode default)
+- [ ] Screen OCR adapter (L2) · Mortar + Perspective gateways
+
+## ⏳ Stage 5 — Intelligence
+- [ ] Fireworks provider + Nexus workflow · open-weight policy · BYOK
+- [ ] ModelCallReceipt telemetry → receipts
+
+## ⏳ Stage 6 — Verification & release
+- [ ] 60 evaluation cases · serving-mode benchmarks
+- [ ] Six template E2E runs · latest verified deploy · demo recording

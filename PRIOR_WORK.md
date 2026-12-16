@@ -12,7 +12,10 @@ is the newly-built integration + product shell that binds them.
 | **Eagle Forma (private)** | Rust/WASM rendering engine + MCP tools + model-router service skeleton | router service lineage; forma-eval pattern informs Eagle Lab |
 | **nexus-model-routing skill** | pre-built Fireworks/Nexus endpoint + model-ID + BYOK knowledge | router configuration |
 
-Newly created during the buildathon: this repository — contracts, capability
-registry + retrieval, context fabric, DAG adapter (topo/cycle/cache/invalidate),
-Fireworks provider + router lanes, workspace renderer + component registry,
-EagleForge UI (5 areas), pricing workflow, apps/api proxy.
+Newly created during the buildathon: this repository — typed contracts, capability
+registry + retrieval, context fabric, snapshot-committing DAG adapter (topo/cycle/
+cache/retries/invalidate), intelligence router with open-weight lanes, an 18-component
+workspace renderer, the EagleForge Liquid Glass UI (Home/Canvas/Lens/Control/Vault/Lab),
+DuckDB-WASM SQL capability, media capabilities (audio/video), a document-search workflow,
+a hardened inference proxy (allowlists/budgets/CORS), IndexedDB session persistence, a
+deterministic golden test suite and CI.

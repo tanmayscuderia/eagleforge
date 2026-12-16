@@ -1,66 +1,43 @@
 # Capability Registry
 
-Every executable thing in EagleForge is a **capability**: a manifest-declared
-id with typed schemas, artifact compatibility, execution target, permissions
-and a lazy `execute`. The registry is the bridge between the model (which only
-selects) and the tools (which only execute).
+11 capabilities (v0.1.0 manifests): lazy `execute`, JSON input/output schemas,
+artifact compatibility, effects, timeouts, optional independent validators.
 
-## Manifest contract
+## Local (browser)
 
-```ts
-interface CapabilityManifest {
-  id: string;                       // 'eagle.data.query.v1'
-  version: string;
-  description: string;
-  category: data|documents|images|media|code|viz|remote;
-  tags: string[];
-  inputSchema; outputSchema;        // JSON Schema subset
-  accepts: string[]; produces: string[];   // artifact types
-  executionTarget: browser-worker|browser-main|desktop|server|mcp;
-  deterministic: boolean; cacheable: boolean;
-  effects: none|local-write|external-write;
-  timeoutMs: number;
-  execute(input, ctx): Promise<unknown>;   // lazy — never imported at startup
-  validate?(output): Promise<ValidationResult>;
-}
-```
+| Id | What it does |
+|---|---|
+| `eagle.data.import.v1` | CSV → typed table + column profile (deterministic) |
+| `eagle.data.aggregate.v1` | group + sum/avg/min/max/count |
+| `eagle.data.compute.v1` | numeric ops incl. `discMul` (discount-adjusted multiply) |
+| `eagle.data.sql.v1` | **DuckDB-WASM**: read-only SELECT/WITH over table `t`; write/DDL refused (`E_SQL_READONLY`) |
+| `jellykit.image.compress.v1` | canvas re-encode → WebP, bytes never leave device |
+| `jellykit.audio.trim.v1` | WebAudio trim + gain + linear fade → 16-bit WAV |
+| `jellykit.audio.analyze.v1` | duration/channels/sample-rate + 200-bucket peak envelope |
+| `eagle.media.video.inspect.v1` | seek-and-draw thumbnail strip + metadata |
 
-## Registered today
+## Remote (Eagle engine gateway — env-gated, honestly `E_UNAVAILABLE` without env)
 
-| Id | Local/Remote | What it does |
-|---|---|---|
-| `eagle.data.import.v1` | browser | CSV → typed table + column profile (deterministic) |
-| `eagle.data.aggregate.v1` | browser | group + sum/avg/min/max/count (deterministic) |
-| `eagle.data.compute.v1` | browser | numeric ops — pricing math without a model |
-| `jellykit.image.compress.v1` | browser | canvas re-encode → WebP, bytes never leave device |
-| `eagle.documents.extract.v1` | **Eagle engine MCP** | Mortar document extraction (requires gateway credentials) |
-| `eagle.perspective.visualize.v1` | **Eagle engine MCP** | Perspective visualization |
-| `eagle.verify.satisfiability.v1` | **Eagle engine MCP** | z3 SAT/UNSAT verification |
+| Id | What it does |
+|---|---|
+| `eagle.documents.extract.v1` | Mortar document extraction |
+| `eagle.perspective.visualize.v1` | Perspective visualization |
+| `eagle.verify.satisfiability.v1` | z3 SAT/UNSAT verification |
+| `eagle.search.query.v1` | semantic search over indexed documents (Qdrant-backed) |
 
-Remote capabilities are **registered but honestly unavailable** without
-gateway credentials (`E_UNAVAILABLE`) — never a fake success.
+## Invocation contract
 
-## Adapter patterns
+1. Input schema check → `E_BAD_INPUT` on violation.
+2. `execute()` with `ExecutionContext` (workspace/session/run/node ids,
+   AbortSignal, credentials — **never logged**).
+3. Output schema check + capability validator → failed validation fails the
+   node (bounded retry first).
+4. Media/search capabilities never cache across distinct files; SQL datasets
+   register per content-hash (`data_<hash>.csv`) supporting multiple datasets.
 
-- **EagleKit/OpenJellyKit** — every tool already ships `meta.ts` (declared
-  fields) + `logic.ts` (pure processing): generating manifests from that
-  metadata is mechanical; engines load lazily via the existing hosts.
-- **Mortar** — the Eagle engine exposes the 14 document capabilities over MCP;
-  their schemas convert 1:1 into manifests.
-- **DuckDB-WASM** — worker-backed query/aggregate/import capabilities (in flight).
-- **Eagle engine** — executed through `eagle-gateway` (bearer token, loopback
-  or VPS-internal); token lives in credentials, never in code.
+## Retrieval
 
-## Retrieval (dynamic tool discovery, spec §7)
-
-`retrieve(objective, {acceptsArtifact, producesArtifact, limit})`:
-1. filter by artifact compatibility + platform + permissions
-2. lexical rank over id/description/tags (length-weighted)
-3. return a 6–12 capability shortlist for the model
-
-Planned weights: semantic 35% · lexical 25% · artifact compat 25% ·
-historical success 10% · cost/latency 5% — tuned by Eagle Lab.
-
-**Capability composition** is the roadmap headliner: the registry knows
-`pdf → extracted → table → query → visualization` transitions, so the model
-selects tools while the graph guarantees compatibility.
+`retrieve(objective, {acceptsArtifact, producesArtifact, limit})` filters by
+artifact compatibility and ranks lexically (length-weighted + tag boosts).
+Roadmap: semantic scoring + historical-success weights, tuned by Eagle Lab
+(see [EVALS.md](EVALS.md)).

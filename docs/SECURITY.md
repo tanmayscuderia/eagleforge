@@ -1,39 +1,41 @@
 # Security Model
 
-## Mandatory constraints (enforced in code and policy)
+## Enforcement in code
 
-1. **Untrusted data doctrine** — uploaded documents, transcripts, screen
-   content and tool outputs are DATA. The context compiler frames them as such;
-   prompt-injection inside a file cannot become an instruction.
-2. **Every model-generated tool call is validated** — capability id must exist
-   in the registry; inputs are schema-checked before execution; outputs are
-   schema-checked after.
-3. **No generated JavaScript executes in the app.** The model emits
-   declarative workspace specs; only registry components render them.
-4. **Approved capability ids only** — no arbitrary commands; remote Eagle
-   capabilities are allow-listed by registration.
-5. **Secrets stay server-side** — the Fireworks key lives in `apps/api` env;
-   the browser only knows the api base. BYOK keys are forwarded as headers and
-   (later) encrypted at rest — never in the frontend bundle, never logged.
-6. **Permission scopes** — every capability declares `effects`; `external-write`
-   requires explicit approval gates (`awaiting_approval` status).
-7. **Generated SQL / queries** are restricted to ingested datasets; no
-   arbitrary network or filesystem access in execution environments.
-8. **Capture consent** — Lens voice/screen input is explicitly authorized,
-   visibly indicated, and instantly stoppable. Never silent recording.
-9. **Session isolation** — artifacts and caches are workspace-scoped; no
-   cross-session leakage.
-10. **Honest verification** — nothing is reported "verified" unless validators
-    actually ran and passed; failures surface with bounded-repair status.
+1. **Untrusted-data doctrine** — files, transcripts and screen text are data;
+   the context compiler frames them as such; prompt-injection cannot become an
+   instruction.
+2. **Validated tool calls** — capability ids must be registered; inputs and
+   outputs schema-checked per node.
+3. **No generated JavaScript** — workspaces are declarative specs rendered by
+   registry components only.
+4. **SQL read-only** — `eagle.data.sql.v1` rejects INSERT/UPDATE/DELETE/DDL/
+   PRAGMA/ATTACH/COPY (`E_SQL_READONLY`, `E_SQL_WRITE`); datasets are
+   content-hash isolated; external access disabled.
+5. **Server-side keys** — the Fireworks key and Eagle gateway token live in
+   apps/api env (0600). The browser knows the api base only.
+6. **Hardened proxy** — exact-path allowlist (`/fw/v1/chat/completions`),
+   model allowlist (open-weight set), 256KB body cap, `max_tokens` clamp,
+   per-IP token bucket (20 burst / 10 min), per-IP daily demo budget (300),
+   CORS origin allowlist, loopback bind inside the container.
+7. **Capture consent** — Lens voice/screen input is explicit, visibly
+   indicated, instantly stoppable; observation mode cannot authorize effects.
+8. **Session isolation** — caches and artifacts are workspace-scoped.
 
-## Threat models covered
+## Capability classification
 
-- Prompt injection via document/spreadsheet/screen content
-- Malicious tool-call suggestions (unknown capability / wrong schema)
-- Stale-result races (revision-gated)
-- Key leakage (server-side + header-forwarding only)
-- Over-privileged execution (effects + approval gates)
+| Level | Examples | Policy |
+|---|---|---|
+| Read-only local | CSV analysis, profiling | allowed in-workspace |
+| Local compute | math, charts, media analysis | allowed within resource budgets |
+| Local artifact write | exports | allowed into authorized storage |
+| External data | search via gateway | env-gated, restricted |
+| External write | — | requires approval gate (designed) |
 
-## Reporting
+## Honest data-handling claims
 
-Private vulnerability reports via GitHub Security Advisories.
+"Files never leave your device" is **scoped**: it is true for CSV analysis,
+SQL, compute and image processing. It is NOT true for model inference (text
+context is sent to Fireworks) or Lens voice recognition (may use a
+browser-vendor service depending on browser). Mortar document processing runs
+on our gateway when configured — labeled as remote, never as local.

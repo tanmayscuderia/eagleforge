@@ -1,53 +1,54 @@
-# Eagle Lab — Evaluation Methodology
+# Eagle Lab — Evaluations
 
-The benchmark question is not "is the model good" but **does the Eagle harness
-improve actual task completion?**
+## Shipped: deterministic goldens (CI-enforced)
+
+`apps/web/src/lib/pricing.golden.test.ts` executes the REAL capability
+registry + DAG against `fixtures/pricing.csv`:
+
+| Discount | Revenue (exact) | Margin (±0.05) | 25% target |
+|---|---|---|---|
+| 0% | ₹27,457,000 | 34.85% | PASS |
+| 12% | ₹24,162,160 | 25.97% | PASS |
+| 18% | ₹22,514,740 | 20.55% | FAIL |
+| 20% | ₹21,965,600 | 18.56% | FAIL |
+
+Plus: max-discount solver at 25% margin ≈ 13.13% · concurrent-runs race
+regression (older/newer runs never cross-contaminate) · unknown-capability
+refusal (`verified = false`). **7/7 passing, CI green.**
+
+## The question Eagle Lab answers
+
+Does the Eagle harness improve **actual task completion** vs a bare model?
 
 ## Four configurations
 
 | Config | Setup |
 |---|---|
 | A | Bare Flash model (chat only) |
-| B | Flash + capability retrieval + context compiler |
-| C | Flash + full DAG execution + deterministic validators |
-| D | Full Eagle — adaptive routing + bounded repairs |
+| B | + capability retrieval + context compiler |
+| C | + full DAG execution + deterministic validators |
+| D | + adaptive routing + bounded repairs |
 
-Same objectives, comparable input access, fixed call budgets. Capabilities a
-bare model cannot execute are distinguished from genuine accuracy differences.
+## Dataset plan (60 cases)
 
-## Dataset (60 tasks, v1 target)
-
-| Domain | Tasks |
-|---|---|
-| Tool selection | 10 |
-| Spreadsheet & data analysis | 15 |
-| Document extraction & generation | 10 |
-| Dynamic workspace composition | 10 |
-| Error recovery | 10 |
-| Permission & security tests | 5 |
-
-Each case: `{id, objective, fixtures, requiredCapabilities, expectedOutput,
-tolerance, maxModelCalls, validators}` — includes permission violations,
-malicious document instructions, stale revisions, unavailable tools, malformed
-outputs and invalid SQL cases.
+Capability retrieval 10 · SQL/numerical 10 · workspace generation 10 ·
+binding/execution 10 · business constraints 10 · modification+memory 10.
+Each case: `{id, objective, fixtures, requiredCapabilities, expectedOutputs,
+tolerance, maxModelCalls, validators}` — including permission violations,
+prompt-injection documents, malformed plans and unavailable tools.
 
 ## Metrics
 
-Task success · schema validity · median latency (event→first-visual, context
-compile, model first-token, completion, tool execution, validation, e2e) ·
-tokens + cost per successful task · provider cache-hit rate · local execution
-ratio · repair success rate · p50/p95. Cached vs uncached tracked separately.
+Success rate · schema validity · **false-verification rate** · repair success ·
+capability selection accuracy · median/p95 latency · model calls per task ·
+local + provider cache-hit rates · cost per successful task · independently
+validated output count.
 
-**The headline metric: time from user intent to a verified, usable result.**
+**Integrity rule: numbers appear only when measured — the dashboard shows
+'awaiting benchmark' until a completed run populates it.**
 
-## Integrity rule
+## Standard vs Ultra-fast
 
-Numbers appear only when measured. The dashboard shows "awaiting benchmark"
-until a run completes. Limitations are disclosed.
-
-## Training-data export (stretch)
-
-Verified execution receipts → sensitive-data scrub → JSONL → dedupe/quality
-check → train/validation/held-out split → fine-tune **Eagle Composer** (GLM
-Flash base) → evaluate vs identical base → deploy only if improvement is
-demonstrated.
+Same checkpoint, fixtures, prompts, budgets and validation across serving
+modes; cold/warm measured separately. The interesting result may be more
+candidate plans/repairs within one latency budget — not just tokens/sec.
