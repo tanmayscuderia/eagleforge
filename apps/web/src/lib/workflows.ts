@@ -174,7 +174,7 @@ export async function modelComposition(
         {
           role: 'system',
           content:
-            'You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
+            'The dataset columns are ground truth: bind only to columns that exist. If the objective cannot be satisfied by the columns, compose the most useful analysis those columns support and say the adaptation in intent.goal. You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
             'plan.nodes: [{id, capabilityId, input:{field:{source,ref,value}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. ' +
             'input bindings: {"source":"input","ref":"<plan input name>"} or {"source":"node","ref":"node.<nodeId>.output.<field>"} or {"source":"literal","value":...}. ' +
             'workspace.components: [{id, type, span, props, bindings:{name:{source,ref}}, actions}]. ' +
