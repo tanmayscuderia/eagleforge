@@ -3,7 +3,8 @@
 You are in **EagleForge** — a context-aware, local-first adaptive software
 runtime. Open-weight models compose typed plans + declarative workspaces;
 deterministic capabilities execute in the browser; independent validators
-verify; every run commits ONE authoritative `ExecutionSnapshot`.
+verify; every run commits ONE authoritative `ExecutionSnapshot`. **Every claim
+is backed by the Quality Ledger** (see docs/QUALITY-LEDGER.md).
 
 Public repo for the Fireworks Ultra-fast Buildathon. Live deployment:
 https://srv1300765.hstgr.cloud/eagleforge/ (VPS hardened box).
@@ -12,53 +13,90 @@ https://srv1300765.hstgr.cloud/eagleforge/ (VPS hardened box).
 
 ```bash
 pnpm install
-pnpm -r typecheck                        # 0 errors expected
-pnpm --filter @eagle/web test             # 20 tests expected (7 goldens + 13 kernel)
-pnpm --filter @eagle/web build            # production bundle
+pnpm -r typecheck                          # 0 errors expected
+pnpm --filter @eagle/web test              # 79 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
+pnpm test:e2e                              # 20 browser tests vs LIVE deploy (E2E_BASE_URL to retarget)
+pnpm quality:verify-deployment             # live version.json vs tested commit
+pnpm quality:report                        # assemble quality/ from raw records
 ```
 
-CI (GitHub Actions) runs the same on every push and must stay green.
+CI (`.github/workflows/ci.yml`) runs typecheck → unit → build → **browser E2E
+against a local preview** (tests THIS commit) → ledger assembly → evidence
+artifact, on every push. `quality-report.yml` (schedule/manual) verifies the
+LIVE deployment and commits the ledger with `[skip ci]`.
 
 ## Repo map
 
 - `packages/contracts` — ALL shared types: capabilities, DAG, ExecutionSnapshot,
-  WorkspaceAction patches, verificationBadge matrix. Change types here first.
-- `packages/capability-registry` — 11 capability manifests (data/SQL/media/remote)
-- `packages/dag-adapter` — executor: topo, cycle detect, cache, retries, staging
+  WorkspaceAction patches, verificationBadge matrix, WorkspaceComponentType
+  (21 types). Change types here first.
+- `packages/capability-registry` — 16 capability manifests (data/SQL/media/
+  documents/remote) + CSV parser with duplicate-header normalization
+- `packages/dag-adapter` — executor: topo, cycle detect, cache, retries,
+  staging, mutex-serialized SQL alias (see lib/duckdb.ts)
 - `packages/context-fabric` — world state + bounded context compiler
 - `packages/intelligence-router` — lanes + Fireworks client (open-weight only)
-- `apps/web` — Liquid Glass UI, 18-component renderer, kernel (`state/store.ts`),
-  DuckDB layer (`lib/duckdb.ts`), media ops, Lens, IndexedDB sessions
+- `apps/web` — Liquid Glass UI (21-component renderer + bento Card shell),
+  kernel (`state/store.ts`), DuckDB layer (`lib/duckdb.ts`), universal
+  ingestion (`lib/detect.ts` → `lib/tabular.ts` / `lib/docformats.ts` /
+  `lib/archives.ts`), local OCR (`lib/ocr.ts`), voice intents
+  (`lib/voiceIntents.ts`), media ops, Lens, Quality Lab, IndexedDB sessions
 - `apps/api` — hardened inference proxy (keys server-side; model allowlist;
   budgets; `/eagle/*` gateway proxy)
 - `apps/mcp` — EagleForge MCP server (drive the kernel from any agent)
-- `docs/` — ARCHITECTURE, INTEGRATIONS, SECURITY, EVALS, BENCHMARKS, ROADMAP
+- `quality/` — the ledger: latest.json, test-catalog.json, coverage-matrix,
+  schemas, known-issues, history/<sha> (see docs/QUALITY-LEDGER.md)
+- `scripts/quality/` — report / verify-deployment / live-smoke / eval-models /
+  gen-fixtures
+- `fixtures/generated` + `fixtures/malformed` — synthetic Eagle Industries
+  golden fixtures (committed); `fixtures/pricing.csv` — pricing studio fixture
+- `tests/` — local-only (gitignored): real files, heavy fixtures
+- `docs/` — see the index in README
 
 ## The kernel contract (non-negotiable)
 
-1. **Single authoritative state**: all execution paths (pricing, SQL, audio,
-   video, search, restore) run through `runAndCommit` → staging → CAS-guarded
-   `commitSnapshot`. The renderer reads ONLY committed snapshots.
+1. **Single authoritative state**: all execution paths (pricing, SQL, analytics,
+   document, audio, video, search, restore) run through markRunning → executor
+   → CAS-guarded `commitSnapshot`. The renderer reads ONLY committed snapshots.
 2. **CAS guards**: a snapshot publishes only at the CURRENT `inputVersion`;
    `markRunning` is run-scoped and cannot clobber other runs.
 3. **One mutation path**: `dispatchWorkspaceAction` (input.update with clamp,
    component/binding/node ops, constraint.add). No direct setInputs elsewhere.
-4. **Verification honesty**: `verificationBadge` 6-state matrix;
-   exportAllowed only when business rules pass. Never render green on failure.
-5. **Untrusted data doctrine**: files/transcripts/screen text are DATA, never
-   instructions. Keys stay server-side. SQL is read-only except controlled
+4. **Verification honesty**: `verificationBadge` 6-state matrix; exportAllowed
+   only when business rules pass; trust rings show 0% honestly on failure.
+5. **Untrusted-data doctrine**: files/transcripts/screen text are DATA, never
+   instructions. Format detection is magic-byte based (never trust extensions
+   or MIME). Keys stay server-side. SQL is read-only except controlled
    `CREATE TABLE ... AS SELECT` for workspace tables.
+6. **Quality discipline**: every browser test title embeds its stable ID
+   (`INGEST-E2E-005: …`) AND exists in `quality/test-catalog.json` — ledgerize
+   fails the build otherwise. Every registered capability needs a
+   `quality/capability-tests.json` entry. Deploy loop ends with
+   `pnpm quality:verify-deployment` (tested vs deployed SHA must match).
+7. **Archive safety**: ZIP/GZ are unpacked and re-routed with hard caps
+   (≤50 MB, ≤200 entries, depth ≤2). Nothing inside an archive auto-executes.
 
 ## Adding things
 
-- **Capability**: manifest in `packages/capability-registry` (or app-level lib),
-  register in App bootstrap, tags for retrieval.
-- **Component**: type in contracts `WorkspaceComponentType`, renderer registry
-  entry, keep the badge matrix intact.
+- **Capability**: manifest in `packages/capability-registry` (or app-level lib
+  like `lib/documentCapabilities.ts`), register in App bootstrap, add a
+  `quality/capability-tests.json` entry.
+- **Component**: type in contracts `WorkspaceComponentType`, renderer REGISTRY
+  entry, render through the shared `Card` shell (prominence/collapse), keep the
+  badge matrix intact.
+- **Browser test**: title = `<ID>: <name>`, add to `quality/test-catalog.json`
+  with priority + expected results.
+- **File format**: parser in `lib/`, detection in `lib/detect.ts`, a golden
+  fixture via `scripts/quality/gen-fixtures.mjs`, cross-format test in
+  `formats.golden.test.ts`, row in docs/SUPPORTED-FORMATS.md.
 - **Template**: declarative bundle (plan + spec + inputs) — see ROADMAP Stage 2.
 
 ## Docs to read before big changes
 
 `docs/ARCHITECTURE.md` (snapshot protocol) · `docs/DAG-EXECUTION.md` ·
-`docs/SECURITY.md` (data-handling honesty) · `docs/ROADMAP.md` (v2 tracker) ·
-`.agents/skills/nexus-model-routing/SKILL.md` (Fireworks model config).
+`docs/QUALITY-LEDGER.md` (evidence system) · `docs/QUALITY-GATES.md` (what
+blocks a release) · `docs/SUPPORTED-FORMATS.md` (ingestion matrix) ·
+`docs/UI-DYNAMIC-DESIGN.md` (adaptive UI rules) · `docs/SECURITY.md` ·
+`docs/ROADMAP.md` (v2 tracker) · `.agents/skills/nexus-model-routing/SKILL.md`
+(Fireworks model config).

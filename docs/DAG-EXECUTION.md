@@ -15,6 +15,13 @@ exactly one authoritative snapshot per successful run.
    dropped — mixing runs is structurally impossible (race regression test:
    concurrent 12%/20% runs resolve to their own inputs).
 6. The receipt persists with the snapshot (execution ⊕ business verification).
+7. **Every studio uses this path** — pricing, analytics, document, audio,
+   video, image and search all `markRunning` → execute → `commitSnapshot`.
+   Studios that skip the kernel render "NO RUNS" with empty outputs (a bug the
+   quality harness caught; fixed).
+8. **SQL serialization** — DuckDB connections share the catalog; the shared
+   `t` alias is mutex-protected so overlapping analytics queries can never
+   read another dataset's rows.
 
 ## Runtime guarantees
 

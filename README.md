@@ -40,19 +40,22 @@ flowchart LR
     H --> I[Receipt · verified export]
 ```
 
-**Live:** drop a pricing CSV → parsed and profiled locally → a Fireworks
-open-weight model composes a validated plan + workspace (honest deterministic
-fallback without a key) → the DAG executes in your browser → the Enterprise
-Pricing Studio renders → sliders recompute instantly with no model call → the
-margin rule-check verifies → export the verified scenario. Any other tabular
-CSV builds a generic Analytics Studio through real DuckDB SQL. Audio and video
-files build local media studios.
+**Live:** drop almost anything — pricing CSV, unfamiliar spreadsheet, JSON,
+YAML, Parquet, PDF, DOCX, PPTX, EPUB, ZIP, audio, video, a scanned document —
+and a workspace composes around it: parsed and profiled **locally** (scanned
+PDFs get local OCR), a Fireworks open-weight model composes a validated plan
++ workspace (honest deterministic fallback without a key), the DAG executes in
+your browser, and the studio renders with **trust rings**, hero metrics and
+delta chips. Sliders recompute instantly with no model call; the rule-check
+verifies; export the verified scenario. A different dataset → a different
+app, same runtime.
 
 ## Status
 
-- 11 registered capabilities (local + Eagle-engine remote)
-- 18 workspace components · Liquid Glass design system
-- 7 deterministic golden tests · CI green · sessions persist locally
+- 16 registered capabilities (data · SQL · documents + OCR · media · Eagle-engine remote)
+- 21 workspace components · Liquid Glass design system · dynamic bento layouts
+- 79 unit tests + 20 browser E2E (against the live deploy) · CI green · sessions persist locally
+- Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
 ## Docs
@@ -60,9 +63,13 @@ files build local media studios.
 [Architecture](docs/ARCHITECTURE.md) · [Capability Registry](docs/CAPABILITY-REGISTRY.md) ·
 [Context Fabric](docs/CONTEXT-FABRIC.md) · [DAG Execution](docs/DAG-EXECUTION.md) ·
 [Model Routing](docs/MODEL-ROUTING.md) · [Workspace Renderer](docs/WORKSPACE-RENDERER.md) ·
+[Supported Formats](docs/SUPPORTED-FORMATS.md) · [Dynamic UI](docs/UI-DYNAMIC-DESIGN.md) ·
 [Integrations](docs/INTEGRATIONS.md) · [Security](docs/SECURITY.md) ·
-[Deployment](docs/DEPLOYMENT.md) · [Evals](docs/EVALS.md) · [Benchmarks](docs/BENCHMARKS.md) ·
-[Buildathon](docs/BUILDATHON.md) · [Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
+[Deployment](docs/DEPLOYMENT.md) · [Quality Ledger](docs/QUALITY-LEDGER.md) ·
+[Quality Gates](docs/QUALITY-GATES.md) · [Test Matrix](docs/TEST-MATRIX.md) ·
+[Evaluation Methodology](docs/EVALUATION-METHODOLOGY.md) · [Evals](docs/EVALS.md) ·
+[Benchmarks](docs/BENCHMARKS.md) · [Buildathon](docs/BUILDATHON.md) ·
+[Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
 
 ## Run
 
@@ -71,7 +78,9 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 7 deterministic goldens
+pnpm --filter @eagle/web test             # 79 unit tests (parsers, kernel, goldens)
+pnpm test:e2e                             # 20 browser tests against the live deploy
+pnpm quality:report                       # assemble the quality ledger
 ```
 
 ## License

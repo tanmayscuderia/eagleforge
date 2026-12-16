@@ -13,21 +13,30 @@ registry + DAG against `fixtures/pricing.csv`:
 | 20% | ₹21,965,600 | 18.56% | FAIL |
 
 Plus: max-discount solver at 25% margin ≈ 13.13% · concurrent-runs race
-regression (older/newer runs never cross-contaminate) · unknown-capability
-refusal (`verified = false`). **7/7 passing, CI green.**
+regression · unknown-capability refusal · **golden cross-format equivalence**
+(the Eagle Industries dataset in 9 tabular formats yields identical
+totals) · voice-intent fixtures (incl. Hinglish) · malformed-input refusals ·
+WAV trim math. **79 unit tests + 20 browser E2E against the live deploy —
+see the [Quality Ledger](QUALITY-LEDGER.md).**
 
 ## The question Eagle Lab answers
 
 Does the Eagle harness improve **actual task completion** vs a bare model?
 
-## Four configurations
+## Six configurations (harness: `pnpm eval:models`)
 
 | Config | Setup |
 |---|---|
-| A | Bare Flash model (chat only) |
-| B | + capability retrieval + context compiler |
-| C | + full DAG execution + deterministic validators |
-| D | + adaptive routing + bounded repairs |
+| A | Bare model (chat only) |
+| B | + structured schemas (plan/component JSON contract) |
+| C | + context retrieval (dataset profile, business policy) |
+| D | + capability registry & DAG composition rules |
+| E | + verification with one bounded repair attempt |
+| F | + adaptive routing with memory & caching |
+
+Full methodology: [EVALUATION-METHODOLOGY.md](EVALUATION-METHODOLOGY.md).
+Runs are recorded in the Quality Ledger — **blocked (no server key) is a
+legitimate status, never faked**.
 
 ## Dataset plan (60 cases)
 
@@ -44,8 +53,9 @@ capability selection accuracy · median/p95 latency · model calls per task ·
 local + provider cache-hit rates · cost per successful task · independently
 validated output count.
 
-**Integrity rule: numbers appear only when measured — the dashboard shows
-'awaiting benchmark' until a completed run populates it.**
+**Integrity rule: numbers appear only when measured — Eagle Lab renders the
+quality ledger (unit/browser/smoke) today and will show model-eval rows the
+moment a keyed run populates them.**
 
 ## Standard vs Ultra-fast
 

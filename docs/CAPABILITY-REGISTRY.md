@@ -1,39 +1,62 @@
 # Capability Registry
 
-11 capabilities (v0.1.0 manifests): lazy `execute`, JSON input/output schemas,
-artifact compatibility, effects, timeouts, optional independent validators.
+16 registered capabilities: lazy `execute`, JSON input/output schemas, artifact
+compatibility, effects, timeouts, optional independent validators. Format
+detection is magic-byte based (lib/detect.ts) — extensions are a fallback.
+Full ingestion matrix: [SUPPORTED-FORMATS.md](SUPPORTED-FORMATS.md).
+Verification per capability: [../quality/coverage-matrix.json](../quality/coverage-matrix.json).
 
-## Local (browser)
+## Local — data (browser)
 
 | Id | What it does |
 |---|---|
-| `eagle.data.import.v1` | CSV → typed table + column profile (deterministic) |
+| `eagle.data.import.v1` | CSV/TSV → typed table + column profile (duplicate headers normalized deterministically) |
+| `eagle.data.import_table.v1` | XLSX / legacy XLS / ODS / JSON / NDJSON / YAML / TOML / XML → typed table + CSV (SheetJS, js-yaml, smol-toml, fast-xml-parser) |
 | `eagle.data.aggregate.v1` | group + sum/avg/min/max/count |
 | `eagle.data.compute.v1` | numeric ops incl. `discMul` (discount-adjusted multiply) |
-| `eagle.data.sql.v1` | **DuckDB-WASM**: read-only SELECT/WITH over table `t`; write/DDL refused (`E_SQL_READONLY`) |
+| `eagle.data.sql.v1` | **DuckDB-WASM**: read-only SELECT/WITH over table `t`; query mutex serializes overlapping runs (cross-dataset alias contamination fixed, ISOLATION-E2E-001); write/DDL refused (`E_SQL_READONLY`) |
+| `eagle.data.table.create.v1` | controlled `CREATE TABLE … AS SELECT` (workspace tables, joins) |
+| `eagle.data.tables.list.v1` | catalog of registered datasets + derived tables |
+
+## Local — documents (browser)
+
+| Id | What it does |
+|---|---|
+| `eagle.document.extract.v1` v0.2 | per-page text + word/char stats from **PDF** (pdf.js), **DOCX** (mammoth), **PPTX** (slide order), **ODT**, **EPUB** (spine walk), **RTF**, **HTML**, **Markdown**, **TXT**, **EML**, **ICS**, **VCF**, **IPYNB** — fully local; scanned PDFs (no text layer) fall back to **local OCR** (tesseract.js, ≤10 pages, labeled `[ocr]`) |
+| `eagle.data.import_xlsx.v1` | superseded by import_table.v1 (kept registered for compatibility) |
+
+## Local — media (browser, JellyKit-style)
+
+| Id | What it does |
+|---|---|
 | `jellykit.image.compress.v1` | canvas re-encode → WebP, bytes never leave device |
 | `jellykit.audio.trim.v1` | WebAudio trim + gain + linear fade → 16-bit WAV |
 | `jellykit.audio.analyze.v1` | duration/channels/sample-rate + 200-bucket peak envelope |
 | `eagle.media.video.inspect.v1` | seek-and-draw thumbnail strip + metadata |
+| `eagle.search.query.v1` | semantic search over indexed documents — executes via apps/api → Eagle gateway (env-gated, honestly `E_UNAVAILABLE`) |
 
 ## Remote (Eagle engine gateway — env-gated, honestly `E_UNAVAILABLE` without env)
 
 | Id | What it does |
 |---|---|
-| `eagle.documents.extract.v1` | Mortar document extraction |
+| `eagle.documents.extract.v1` | Mortar document extraction (optional escalation for legacy formats) |
 | `eagle.perspective.visualize.v1` | Perspective visualization |
 | `eagle.verify.satisfiability.v1` | z3 SAT/UNSAT verification |
-| `eagle.search.query.v1` | semantic search over indexed documents (Qdrant-backed) |
 
 ## Invocation contract
 
-1. Input schema check → `E_BAD_INPUT` on violation.
-2. `execute()` with `ExecutionContext` (workspace/session/run/node ids,
+1. **Detection first** — dropped files are classified by magic bytes; parsers
+   are dispatched by kind, never by client-supplied MIME.
+2. Input schema check → `E_BAD_INPUT` on violation.
+3. `execute()` with `ExecutionContext` (workspace/session/run/node ids,
    AbortSignal, credentials — **never logged**).
-3. Output schema check + capability validator → failed validation fails the
+4. Output schema check + capability validator → failed validation fails the
    node (bounded retry first).
-4. Media/search capabilities never cache across distinct files; SQL datasets
-   register per content-hash (`data_<hash>.csv`) supporting multiple datasets.
+5. Media/search capabilities never cache across distinct files; SQL datasets
+   register per content-hash (`data_<hash>.csv`) and queries run through a
+   mutex so the shared `t` alias can never leak across datasets.
+6. Heavy engines (pdf.js worker, mammoth, tesseract assets) load lazily —
+   the main bundle stays constant.
 
 ## Retrieval
 

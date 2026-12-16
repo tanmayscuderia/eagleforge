@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - 'quality/**'
       - 'README.md'
+      - 'docs/**'
   pull_request:
 jobs:
   ci:

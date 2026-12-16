@@ -19,6 +19,10 @@
 5. Open Control — every node, duration, cache hit and validator is visible.
 6. Export the verified scenario.
 7. Repeat with a different dataset → a different app, same runtime.
+8. Drop a ZIP of mixed files → every inner format routes to its own studio.
+9. Drop a scanned PDF → local OCR (labeled `[ocr]`) makes it searchable via SQL.
+10. Open Eagle Lab — the quality ledger: unit/browser/smoke evidence, coverage
+    matrix, tested-vs-deployed SHA badge. Measured, never claimed.
 
 ## Honesty ledger (also SECURITY.md)
 
@@ -32,7 +36,8 @@
 ## Submission checklist
 
 - [x] Public repo, MIT, clean history
-- [x] CI green (typecheck → goldens → build)
-- [x] Live deployed preview
+- [x] CI green (typecheck → unit → build → browser E2E vs local preview)
+- [x] Live deployed preview + deployment SHA verification
+- [x] Quality Ledger: quality/latest.json + coverage matrix (docs/QUALITY-LEDGER.md)
 - [ ] Fireworks key configured on the demo deployment (model mode)
 - [ ] Recorded walkthrough using the demo sequence above
