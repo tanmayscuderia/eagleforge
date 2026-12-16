@@ -120,6 +120,26 @@ function useTickUp(target: number, duration = 600): number {
   return display;
 }
 
+/** 0 → target sweep with delay — powers the trust-ring draw-in. */
+function useSweep(target: number, duration = 900, delay = 0): number {
+  const [display, setDisplay] = React.useState(0);
+  React.useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setDisplay(target); return; }
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - t0) / duration));
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(target * eased);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else setDisplay(target);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration, delay]);
+  return display;
+}
+
 const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const raw = resolveBinding(ctx, comp.bindings?.value);
   const value = typeof raw === 'number' ? useTickUp(raw) : raw;
@@ -131,7 +151,7 @@ const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
       <div className="flex items-baseline justify-between gap-2">
         <div className={`eagle-mono font-semibold text-ink ${hero ? 'text-4xl' : 'text-2xl'}`}>{formatValue(value, comp.props.format as string)}</div>
         {d && (
-          <span className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
+          <span key={`${d.dir}${d.amount}`} className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
             {d.dir === 'up' ? '↑' : '↓'} {formatValue(Math.round(d.amount * 100) / 100, comp.props.format as string)}
           </span>
         )}
@@ -172,7 +192,7 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
           <div key={i} className="flex items-center gap-2">
             <div className="w-28 truncate text-xs text-ink-2">{String(d[labelKey])}</div>
             <div className="h-3 flex-1 rounded bg-white/5">
-              <div className="h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%` }} />
+              <div className="eagle-bar h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms` }} />
             </div>
             <div className="eagle-mono w-16 text-right text-xs text-ink-2">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
           </div>
@@ -471,20 +491,22 @@ const ImagePreview: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
 
 const TrustGauge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const v = ctx.verification;
-  const ring = (label: string, frac: number | null, color: string) => {
+  // Fixed call order → hooks are stable across renders.
+  const ring = (label: string, frac: number | null, color: string, idx: number) => {
     const r = 15.9;
     const c = 2 * Math.PI * r;
-    const f = frac === null ? 0 : Math.max(0, Math.min(1, frac));
+    const target = frac === null ? 0 : Math.max(0, Math.min(1, frac));
+    const sweep = useSweep(target, 900, idx * 140);
     return (
       <div key={label} className="flex flex-col items-center gap-1">
         <svg viewBox="0 0 42 42" className="h-14 w-14 -rotate-90">
           <circle cx="21" cy="21" r={r} fill="none" stroke="rgba(120,120,128,0.18)" strokeWidth="4" />
           {frac !== null && (
-            <circle cx="21" cy="21" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${f * c} ${c}`} />
+            <circle cx="21" cy="21" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${sweep * c} ${c}`} />
           )}
         </svg>
         <div className="text-center">
-          <div className="eagle-mono text-xs font-semibold text-ink">{frac === null ? '—' : Math.round(f * 100) + '%'}</div>
+          <div className="eagle-mono text-xs font-semibold text-ink">{frac === null ? '—' : Math.round(sweep * 100) + '%'}</div>
           <div className="text-[10px] uppercase tracking-wider text-muted">{label}</div>
         </div>
       </div>
@@ -493,10 +515,10 @@ const TrustGauge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Trust — verified execution, business rules, validators, cache')} prominence={comp.props.prominence as string}>
       <div className="mt-1 flex items-start justify-around">
-        {ring('Execution', v.execution, '#10b981')}
-        {ring('Business', v.business, '#0ea5e9')}
-        {ring('Validators', v.validators, '#8b5cf6')}
-        {ring('Cache', v.cache, '#f59e0b')}
+        {ring('Execution', v.execution, '#10b981', 0)}
+        {ring('Business', v.business, '#0ea5e9', 1)}
+        {ring('Validators', v.validators, '#8b5cf6', 2)}
+        {ring('Cache', v.cache, '#f59e0b', 3)}
       </div>
     </Card>
   );
@@ -535,7 +557,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
       </span>
       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
     </div>
-    <div className="grid grid-cols-12 gap-3">
+    <div className="eagle-stagger grid grid-cols-12 gap-3">
       {spec.components.map((comp) => {
         const Cmp = REGISTRY[comp.type];
         const SPAN_CLASS: Record<number, string> = {

@@ -245,3 +245,59 @@ input[type='range'].eagle-range::-webkit-slider-thumb:hover { transform: scale(1
 .text-ink { color: var(--ink); }
 .text-ink-2 { color: var(--ink-2); }
 .text-muted { color: var(--muted); }
+
+/* ── motion system (Layer 1) ────────────────────────────────────────── */
+@keyframes eagleIn {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes eaglePop {
+  0% { opacity: 0; transform: scale(.7); }
+  60% { transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes eagleBarGrow { from { width: 0; } }
+@keyframes eagleShimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* bento cascade — staggered card entrance on every fresh studio */
+.eagle-stagger > * { animation: eagleIn .45s cubic-bezier(.2, .8, .2, 1) both; }
+.eagle-stagger > *:nth-child(1) { animation-delay: .02s; }
+.eagle-stagger > *:nth-child(2) { animation-delay: .07s; }
+.eagle-stagger > *:nth-child(3) { animation-delay: .12s; }
+.eagle-stagger > *:nth-child(4) { animation-delay: .17s; }
+.eagle-stagger > *:nth-child(5) { animation-delay: .22s; }
+.eagle-stagger > *:nth-child(6) { animation-delay: .27s; }
+.eagle-stagger > *:nth-child(7) { animation-delay: .32s; }
+.eagle-stagger > *:nth-child(8) { animation-delay: .37s; }
+.eagle-stagger > *:nth-child(n+9) { animation-delay: .42s; }
+
+/* delta chips pop on every appearance/change */
+.eagle-delta { animation: eaglePop .35s cubic-bezier(.2, .8, .2, 1) both; }
+
+/* chart bars grow from baseline + morph on recompute */
+.eagle-bar { animation: eagleBarGrow .7s cubic-bezier(.2, .8, .2, 1) both; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+
+/* batch bar shimmer while a multi-drop builds */
+.eagle-batchbar { position: relative; overflow: hidden; }
+.eagle-batchbar.eagle-busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(59, 130, 246, .1) 50%, transparent 70%);
+  animation: eagleShimmer 1.5s linear infinite;
+  pointer-events: none;
+}
+
+/* compose theater overlay */
+@keyframes eagleFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes eagleDots { 0%, 20% { content: '.'; } 40% { content: '..'; } 60%, 100% { content: '…'; } }
+.eagle-theater-chip {
+  animation: eagleIn .4s cubic-bezier(.2, .8, .2, 1) both;
+}
+.eagle-theater-model {
+  animation: eagleFloat 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eagle-stagger > *, .eagle-delta, .eagle-bar, .eagle-theater-chip, .eagle-theater-model { animation: none !important; }
+  .eagle-batchbar.eagle-busy::after { animation: none !important; }
+}
