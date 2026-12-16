@@ -51,8 +51,15 @@ const commit = {
 
 // ── browser (playwright JSON) ───────────────────────────────────────────────
 const pw = read(join(RAW, 'browser-results.json'));
-const browserRecords = [];
+let browserRecords = [];
+let browserCarriedFrom = null;
 const uncatalogued = [];
+const validateAll = (records) => {
+  for (const r of records) {
+    const cat = lookup(r.title);
+    if (!cat) uncatalogued.push(r.title);
+  }
+};
 let ciRunUrl = process.env.CI_RUN_URL || null;
 if (pw) {
   for (const suite of pw.suites ?? []) {
@@ -91,6 +98,11 @@ if (pw) {
     }
   }
 }
+if (!pw && prevBrowser && prevSha) {
+  browserRecords = markCarried(prevBrowser.records, prevSha);
+  browserCarriedFrom = prevSha;
+  validateAll(browserRecords);
+}
 if (uncatalogued.length) {
   console.error('LEDGER ERROR — browser tests missing from quality/test-catalog.json:\n  ' + uncatalogued.join('\n  '));
   process.exit(2);
@@ -98,8 +110,14 @@ if (uncatalogued.length) {
 
 // ── unit (vitest JSON) ──────────────────────────────────────────────────────
 const vitest = read(join(RAW, 'unit-results.json'));
-const unitRecords = [];
-const unitSuites = [];
+let unitRecords = [];
+let unitSuites = [];
+let unitCarriedFrom = null;
+if (!vitest && prevUnit && prevSha) {
+  unitRecords = markCarried(prevUnit.records, prevSha);
+  unitSuites = prevUnit.suites ?? [];
+  unitCarriedFrom = prevSha;
+}
 if (vitest) {
   for (const tr of vitest.testResults ?? []) {
     const file = tr.name?.replace(ROOT + '/', '') ?? 'unknown';
@@ -129,6 +147,13 @@ if (vitest) {
 }
 
 // ── smoke / performance / deployment ────────────────────────────────────────
+// carry-over: live runs don't produce unit/browser raws — reuse the previous
+// ledger's records, clearly marked with the commit they were actually tested at.
+const prevLatest = read(join(Q, 'latest.json'));
+const prevUnit = read(join(Q, 'latest', 'unit-results.json'));
+const prevBrowser = read(join(Q, 'latest', 'browser-results.json'));
+const markCarried = (records, from) => (records ?? []).map((r) => ({ ...r, carriedFrom: from }));
+const prevSha = prevLatest?.testedCommit ?? null;
 const smoke = read(join(RAW, 'smoke-results.json')) ?? [];
 const perf = read(join(RAW, 'performance.json')) ?? { status: 'not-run', targets: [], measurements: [] };
 const deployment = read(join(RAW, 'deployment.json'));
@@ -184,9 +209,9 @@ const count = (records) => ({
   skipped: records.filter((r) => r.status === 'skipped' || r.status === 'blocked').length,
 });
 const suites = {
-  unit: count(unitRecords),
+  unit: { ...count(unitRecords), ...(unitCarriedFrom ? { carriedFrom: unitCarriedFrom } : {}) },
   integration: count([]),
-  browser: count(browserRecords),
+  browser: { ...count(browserRecords), ...(browserCarriedFrom ? { carriedFrom: browserCarriedFrom } : {}) },
   smoke: count(smokeRecords),
   modelEvaluations: count(modelEvals.records ?? []),
 };
