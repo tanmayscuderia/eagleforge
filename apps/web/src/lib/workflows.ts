@@ -9,7 +9,7 @@
  * validationPlan}; a labeled deterministic fallback covers model-less mode.
  */
 import { PRICING_FIXTURE_CSV as fixtureCsv } from './pricingFixture';
-import type { ExecutionPlan, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
 import { profileTable, type TableMeta } from '@eagle/capability-registry';
 import { routerConfig } from '../state/store';
 
@@ -272,6 +272,40 @@ export function genericDerived(rows: Array<Record<string, unknown>>): Record<str
 
 const ID_LIKE_COL = /^(#|id|ids?|index|no\.?|num(ber)?|page|row_?id|s\.?no\.?|sl\.?)$/i;
 
+export interface ObjectiveShape {
+  op?: 'avg' | 'sum' | 'count';
+  groupBy?: string;
+  chart?: 'barchart' | 'line' | 'pie';
+}
+
+/**
+ * Deterministic 'ask anything' shaping: keywords in the objective override the
+ * default analytics shape. Only overrides when a keyword is present — the
+ * profile heuristic stays in charge otherwise. Keyed mode may still override
+ * via model composition (validated).
+ */
+export function shapeFromObjective(objective: string, profile: TableMeta): ObjectiveShape {
+  const o = objective.toLowerCase();
+  const shape: ObjectiveShape = {};
+  if (/\b(count|how many|number of)\b/.test(o)) shape.op = 'count';
+  else if (/\b(average|mean|avg)\b/.test(o)) shape.op = 'avg';
+  else if (/\b(sum|total)\b/.test(o)) shape.op = 'sum';
+  const byMatch = /\bby\s+([a-z][a-z0-9 _-]{2,30}?)(?=[,.;?!]|$|\b(?:as|and|with|per)\b)/i.exec(objective);
+  if (byMatch) {
+    const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const wanted = norm(byMatch[1]);
+    if (wanted.length >= 3) {
+      const candidates = profile.columns
+        .map((c) => norm(c.name))
+        .filter((n) => n === wanted || (n.length >= 4 && (n.includes(wanted) || wanted.includes(n))));
+      if (candidates.length) shape.groupBy = profile.columns.find((c) => norm(c.name) === candidates.sort((a, b) => b.length - a.length)[0])?.name;
+    }
+  }
+  if (/\b(pie|share|proportion|distribution)\b/.test(o)) shape.chart = 'pie';
+  else if (/\b(trend|over time|time series|timeline)\b/.test(o)) shape.chart = 'line';
+  return shape;
+}
+
 export interface ColumnPick { groupBy: string; valueColumn: string; op: 'sum' | 'avg' }
 
 /**
@@ -307,10 +341,14 @@ export function genericAnalysisPlan(
   revision: number,
   profile: TableMeta,
   csvText: string,
+  override?: { groupBy?: string; valueColumn?: string; op?: 'sum' | 'avg' | 'count' },
 ): ExecutionPlan {
-  const { groupBy, valueColumn, op } = pickColumns(profile);
+  const picked = pickColumns(profile);
+  const groupBy = override?.groupBy ?? picked.groupBy;
+  const valueColumn = override?.valueColumn ?? picked.valueColumn;
+  const op = override?.op ?? picked.op;
   const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
-  const alias = `${op}_${valueColumn.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
+  const alias = op === 'count' ? 'count_records' : `${op}_${valueColumn.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
   return {
     planId: crypto.randomUUID(),
     workspaceId: 'analytics-studio',
@@ -327,7 +365,9 @@ export function genericAnalysisPlan(
         validators: [],
         input: {
           csvText: { source: 'input', ref: 'csvText' },
-          sql: { source: 'literal', value: `SELECT ${q(groupBy)} AS category, COUNT(*) AS records, ROUND(${op === 'avg' ? 'AVG' : 'SUM'}(TRY_CAST(${q(valueColumn)} AS DOUBLE)), 2) AS ${alias} FROM t GROUP BY 1 ORDER BY 2 DESC` },
+          sql: { source: 'literal', value: op === 'count'
+            ? `SELECT ${q(groupBy)} AS category, COUNT(*) AS count_records FROM t GROUP BY 1 ORDER BY 2 DESC`
+            : `SELECT ${q(groupBy)} AS category, COUNT(*) AS records, ROUND(${op === 'avg' ? 'AVG' : 'SUM'}(TRY_CAST(${q(valueColumn)} AS DOUBLE)), 2) AS ${alias} FROM t GROUP BY 1 ORDER BY 2 DESC` },
         },
         timeoutMs: 30000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
         params: { groupBy, valueColumn },
@@ -337,19 +377,30 @@ export function genericAnalysisPlan(
   };
 }
 
-export function genericWorkspaceSpec(revision: number, groupBy: string, valueColumn: string, op: 'sum' | 'avg' = 'sum'): WorkspaceSpec {
-  const alias = `${op}_${valueColumn.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
+export function genericWorkspaceSpec(
+  revision: number,
+  groupBy: string,
+  valueColumn: string,
+  op: 'sum' | 'avg' | 'count' = 'sum',
+  chart: 'barchart' | 'line' | 'pie' = 'barchart',
+  asked?: string,
+): WorkspaceSpec {
+  const alias = op === 'count' ? 'count_records' : `${op}_${valueColumn.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
   return {
     schema: 'eagle.workspace.v1',
     revision,
     title: 'Analytics Studio',
     layout: { type: 'grid', columns: 12 },
     components: [
+      ...(asked ? [{ id: 'asked', type: 'text', span: 12, props: { label: 'Asked', text: `Asked: ${asked}` }, bindings: {} } as WorkspaceComponent] : []),
       { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust' }, bindings: {} },
       { id: 'totalRows', type: 'metric', span: 4, props: { label: 'Rows ingested', format: 'default', prominence: 'compact' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
       { id: 'groupCol', type: 'badge', span: 4, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
       { id: 'valueCol', type: 'badge', span: 4, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
-      { id: 'breakdown', type: 'barchart', span: 6, props: { label: `${op === 'avg' ? 'Average' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias, prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'breakdown', type: chart, span: 6, props: chart === 'pie'
+          ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias, prominence: 'hero' }
+          : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias, prominence: 'hero' },
+        bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'table', type: 'table', span: 6, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export analysis (JSON)' } },
     ],

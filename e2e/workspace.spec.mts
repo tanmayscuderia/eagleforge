@@ -110,7 +110,7 @@ test('ZIP bundle → inner files routed per format', async ({ page }) => {
   });
   await page.locator('#file-input').setInputFiles([{ name: 'bundle.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }]);
   // inner files all route: md → Document Studio, json → table import, csv last → Analytics Studio
-  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Analytics Studio').first()).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible();
   // every inner format produced a persisted workspace — verify on the session shelf
   await page.reload();
@@ -285,5 +285,65 @@ test('VIDEO-E2E-001: synthetic WebM → video inspector duration + thumbnails', 
   await expect(page.getByText('Video Inspector')).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('img').first()).toBeVisible({ timeout: 20_000 });
   expect(await page.locator('img').count()).toBeGreaterThanOrEqual(4);
+});
+
+test('MULTI-DROP-E2E-001: 7 mixed files in one drop → batch bar + switching', async ({ page }) => {
+  await page.goto('./');
+  const fs = await import('node:fs');
+  const G = (n: string) => fileURLToPath(new URL(`../fixtures/generated/${n}`, import.meta.url));
+  const csv = fs.readFileSync(fileURLToPath(new URL('../fixtures/citadel_roles_sample.csv', import.meta.url)));
+  await page.locator('#file-input').setInputFiles([
+    { name: 'products-sheet.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(G('products-sheet.pdf')) },
+    { name: 'policy.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(G('policy.pdf')) },
+    { name: 'citadel.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) },
+    { name: 'products.json', mimeType: 'application/json', buffer: fs.readFileSync(G('products.json')) },
+    { name: 'products.pptx', mimeType: '', buffer: fs.readFileSync(G('products.pptx')) },
+    { name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: fs.readFileSync(G('tone-5s.wav')) },
+    { name: 'products.docx', mimeType: '', buffer: fs.readFileSync(G('products.docx')) },
+  ]);
+  await expect(page.locator('.eagle-batchbar')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.eagle-batchbar button')).toHaveCount(7);
+  // switch into one of the document studios by filename
+  await page.locator('.eagle-batchbar button', { hasText: 'policy.pdf' }).click();
+  await expect(page.getByRole('heading', { name: 'Document Studio' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('policy.pdf — extracted locally').first()).toBeVisible();
+});
+
+test('PASTE-E2E-001: pasted file (Ctrl+V) routes like a drop', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify([{ city: 'Rome', pay: 90000 }])], 'pasted.json', { type: 'application/json' }));
+    const target = (document.querySelector('main') ?? document.body) as HTMLElement;
+    target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+});
+
+test('OBJECTIVE-E2E-001: objective shapes the deterministic analytics (pie + avg)', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('textarea').first().fill('Show me the average pay by Role family as a pie');
+  await page.locator('#file-input').setInputFiles(fixture('citadel_roles_sample.csv'));
+  await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Asked: Show me the average pay by Role family as a pie')).toBeVisible();
+  await expect(page.locator('svg[class*="rotate-90"]').first()).toBeVisible();
+});
+
+test('BYOK-E2E-001: key stored encrypted, probe flips chip, redaction, removal', async ({ page }) => {
+  await page.goto('./');
+  await page.route('**/eagleforge/api/fw/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: '{}' } }], model: 'glm-5p3-flash', usage: { total_tokens: 1 } }) }));
+  await page.getByRole('button', { name: /deterministic mode|models not probed|open-weight models/ }).click();
+  await page.locator('input[type=password]').fill('fw_e2e_test_key_0123456789abcdef');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByText('open-weight models live')).toBeVisible({ timeout: 15_000 });
+  // 'remember' stores ONLY AES-GCM ciphertext in localStorage (never plaintext)
+  const enc = await page.evaluate(() => localStorage.getItem('eagleforge.fwkey.enc') ?? '');
+  expect(enc).not.toContain('fw_e2e_test_key');
+  expect(enc.length).toBeGreaterThan(50);
+  expect(await page.evaluate(() => sessionStorage.getItem('eagleforge.fwkey'))).not.toBeNull(); // session copy is the documented design
+  await page.getByRole('button', { name: 'Remove' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('eagleforge.fwkey.enc'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('eagleforge.fwkey'))).toBeNull();
 });
 

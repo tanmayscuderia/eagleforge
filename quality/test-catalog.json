@@ -139,6 +139,38 @@
         "durationSec": 10,
         "thumbnailsAtLeast": 4
       }
+    },
+    {
+      "id": "MULTI-DROP-E2E-001",
+      "title": "MULTI-DROP-E2E-001: 7 mixed files in one drop → batch bar + switching",
+      "priority": "P0",
+      "expected": {
+        "chips": 7,
+        "switchRestores": true
+      }
+    },
+    {
+      "id": "PASTE-E2E-001",
+      "title": "PASTE-E2E-001: pasted file (Ctrl+V) routes like a drop",
+      "priority": "P1"
+    },
+    {
+      "id": "OBJECTIVE-E2E-001",
+      "title": "OBJECTIVE-E2E-001: objective shapes the deterministic analytics (pie + avg)",
+      "priority": "P1",
+      "expected": {
+        "chart": "pie",
+        "op": "avg"
+      }
+    },
+    {
+      "id": "BYOK-E2E-001",
+      "title": "BYOK-E2E-001: key stored encrypted, probe flips chip, redaction, removal",
+      "priority": "P0",
+      "expected": {
+        "plaintextInStorage": false,
+        "chipFlips": true
+      }
     }
   ],
   "smoke": [
