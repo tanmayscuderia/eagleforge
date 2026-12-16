@@ -9,12 +9,19 @@ import type { MemoryEvent } from '@eagle/context-fabric';
 const store = new Map<string, MemoryEvent[]>();
 const MAX = 40;
 
+// world.sessionId is '' until the first commit — fall back to a stable per-tab key
+let tabSession = '';
 function key(sessionId: string): string {
-  return `eagleforge.memory.${sessionId}`;
+  const id = sessionId || tabSession || (() => {
+    tabSession = crypto.randomUUID();
+    try { sessionStorage.setItem('eagleforge.tab', tabSession); } catch { /* private mode */ }
+    return tabSession;
+  })();
+  if (!sessionId && !tabSession) tabSession = id;
+  return `eagleforge.memory.${id}`;
 }
 
 export function remember(sessionId: string, kind: string, text: string): void {
-  if (!sessionId) return;
   const ev: MemoryEvent = { at: new Date().toISOString(), kind, text: text.slice(0, 220) };
   const list = [ev, ...(store.get(sessionId) ?? [])].slice(0, MAX);
   store.set(sessionId, list);

@@ -628,6 +628,7 @@ export default function App() {
         }
       } else {
         setModelStatus('unavailable');
+        remember(sessionId, 'fallback', `model unreachable — deterministic ${shape} fallback`);
         if (shape === 'pricing') {
           plan = defaultPricingPlan(revisionRef.current);
           spec = pricingWorkspaceSpec(revisionRef.current);
@@ -1642,6 +1643,20 @@ export default function App() {
                   {world.artifacts.map((a) => <div key={a.id}>▤ {a.name} <span className="text-muted">({a.kind}{a.byteSize ? `, ${a.byteSize}B` : ''})</span></div>)}
                 </div>
               )}
+              <div className="eagle-panel mt-4 p-4" style={{ background: 'var(--tint-ai)' }}>
+                <div className="eagle-label">What this workspace remembers — session memory</div>
+                <div className="mt-2 space-y-1.5">
+                  {memoryBlock(world.sessionId, 8).length === 0 ? (
+                    <div className="text-xs text-muted">nothing yet — compositions, adjustments and fallbacks are remembered here</div>
+                  ) : memoryBlock(world.sessionId, 8).map((m, i) => (
+                    <div key={i} className="eagle-row">
+                      <span className="eagle-row-icon" aria-hidden>{m.kind === 'compose' ? '✦' : m.kind === 'fallback' ? '⚠' : m.kind === 'vision' ? '◉' : '·'}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-ink-2">{m.text}</span>
+                      <span className="eagle-row-value eagle-mono">{new Date(m.at).toLocaleTimeString()}</span>
+                    </div>
+                  ))}
+                </div>
+                </div>
             </div>
           )}
         </main>
