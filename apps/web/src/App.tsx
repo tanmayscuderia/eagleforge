@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEagle, routerConfig, setByokKey } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
-  pricingInputs, modelComposition, validateComposition,
+  pricingInputs, modelComposition, validateComposition, describeImage, fileToDownscaledDataUrl,
   genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
@@ -80,7 +80,7 @@ export default function App() {
   const {
     area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
     receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
-    setPlan, setNodeStatus, nodeStatuses, executor, setPricingRows, setPricingCsvText,
+    plan, setPlan, setNodeStatus, nodeStatuses, executor, setPricingRows, setPricingCsvText,
     snapshot, commitSnapshot, markRunning, inputVersion,
     requestBuild, buildRequest, setDispatcher, dispatch,
   } = useEagle();
@@ -98,6 +98,9 @@ export default function App() {
   const [vaultTab, setVaultTab] = useState<'artifacts' | 'lab'>('artifacts');
   const [keyHelpOpen, setKeyHelpOpen] = useState(false);
   const [connectCardDismissed, setConnectCardDismissed] = useState(() => localStorage.getItem('eagleforge.hubcard') === '1');
+  const lastImageFile = useRef<File | null>(null);
+  const [visionBusy, setVisionBusy] = useState(false);
+  const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
     return () => clearInterval(t);
@@ -271,6 +274,8 @@ export default function App() {
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   const buildImageStudio = useCallback(async (file: File) => {
+    lastImageFile.current = file;
+    setVisionBullets(null);
     addLog(`ingesting image: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     revisionRef.current += 1;
     const plan: ExecutionPlan = {
@@ -1055,6 +1060,23 @@ export default function App() {
           <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 !text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 !text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 !text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
             {badge.label}
           </span>
+          <label
+            title="Add files — routed exactly like a drop, from any view"
+            className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs cursor-pointer"
+          >
+            ＋ Add files
+            <input
+              id="global-file-input"
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const picked = [...(e.target.files ?? [])];
+                e.target.value = '';
+                void routeDropped(picked);
+              }}
+            />
+          </label>
           <button
             onClick={() => setKeyPanel((v) => !v)}
             title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys never leave this browser."
@@ -1319,6 +1341,40 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                )}
+                {plan?.workspaceId === 'image-studio' && modelStatus === 'available' && (
+                  <div className="glass mb-3 flex flex-wrap items-center gap-3 px-4 py-2">
+                    <button
+                      className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs"
+                      disabled={visionBusy || !lastImageFile.current}
+                      onClick={() => void (async () => {
+                        if (!lastImageFile.current) return;
+                        setVisionBusy(true);
+                        setVisionBullets(null);
+                        try {
+                          const dataUrl = await fileToDownscaledDataUrl(lastImageFile.current);
+                          const { bullets, servedModel, modelLatencyMs } = await describeImage(dataUrl);
+                          if (bullets.length) {
+                            setVisionBullets(bullets);
+                            lastModelCall.current = [{ purpose: 'describe_image', model: servedModel ?? 'unknown', latencyMs: modelLatencyMs }];
+                            addLog(`✓ vision describe (served by ${servedModel ?? 'model'})`);
+                          } else {
+                            setVisionBullets([]);
+                            addLog('⚠ vision describe unavailable — deterministic fallback');
+                          }
+                        } catch {
+                          setVisionBullets([]);
+                          addLog('⚠ could not read this image format for vision (HEIC is not decodable in this browser)');
+                        }
+                        setVisionBusy(false);
+                      })()}
+                    >
+                      ✦ {visionBusy ? 'Looking…' : 'Describe with AI'}
+                    </button>
+                    {visionBullets && (visionBullets.length
+                      ? <ul className="min-w-0 flex-1 text-xs text-ink-2">{visionBullets.map((b, i) => <li key={i}>• {b}</li>)}</ul>
+                      : <span className="text-xs text-muted">vision unavailable for this image</span>)}
                   </div>
                 )}
                 <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />

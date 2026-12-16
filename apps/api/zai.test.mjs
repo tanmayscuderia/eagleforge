@@ -18,7 +18,7 @@ test('scrub leaves z.ai keys alone but redacts fw_', () => {
 });
 
 test('known model sets per plan (catalog fallback)', () => {
-  assert.deepEqual(zaiKnownModels('coding'), ['glm-4.6', 'glm-4.5-air']);
-  assert.ok(zaiKnownModels('api').includes('glm-4.5v'));
+  assert.deepEqual(zaiKnownModels('coding'), ['glm-5.4', 'glm-5.3', 'glm-5.3-flash']);
+  assert.ok(zaiKnownModels('api').includes('glm-5.3'));
   assert.deepEqual(zaiKnownModels('nonsense'), []);
 });

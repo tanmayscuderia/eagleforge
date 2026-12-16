@@ -407,3 +407,35 @@ export function genericWorkspaceSpec(
     ],
   };
 }
+
+/** Vision: downscale an image client-side (privacy + body cap) and describe it via the model. */
+export async function fileToDownscaledDataUrl(file: File, max = 1024, quality = 0.75): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * scale));
+  c.height = Math.max(1, Math.round(bmp.height * scale));
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', quality);
+}
+
+export async function describeImage(dataUrl: string, prompt?: string): Promise<{ bullets: string[]; servedModel: string | null; modelLatencyMs?: number }> {
+  const { routed } = await import('@eagle/intelligence-router');
+  const t0 = performance.now();
+  try {
+    const outcome = await routed<{ bullets?: string[]; description?: string }>(
+      { apiBase: routerConfig.apiBase },
+      { taskType: 'describe_image', complexity: 'high', requiresVision: true, requiresTools: false, inputTokenBudget: 1600, outputTokenBudget: 400, sessionId: 'eagleforge' },
+      [{ role: 'user', content: [
+          { type: 'image_url', image_url: { url: dataUrl } },
+          { type: 'text', text: prompt ?? 'Describe this image or document in exactly 3 short bullets. If it is a document, capture issuer, amounts and dates.' },
+        ] }],
+      { purpose: 'describe_image' },
+    );
+    const d = outcome.data;
+    const bullets = d?.bullets?.length ? d.bullets : d?.description ? [d.description] : [];
+    return { bullets, servedModel: outcome.servedModel, modelLatencyMs: Math.round(performance.now() - t0) };
+  } catch {
+    return { bullets: [], servedModel: null };
+  }
+}

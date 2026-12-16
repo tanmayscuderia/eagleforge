@@ -20,7 +20,10 @@ Legend: ✅ verified · ⛔ blocked · 🔜 planned · ➖ n/a
 | Dynamic UI (bento prominence/hero/collapse/deltas) | ➖ | ➖ | ✅ | 🔜 | ➖ | ✅ |
 | Trust rings (verification badge) | ➖ | ✅ | ✅ | ✅ | ➖ | ➖ |
 | Session restore (memory L1/L2) | ➖ | ✅ | ✅ | ✅ | ➖ | 🔜 |
-| Voice intents (deterministic) | ✅ | ➖ | 🔜 | ➖ | 🔜 | ➖ |
+| Voice intents (deterministic + stubbed-SR journey) | ✅ | ➖ | ✅ | ➖ | 🔜 | ➖ |
+| Vision describe (glm-5.4, image ingest) | ➖ | ✅ (opt-in LLM tier) | ✅ (opt-in LLM tier) | ➖ | ✅ (client-side downscale only) | ➖ |
+| PII canary (identity values never in model requests) | ➖ | ➖ | ✅ | ➖ | ✅ | ➖ |
+| Prompt injection (file content treated as data) | ➖ | ➖ | ✅ | ➖ | ✅ | ➖ |
 | DAG kernel (CAS/execution snapshot) | ✅ | ✅ | ✅ | ✅ | ➖ | 🔜 |
 | Model access hub (BYOK slots · catalog · pin/auto) | ✅ | ✅ | ✅ | ➖ | ✅ | ➖ |
 | Computer use | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
