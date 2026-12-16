@@ -5,6 +5,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useEagle, routerConfig } from './state/store';
 import { ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec, modelPlan } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
+import LensPanel from './components/LensPanel';
 
 const AREAS = [
   { id: 'home', label: 'Home', icon: '⌂' },
@@ -160,12 +161,7 @@ export default function App() {
             : <div className="eagle-panel mt-10 p-6 text-sm text-slate-400">Canvas is empty — build a workspace from Home.</div>
         )}
 
-        {area === 'lens' && (
-          <div className="eagle-panel mt-10 p-6 text-sm text-slate-400">
-            <div className="font-semibold text-slate-300">Eagle Lens — authorized live context</div>
-            <p className="mt-2">Voice + screen context panel. Browser speech recognition and display capture are wired in the next sprint; capture indicators and stop controls ship with them (never silent capture).</p>
-          </div>
-        )}
+        {area === 'lens' && <LensPanel />}
 
         {area === 'control' && (
           <div className="eagle-panel mt-10 p-6">

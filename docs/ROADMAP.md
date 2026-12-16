@@ -16,7 +16,7 @@
 2. DuckDB-WASM worker (Arrow interchange) replacing v1 aggregator for real SQL
 3. Workflow B: images + SKU catalogue (JellyKit capabilities end-to-end)
 4. Workflow C: document comparison via Mortar MCP (gateway credentials)
-5. Lens v1: Web Speech API + getDisplayMedia with visible capture controls
+5. ✅ Lens v1 SHIPPED — Web Speech API voice + getDisplayMedia screen sampling (1fps change-detection), visible capture indicators, stop controls, observations feed world state
 6. Eagle Lab: benchmark harness + first measured runs
 7. VPS deploy: static web + api service on the hardened box, launcher entry
 
