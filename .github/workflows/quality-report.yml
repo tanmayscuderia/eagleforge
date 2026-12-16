@@ -1,0 +1,40 @@
+name: Quality report (live deployment)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * *'
+permissions:
+  contents: write
+jobs:
+  live-quality:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: quality-report
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @eagle/web exec playwright install --with-deps chromium
+      - name: Verify deployment SHA
+        run: node scripts/quality/verify-deployment.mjs
+      - name: Live smoke + performance
+        run: node scripts/quality/live-smoke.mjs
+      - name: Model evaluations (blocked honestly without key)
+        run: node scripts/quality/eval-models.mjs
+        continue-on-error: true
+      - name: Assemble ledger
+        env:
+          CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/quality/report.mjs
+      - name: Commit ledger ([skip ci] — never loops)
+        run: |
+          git config user.name "eagleforge-quality-bot"
+          git config user.email "quality@eagleforge.local"
+          git add quality README.md
+          git diff --cached --quiet || git commit -m "chore(quality): ledger update [skip ci]"
+          git push

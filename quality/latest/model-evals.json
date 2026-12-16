@@ -1,0 +1,108 @@
+{
+  "status": "blocked",
+  "reason": "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable",
+  "records": [
+    {
+      "testId": "MODEL-EVAL-A",
+      "category": "model-eval",
+      "title": "bare model",
+      "priority": "P1",
+      "status": "blocked",
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment",
+      "latencyMs": 454,
+      "usage": null,
+      "servedModel": null,
+      "errors": [
+        "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable"
+      ],
+      "startedAt": "2026-12-16T11:10:28.791Z",
+      "completedAt": "2026-12-16T11:10:29.251Z"
+    },
+    {
+      "testId": "MODEL-EVAL-B",
+      "category": "model-eval",
+      "title": "structured schemas",
+      "priority": "P1",
+      "status": "blocked",
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment",
+      "latencyMs": 382,
+      "usage": null,
+      "servedModel": null,
+      "errors": [
+        "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable"
+      ],
+      "startedAt": "2026-12-16T11:10:29.251Z",
+      "completedAt": "2026-12-16T11:10:29.633Z"
+    },
+    {
+      "testId": "MODEL-EVAL-C",
+      "category": "model-eval",
+      "title": "context retrieval",
+      "priority": "P1",
+      "status": "blocked",
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment",
+      "latencyMs": 41,
+      "usage": null,
+      "servedModel": null,
+      "errors": [
+        "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable"
+      ],
+      "startedAt": "2026-12-16T11:10:29.633Z",
+      "completedAt": "2026-12-16T11:10:29.674Z"
+    },
+    {
+      "testId": "MODEL-EVAL-D",
+      "category": "model-eval",
+      "title": "registry+DAG",
+      "priority": "P1",
+      "status": "blocked",
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment",
+      "latencyMs": 40,
+      "usage": null,
+      "servedModel": null,
+      "errors": [
+        "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable"
+      ],
+      "startedAt": "2026-12-16T11:10:29.674Z",
+      "completedAt": "2026-12-16T11:10:29.714Z"
+    },
+    {
+      "testId": "MODEL-EVAL-E",
+      "category": "model-eval",
+      "title": "verified+repair",
+      "priority": "P1",
+      "status": "blocked",
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment",
+      "latencyMs": 41,
+      "usage": null,
+      "servedModel": null,
+      "errors": [
+        "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable"
+      ],
+      "startedAt": "2026-12-16T11:10:29.714Z",
+      "completedAt": "2026-12-16T11:10:29.755Z"
+    },
+    {
+      "testId": "MODEL-EVAL-F",
+      "category": "model-eval",
+      "title": "adaptive routing",
+      "priority": "P1",
+      "status": "blocked",
+      "commitSha": "9ef0f17cbe65634e0363fff1904e9ab008763c6d",
+      "environment": "live-deployment",
+      "latencyMs": 39,
+      "usage": null,
+      "servedModel": null,
+      "errors": [
+        "Error: BLOCKED: deployment proxy returned HTTP 503 — server-side Fireworks key missing or model unavailable"
+      ],
+      "startedAt": "2026-12-16T11:10:29.755Z",
+      "completedAt": "2026-12-16T11:10:29.794Z"
+    }
+  ]
+}

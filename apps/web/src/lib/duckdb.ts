@@ -68,8 +68,21 @@ export async function registerDataset(csvText: string): Promise<{ name: string }
   return { name };
 }
 
+/**
+ * Query mutex: connections share the DuckDB catalog, and `t` is a shared alias.
+ * Without serialization, two overlapping queries could read another dataset's
+ * rows (found by ISOLATION-E2E-001 in the quality harness).
+ */
+let sqlChain: Promise<unknown> = Promise.resolve();
+
 /** Run a policy-checked query with table `t` aliased to the given dataset. */
-export async function runSqlOnCsv(csvText: string, sql: string): Promise<Array<Record<string, unknown>>> {
+export function runSqlOnCsv(csvText: string, sql: string): Promise<Array<Record<string, unknown>>> {
+  const run = sqlChain.then(() => runSqlOnCsvInner(csvText, sql));
+  sqlChain = run.catch(() => undefined); // keep the chain alive after failures
+  return run;
+}
+
+async function runSqlOnCsvInner(csvText: string, sql: string): Promise<Array<Record<string, unknown>>> {
   assertSafeSql(sql);
   const db = await getDB();
   const tableName = await ensureDataset(db, csvText);

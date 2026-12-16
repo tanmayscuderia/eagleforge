@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EagleForge quality manifest",
+  "type": "object",
+  "required": ["schemaVersion", "testedCommit", "generatedAt", "overallStatus", "suites"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "testedCommit": { "type": "string" },
+    "deploymentCommit": { "type": ["string", "null"] },
+    "generatedAt": { "type": "string" },
+    "deploymentUrl": { "type": "string" },
+    "overallStatus": { "type": "string", "enum": ["pass", "fail", "blocked", "not-run"] },
+    "suites": { "type": "object" },
+    "criticalFailures": { "type": "array" },
+    "knownLimitations": { "type": "array" },
+    "reports": { "type": "object" },
+    "ciRunUrl": { "type": ["string", "null"] }
+  }
+}

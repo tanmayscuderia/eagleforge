@@ -8,7 +8,15 @@
     "dev": "pnpm --filter @eagle/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "test:unit": "pnpm --filter @eagle/web test --reporter=json --outputFile=quality/raw/unit-results.json",
+    "test:e2e": "pnpm --filter @eagle/web exec playwright test",
+    "test:visual": "node scripts/quality/visual.mjs",
+    "test:smoke": "node scripts/quality/live-smoke.mjs",
+    "eval:models": "node scripts/quality/eval-models.mjs",
+    "quality:fixtures": "node scripts/quality/gen-fixtures.mjs",
+    "quality:report": "node scripts/quality/report.mjs",
+    "quality:verify-deployment": "node scripts/quality/verify-deployment.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

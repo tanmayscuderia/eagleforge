@@ -88,7 +88,7 @@ function fromTextContent(name: string, text: string): FileKind {
 export async function detectKind(file: File): Promise<FileKind> {
   const e = ext(file.name);
   const mime = file.type;
-  const bytes = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
+  const bytes = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
   if (bytes.length === 0) return 'unsupported';
   const magic = latin1(bytes.subarray(0, 512));
   if (magic.startsWith('%PDF')) return 'pdf';
@@ -96,12 +96,11 @@ export async function detectKind(file: File): Promise<FileKind> {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 3 || bytes[2] === 5 || bytes[2] === 7)) {
     const names = latin1(bytes); // zip entry names are never compressed
     if (names.includes('epub+zip')) return 'epub';
-    if (names.includes('[Content_Types].xml') || names.includes('word/document.xml') || names.includes('ppt/presentation.xml') || names.includes('xl/workbook.xml')) {
-      if (names.includes('word/')) return 'docx';
-      if (names.includes('ppt/')) return 'pptx';
-      if (names.includes('xl/')) return 'xlsx';
-      if (e === 'docx' || e === 'pptx' || e === 'xlsx') return e as FileKind;
-    }
+    const hasCT = names.includes('[Content_Types].xml');
+    if (hasCT && names.includes('word/')) return 'docx';
+    if (hasCT && names.includes('ppt/')) return 'pptx';
+    if ((hasCT && names.includes('xl/')) || names.includes('xl/workbook.xml')) return 'xlsx';
+    if (e === 'docx' || e === 'pptx' || e === 'xlsx') return e as FileKind;
     if (names.includes('opendocument.text') || e === 'odt') return 'odt';
     if (names.includes('opendocument.spreadsheet') || e === 'ods') return 'ods';
     return 'zip';
@@ -110,6 +109,7 @@ export async function detectKind(file: File): Promise<FileKind> {
   // CFB (Compound File Binary): .msg is parseable; legacy .doc/.ppt stay honest
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
     if (e === 'msg') return 'msg';
+    if (e === 'xls') return 'xls'; // legacy .xls is also a CFB container
     return 'unsupported';
   }
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return 'unsupported'; // PE executable — never route

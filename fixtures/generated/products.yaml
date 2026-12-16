@@ -1,0 +1,16 @@
+- product: Alpha
+  units: 100
+  price: 1000
+  unit_cost: 600
+- product: Beta
+  units: 200
+  price: 500
+  unit_cost: 300
+- product: Gamma
+  units: 50
+  price: 2000
+  unit_cost: 1200
+- product: Delta
+  units: 150
+  price: 800
+  unit_cost: 480
