@@ -1,57 +1,46 @@
-# Eagle DAG — Execution Runtime
+# Eagle DAG — Execution Runtime + Snapshot Protocol
 
-(`packages/dag-adapter`) The model's plan becomes an explicit graph — never a
-loose series of chat messages.
+The model's plan becomes an explicit graph. The executor runs it and commits
+exactly one authoritative snapshot per successful run.
 
-## Plan shape
+## Snapshot protocol (Stage 1)
 
-```ts
-interface ExecutionPlan {
-  planId; workspaceId; revision;
-  nodes: ExecutionNode[];   // capabilityId + typed InputBindings + deps
-  inputs: Record<name, {type, value, min, max, label}>;  // workspace-bound
-}
-```
-
-Bindings: `{source:'node', ref:'node.<id>.output.<path>'}` ·
-`{source:'input', ref:'<inputName>'}` · `{source:'literal', value}`.
+1. Capture `inputVersion` at run start — the run belongs to THIS input state.
+2. Node outputs accumulate in a **staging map** (function-local).
+3. Status-only progress events update the UI (shimmer + node statuses);
+   committed outputs remain visible — values never flicker mid-run.
+4. After execution: business rules evaluate against **staging** outputs.
+5. **CAS commit**: the snapshot publishes only if `inputVersion` is still
+   current. Otherwise the run logs `stale run discarded` and its outputs are
+   dropped — mixing runs is structurally impossible (race regression test:
+   concurrent 12%/20% runs resolve to their own inputs).
+6. The receipt persists with the snapshot (execution ⊕ business verification).
 
 ## Runtime guarantees
 
-- **Topological execution** with cycle detection (`E_PLAN_CYCLE` refuses).
-- **Typed binding resolution** across node outputs and user inputs.
-- **Content-addressed caching** — key = capability version + normalized input
-  + params; unchanged inputs are cache hits (shown in Control + receipts).
-- **Bounded retries** per node (`retryLimit`), each attempt re-validated.
-- **Timeout + cancellation** via AbortSignal.
-- **Parameter invalidation** — `invalidatedBy(plan, 'discount')` returns the
-  node + transitive dependents; sliders re-run only those, locally,
-  at browser speed, with **no model call**.
-- **Revision checks** — stale results never overwrite newer workspace work.
+Topological execution · cycle detection (`E_PLAN_CYCLE`) · typed bindings ·
+content-addressed caching (capability version + normalized input) · bounded
+retries · timeout + cancellation (AbortSignal) · dependency-failure
+propagation · parameter invalidation (`invalidatedBy(inputKey)`).
 
 ## Node statuses
 
 `pending → ready → running → validating → succeeded | failed | cancelled`
-(+ `awaiting_approval`, `stale`) — the Control panel renders the live trace.
+(+ `awaiting_approval`, `stale`) — live in Control and `dagview`.
 
-## ExecutionResult + Receipts
+## Receipt + verification levels
 
-Every node yields `{status, output, artifacts, durationMs, cached?, error?,
-validation[]}`. A run yields a **receipt**: nodes, model calls, validators
-run, and a `verified` flag that is true only when every executed node passed
-its validators. Receipts are export provenance and, later, Eagle Lab training
-data.
+| Level | Meaning |
+|---|---|
+| `verified` (execution) | every executed node succeeded |
+| `businessVerification` | workspace rule constraints: passed / failed / unknown / not-applicable |
 
-## Repair policy (in flight)
+A green execution with a failed business constraint renders amber — never
+misleading green.
 
-On failure: classify → re-check contract + inputs → deterministic fallback →
-narrow model repair request (`repair` task, escalation lane) → re-validate →
-re-run node + downstream. **Max 2 model-assisted attempts**, then user
-clarification. The goal is controlled recovery, not infinite loops.
+## Repair policy
 
-## Parallel candidate execution (design)
-
-For ambiguous joins/decisions, multiple validated candidates execute and are
-evaluated on referential coverage, duplicates, nulls, schema fit and
-numerical consistency — the best *verified* result wins, not the most
-confident model.
+On failure: classify → contract/inputs re-check → deterministic fallback →
+narrow model repair (`repair` task, escalation lane) → re-validate → re-run
+the node + downstream. **Max 2 model-assisted attempts**, then user
+clarification. (Model-assisted repair lands with Fireworks key mode.)

@@ -47,3 +47,23 @@ json_object`; streaming via SSE for progress surfaces.
 - Cancellation, timeout, backoff, max-calls budgets per task.
 - Nexus dev usage and runtime API usage are instrumented separately —
   buildathon Nexus credits are not assumed to cover application inference.
+
+## Shipped enforcement (apps/api)
+
+- Exact-path allowlist: only `POST /fw/v1/chat/completions` proxies.
+- Model allowlist: open-weight set only (`glm-5p3`, `glm-5p3-flash`,
+  `glm-latest`, `deepseek-v4p1-flash-1214`, `auto`) — closed-model escalation
+  is refused server-side (`403`), no silent fallback.
+- 256KB request cap · `max_tokens` clamp (2000) · per-IP token bucket
+  (20 burst / 10 per min) · per-IP daily demo budget (300) · CORS origin
+  allowlist · loopback bind inside the container.
+- SSE streaming passes through unbuffered.
+
+## In flight
+
+- `ModelExecutionPolicy` object (providers, ids, requireOpenWeights,
+  call/token/duration/cost budgets) surfaced as a configuration.
+- `ModelCallReceipt` telemetry (provider, served model, tokens, TTFT,
+  latency, outcome) recorded into execution receipts.
+- BYOK settings surface for end users (keys encrypted at rest, never in
+  exports, logs or model context).

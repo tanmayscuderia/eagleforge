@@ -1,108 +1,80 @@
-# EagleForge — Architecture
+# EagleForge — Architecture (v2)
 
-**The core idea in one line:** the model never executes anything. It thinks in
-typed plans; deterministic tools execute; independent validators verify; the
-workspace renders results bound to real computation.
+**One-line principle:** the model never executes anything. It composes typed
+plans and workspace specs; deterministic tools execute locally; independent
+validators verify; every run commits an atomic, authoritative snapshot.
 
-## Data flow
+## Data flow (v2)
 
 ```
-User intent / files / voice        ← untrusted DATA, never instructions
+Intent · files · voice · screen        ← untrusted DATA, never instructions
         │
         ▼
 CONTEXT FABRIC (packages/context-fabric)
-  WorldState: intent, artifacts (+content hashes), observations,
-  permissions, active runs
-        │  context compiler → BOUNDED request
+  WorldState → context compiler → bounded model request
+        │
         ▼
-MODEL (packages/intelligence-router → apps/api → Fireworks)
-  lanes: fast (GLM Flash) · orchestration (DeepSeek V4.1) ·
-  verification/escalation (GLM 5.3 / Nexus auto)
-        │  emits TYPED PLAN (JSON, schema-checked, capability ids only)
+INTELLIGENCE ROUTER (packages/intelligence-router → apps/api → Fireworks)
+  lanes: fast (GLM Flash) · orchestration (DeepSeek V4.1) · escalation
+  open-weight-only policy enforced server-side (model allowlist)
+        │  validated composition {plan, workspace}
         ▼
 CAPABILITY REGISTRY (packages/capability-registry)
-  manifests · retrieval (artifact-compat + lexical rank) · lazy execute
+  11 capabilities · retrieval · schema-checked invocation
         │
         ▼
 EAGLE DAG (packages/dag-adapter)
-  topo order · cycle detection · typed bindings · parallel-ready ·
-  content-addressed cache · bounded retries · cancellation ·
-  parameter invalidation
-        │ per node
+  topo · cycle detect · content-addressed cache · retries · timeouts ·
+  dependency-failure propagation · parameter invalidation
+        │ per-node status streams; OUTPUTS ACCUMULATE IN STAGING
         ▼
-VALIDATORS — deterministic first (schema, numeric, rule),
-model-verify only as supplement. Failed → bounded repair, never silent pass.
-        │ pass
-        ▼
-WORKSPACE RENDERER (apps/web/src/workspace/renderer.tsx)
-  eagle.workspace.v1 · components bind to node outputs & user inputs ·
-  sliders recompute LOCALLY (no model call) · VERIFIED/PROVISIONAL labels
+EXECUTION SNAPSHOT (atomic commit)  ← single authoritative state
+  staging outputs + inputs + business verification → commitSnapshot()
+  CAS-gated on inputVersion: stale runs can never publish
         │
         ▼
-EXECUTION RECEIPT — per-node status/duration/cache/validators + model calls.
-Feeds Eagle Control, export provenance, Eagle Lab training data.
+WORKSPACE RENDERER (apps/web) — 18 components bound to committed outputs
+        │
+        ▼
+RECEIPT — executionVerified ⊕ businessVerification ⊕ per-node validation
 ```
 
-## The six layers
+## The snapshot protocol (Stage 1)
 
-### 1. Context Fabric — the world model
-Structured `WorldState` (see `packages/contracts`): intent + constraints,
-artifacts with content hashes, observations (file/voice/screen/tool-result),
-permissions, active runs. The **context compiler** distills it into a bounded
-model request: goal + ≤3 artifact schemas + 6–12 relevant capabilities — never
-unbounded history. File profiling (CSV parse, column types, row counts) is
-**deterministic — no model is needed to understand a file**.
+The renderer **never** reads in-flight DAG outputs. The executor accumulates
+node outputs in a staging map; statuses stream as progress only. After all
+nodes finish:
 
-### 2. Intelligence Router — which model thinks
-Deterministic policies per task type: low-complexity semantic decisions →
-`glm-5p3-flash`; planning/composition/SQL → DeepSeek V4.1 Flash; high
-complexity, repairs and semantic verification → escalation lane. `auto`
-(Nexus Auto) is an opt-in mode. Keys live server-side (`apps/api`); user BYOK
-keys ride as provider headers. The served model is recorded on every call.
-See [MODEL-ROUTING.md](MODEL-ROUTING.md).
+1. Business rules (workspace `rulecheck` components) evaluate against
+   **staging** outputs.
+2. A complete `ExecutionSnapshot` assembles: outputs, inputs, node statuses,
+   `executionVerified`, `businessVerification`
+   (`passed | failed | unknown | not-applicable`), validators, cached nodes.
+3. The snapshot commits **only if `inputVersion` is still current** — a slider
+   moved mid-run means the run is stale and is discarded, not rendered.
+4. All components re-render from the committed snapshot. Rapid input changes
+   therefore can never mix outputs across runs (race regression test:
+   `pricing.golden.test.ts`).
 
-### 3. Capability Registry — how Eagle knows every tool
-Each tool is a **manifest**: id, version, description, JSON input/output
-schemas, accepts/produces artifact types, execution target, determinism,
-effects, timeout, lazy `execute`, optional validator. Retrieval filters by
-artifact compatibility and ranks lexically (semantic + historical-success
-weights arrive with Eagle Lab). Adapters: built-ins (CSV/aggregate/compute/
-JellyKit image), Mortar + Perspective + z3 via the Eagle engine gateway (MCP).
-See [CAPABILITY-REGISTRY.md](CAPABILITY-REGISTRY.md).
+## Layers
 
-### 4. Eagle DAG — the execution engine
-Plans become graphs: topological execution, cycle detection, typed binding
-resolution, content-addressed caching (capability version + normalized input),
-bounded retries, cancellation, and **parameter invalidation** — changing the
-discount slider re-runs only affected nodes + transitive dependents, at
-browser speed, with zero model calls. Explicit node statuses
-(`pending/ready/running/awaiting_approval/validating/succeeded/failed/cancelled/stale`)
-and revision checks prevent stale results overwriting newer work.
-See [DAG-EXECUTION.md](DAG-EXECUTION.md).
+1. **Context Fabric** — world model + bounded compiler (see
+   [CONTEXT-FABRIC.md](CONTEXT-FABRIC.md)).
+2. **Intelligence Router** — lanes, open-weight allowlist, BYOK headers (see
+   [MODEL-ROUTING.md](MODEL-ROUTING.md)).
+3. **Capability Registry** — 11 capabilities, lazy execution, retrieval (see
+   [CAPABILITY-REGISTRY.md](CAPABILITY-REGISTRY.md)).
+4. **Eagle DAG** — see [DAG-EXECUTION.md](DAG-EXECUTION.md).
+5. **Workspace Renderer** — 18 components (see
+   [WORKSPACE-RENDERER.md](WORKSPACE-RENDERER.md)).
+6. **Persistence** — sessions auto-save to IndexedDB after every verified run
+   (world + spec + inputs + receipt + node outputs); Recent sessions restore
+   fully without a model call. OPFS for artifacts is the next storage tier.
 
-### 5. Workspace Renderer — the visible product
-`eagle.workspace.v1` specs are declarative: the model emits component
-declarations + bindings, **never executable JavaScript**. Components (metric,
-slider, select, table, barchart, rulecheck, badge, text, dagview, export)
-bind to DAG outputs and user inputs. Every workspace is labeled VERIFIED or
-PROVISIONAL from real validator outcomes. See [WORKSPACE-RENDERER.md](WORKSPACE-RENDERER.md).
+## Honest states
 
-### 6. Receipts & Eagle Control
-Every run yields a receipt: per-node status/duration/cache-hit/validators,
-model calls, verified flag. It powers the Control panel trace, export
-provenance, and (later) Eagle Lab training-data export.
-
-## Honest states — the design principle
-- Model unreachable → **deterministic mode**: parsing, planning-fallback,
-  execution, workspace and export stay real; the UI labels it.
-- Remote capability without gateway credentials → registered but
-  `E_UNAVAILABLE`; never a fake success.
-- Lab shows "awaiting benchmark" until numbers are measured. **Numbers are
-  never fabricated.**
-- `verified` is true only when every validator actually ran and passed.
-
-## Deployment shape
-Browser-first and local-first: parsing, analytics, recompute and validation
-run on the user's device. The VPS hosts the static app, the inference proxy
-(`apps/api`, holds keys), and the existing Eagle engine gateway (MCP). See
-[DEPLOYMENT.md](DEPLOYMENT.md).
+- Model unreachable → **deterministic mode** (labeled) — parsing, planning
+  fallback, execution, workspace and export stay real.
+- Remote capability without gateway env → registered, `E_UNAVAILABLE`.
+- Business constraint unsatisfied → amber **NOT SATISFIED**, never green.
+- Lab → "awaiting benchmark" until measured.

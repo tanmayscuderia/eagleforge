@@ -1,13 +1,12 @@
-# 🦅 EagleForge
+# 🔨 EagleForge
 
-**Software that adapts to you.** A real-time, context-aware, executable AI
-workspace: open-weight Fireworks models decide, deterministic tools execute
-locally in your browser, independent validators verify — and every workspace
-is built on demand around your files and intent.
+**Software that adapts to you — and proves it.** A real-time, context-aware,
+executable AI workspace: open-weight Fireworks models compose typed plans,
+deterministic tools execute locally in your browser, independent validators
+verify every number — and sessions persist on your device.
 
-Built for the Fireworks Ultra-fast Buildathon on the pre-existing Eagle
-ecosystem (Eagle engine, Mortar, EagleKit/OpenJellyKit, Perspective) — see
-[PRIOR_WORK.md](PRIOR_WORK.md).
+Built on the pre-existing Eagle ecosystem (Eagle engine, Mortar, EagleKit,
+Perspective) — see [PRIOR_WORK.md](PRIOR_WORK.md).
 
 ## How it works
 
@@ -15,29 +14,37 @@ ecosystem (Eagle engine, Mortar, EagleKit/OpenJellyKit, Perspective) — see
 flowchart LR
     A[Intent · files · voice · screen] --> B[Context Fabric]
     B -- bounded context --> C[Fireworks open-weight model]
-    C -- typed plan --> D[Eagle DAG]
+    C -- validated composition --> D[Eagle DAG]
     D -- capabilityId --> E[Capability Registry]
-    E --> F[local tools · Eagle engine · Mortar · JellyKit]
+    E --> F[DuckDB-WASM · JellyKit · Eagle engine]
     F --> G[Validators]
-    G -- pass --> H[Workspace Renderer]
-    G -- fail --> I[Bounded repair]
-    I --> D
-    H --> J[Execution receipt · export]
+    G -- atomic snapshot --> H[Workspace Renderer]
+    H --> I[Receipt · verified export]
 ```
 
-**Workflow A, live today:** drop a pricing CSV → parsed and profiled locally →
-a Fireworks open-weight model composes a typed plan (honest deterministic
-fallback when model access is off) → the DAG executes in your browser → an
-interactive pricing studio renders → sliders recompute instantly with no model
-call → the margin rule-check verifies → export the verified scenario.
+**Live:** drop a pricing CSV → parsed and profiled locally → a Fireworks
+open-weight model composes a validated plan + workspace (honest deterministic
+fallback without a key) → the DAG executes in your browser → the Enterprise
+Pricing Studio renders → sliders recompute instantly with no model call → the
+margin rule-check verifies → export the verified scenario. Any other tabular
+CSV builds a generic Analytics Studio through real DuckDB SQL. Audio and video
+files build local media studios.
+
+## Status
+
+- 11 registered capabilities (local + Eagle-engine remote)
+- 18 workspace components · Liquid Glass design system
+- 7 deterministic golden tests · CI green · sessions persist locally
+- See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
 ## Docs
 
-[Architecture](docs/ARCHITECTURE.md) · [Context Fabric](docs/CONTEXT-FABRIC.md) ·
-[Capability Registry](docs/CAPABILITY-REGISTRY.md) · [DAG Execution](docs/DAG-EXECUTION.md) ·
+[Architecture](docs/ARCHITECTURE.md) · [Capability Registry](docs/CAPABILITY-REGISTRY.md) ·
+[Context Fabric](docs/CONTEXT-FABRIC.md) · [DAG Execution](docs/DAG-EXECUTION.md) ·
 [Model Routing](docs/MODEL-ROUTING.md) · [Workspace Renderer](docs/WORKSPACE-RENDERER.md) ·
-[Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Evals](docs/EVALS.md) ·
-[Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
+[Integrations](docs/INTEGRATIONS.md) · [Security](docs/SECURITY.md) ·
+[Deployment](docs/DEPLOYMENT.md) · [Evals](docs/EVALS.md) · [Benchmarks](docs/BENCHMARKS.md) ·
+[Buildathon](docs/BUILDATHON.md) · [Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
 
 ## Run
 
@@ -46,9 +53,10 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
+pnpm --filter @eagle/web test             # 7 deterministic goldens
 ```
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Built on prior Eagle ecosystem work; full
-disclosure in [PRIOR_WORK.md](PRIOR_WORK.md).
+MIT — see [LICENSE](LICENSE). Third-party engine licenses are documented in
+each adapter and in [PRIOR_WORK.md](PRIOR_WORK.md).

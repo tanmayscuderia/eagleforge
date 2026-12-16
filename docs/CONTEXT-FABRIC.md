@@ -52,3 +52,27 @@ count) → world state updated → table schemas become discoverable. Only then
 does the user say *"build a pricing calculator with 25% minimum margin"* —
 and that is the first moment Fireworks is invoked, receiving only the relevant
 schema and the constraint.
+
+## Live perception (Lens v1.5)
+
+- **Voice** — Web Speech API final segments become `voice` observations;
+  deterministic intents patch workspace inputs (discount/margin target) and
+  trigger local recompute; unmatched build-intents route to the composition
+  pipeline; TTS replies confirm actions.
+- **Screen** — `getDisplayMedia` sampled ~1fps, 160px downscaled pixel-diff →
+  change-events beyond a 3% threshold; nothing uploaded. L2 OCR / L3 vision
+  analysis are the planned next tiers (labelled tiers, L1 stays the cheap
+  default).
+
+## Memory layers (current)
+
+- **L0 working** — zustand world state (live).
+- **L1 session** — observations + execution receipts in memory; auto-saved
+  sessions in IndexedDB with full restore (Recent sessions on Home).
+- **L2 artifacts** — metadata today; OPFS file storage is the next tier.
+- **L3–L6** — structured knowledge, semantic retrieval, procedural recipes
+  (saved validated plans), evaluation memory: designed, not yet built (see
+  [ROADMAP.md](ROADMAP.md) Stage 3).
+
+Model-generated statements are always attributed to the model — they are
+never promoted to verified facts without a validator.

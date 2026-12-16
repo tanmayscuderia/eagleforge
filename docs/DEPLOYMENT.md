@@ -1,40 +1,50 @@
 # Deployment
 
-## Local development
+## Local
 
 ```bash
 pnpm install
-pnpm --filter @eagle/api dev                      # :8787 (deterministic mode w/o key)
+pnpm --filter @eagle/api dev                      # :8787 (deterministic w/o key)
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
-pnpm --filter @eagle/web dev                      # :5173 (proxies /api → 8787)
+pnpm --filter @eagle/web dev                      # :5173 (proxies /eagleforge/api)
+pnpm --filter @eagle/web test                     # 7 deterministic goldens
 ```
 
-Environment (apps/api): `FIREWORKS_API_KEY`, `FIREWORKS_BASE`
-(default `https://api.fireworks.ai/inference`), `PORT` (default 8787).
+## CI
 
-## VPS (existing Hostinger box, hardened)
+GitHub Actions (`.github/workflows/ci.yml`): pnpm/action-setup reads
+`packageManager` from package.json (do not also set `version`), node 24,
+`pnpm install --frozen-lockfile` → `pnpm -r typecheck` → web goldens → build.
+esbuild builds are approved via `pnpm-workspace.yaml` `onlyBuiltDependencies`.
 
-1. **Frontend** — `pnpm --filter @eagle/web build` → static `dist/` served by
-   nginx under `/eagleforge/` (SPA fallback), assets cached.
-2. **API** — `apps/api` as a systemd service (or container in its own slice,
-   MemoryMax-capped per house pattern), bound to `127.0.0.1:8787`; nginx
-   proxies `/eagleforge/api/ → 127.0.0.1:8787`.
-3. **Launcher** — entry in the platform `deployment/hub/apps.json` + gated
-   nginx subpath per the house recipe; certbot TLS already on the box.
-4. **Secrets** — `FIREWORKS_API_KEY` in a root-owned env file (0600), read by
-   the service; BYOK user keys never stored server-side in v1.
-5. **Optional** — Eagle engine gateway token enables the Mortar/Perspective/z3
-   remote capabilities over loopback.
+## VPS (Hostinger, hardened box)
 
-## Access modes (product)
+1. **Frontend** — `pnpm --filter @eagle/web build` → rsync `dist/` →
+   `/opt/ats/eagleforge/web/`, served by nginx under `/eagleforge/` (SPA
+   fallback via index directive — no try_files/alias trap).
+2. **API** — docker compose `docker-compose.eagleforge.yml`: node:24-alpine,
+   `user 1000`, read-only rootfs, tmpfs /tmp, cap-dropped, loopback port
+   `127.0.0.1:8787`, healthcheck wget /health.
+3. **nginx** — via the ats-infrastructure template + `render-nginx.sh`:
+   `/eagleforge/api/` → proxy (rate-limited), `/eagleforge/` → static alias.
+4. **Launcher** — EagleForge card in `deployment/hub/apps.json`.
+5. **Gates** — `tests/evals.sh && scripts/health-check.sh &&
+   scripts/verify-security.sh` must pass after any change.
 
-- **Instant trial** — rate-limited server-managed Fireworks requests + real
-  local tools.
-- **BYOK** — user connects their own Fireworks/Anthropic/OpenAI key (secure
-  connection; keys stay client-session or encrypted server-side).
-- **Self-hosted** — clone, run locally; deterministic mode works with no key.
+## Environment (apps/api)
 
-## Cost discipline
+| Variable | Purpose |
+|---|---|
+| `FIREWORKS_API_KEY` | enables model mode (absent = deterministic mode) |
+| `FIREWORKS_BASE` | override inference base URL |
+| `EAGLE_GATEWAY_URL` | Eagle engine gateway — enables document search / z3 caps |
+| `EAGLE_TOKEN` | gateway bearer token |
+| `PORT` | default 8787 |
 
-Static delivery + local WASM/browser execution + rate-limited demo access =
-nearly zero marginal cost per visitor for the common path.
+## Data-handling honesty
+
+CSV analysis, SQL, compute and image processing are fully browser-local.
+Model inference sends bounded text context to Fireworks. Lens voice
+recognition may use a browser-vendor service depending on browser. Mortar
+document processing runs on the gateway (remote) when configured. The UI
+labels each of these surfaces accurately.
