@@ -1,0 +1,102 @@
+/**
+ * Eagle Live — adaptive model router + Fireworks provider.
+ *
+ * Lanes: fast (classification/tool-selection/UI) vs verification (checks,
+ * comparisons, repairs). GLM-first / DeepSeek orchestration per the plan;
+ * `auto` opt-in; BYOK provider headers forwarded; served model always recorded.
+ * Credentials never leave the server (apps/api) — the browser talks to /api.
+ */
+import type { ModelRequest, RouteDecision, ModelOutcome } from '@eagle/contracts';
+
+export interface RouterConfig {
+  /** Server-side proxy base (apps/api). Browser calls never carry keys. */
+  apiBase: string;
+  /** Optional direct base override (server-side use / tests). */
+  fireworksBase?: string;
+  fireworksKey?: string;
+  /** BYOK — forwarded as provider headers by apps/api. */
+  anthropicKey?: string;
+  openaiKey?: string;
+  defaultModel?: string;
+}
+
+/** Route policies per spec §11 — deterministic, cheap, explainable. */
+export function decide(req: ModelRequest): RouteDecision {
+  if (req.complexity === 'high' || req.taskType === 'verify_semantic' || req.taskType === 'repair') {
+    return { model: 'auto', lane: 'verification', reason: 'high complexity / verification lane → Nexus Auto escalation' };
+  }
+  if (req.taskType === 'plan' || req.taskType === 'compose_ui' || req.taskType === 'generate_sql') {
+    return { model: 'deepseek-v4p1-flash-1214', lane: 'fast', reason: 'orchestration/composition → DeepSeek Flash (main lane)' };
+  }
+  return { model: 'glm-5p3-flash', lane: 'fast', reason: 'low-complexity semantic decision → GLM Flash' };
+}
+
+interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+/** One model call through apps/api (or direct from the server). */
+export async function chat<T = { text: string }>(
+  cfg: RouterConfig,
+  decision: RouteDecision,
+  messages: ChatMessage[],
+  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string } = {},
+): Promise<ModelOutcome<T>> {
+  const started = performance.now();
+  const base = cfg.fireworksBase ?? `${cfg.apiBase}/fw`;
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (cfg.fireworksKey) headers['authorization'] = `Bearer ${cfg.fireworksKey}`;
+  if (cfg.anthropicKey) headers['x-anthropic-api-key'] = cfg.anthropicKey;
+  if (cfg.openaiKey) headers['x-openai-api-key'] = cfg.openaiKey;
+
+  const res = await fetch(`${base}/v1/chat/completions`, {
+    method: 'POST',
+    headers,
+    signal: opts.signal,
+    body: JSON.stringify({
+      model: decision.model,
+      messages,
+      temperature: opts.temperature ?? 0.2,
+      ...(opts.jsonSchemaHint ? { response_format: { type: 'json_object' } } : {}),
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw Object.assign(new Error(`model call ${res.status}: ${body.slice(0, 200)}`), { code: `E_MODEL_${res.status}`, recoverable: res.status === 429 || res.status >= 500 });
+  }
+  const json = (await res.json()) as {
+    model?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  const content = json.choices?.[0]?.message?.content ?? '';
+  let data = content as unknown;
+  if (opts.jsonSchemaHint) {
+    try {
+      data = JSON.parse(content) as T;
+    } catch {
+      // keep raw string — the caller's validator decides
+    }
+  }
+  return {
+    data: data as T,
+    servedModel: json.model ?? decision.model,
+    latencyMs: Math.round(performance.now() - started),
+    usage: json.usage
+      ? { inputTokens: json.usage.prompt_tokens ?? 0, outputTokens: json.usage.completion_tokens ?? 0 }
+      : undefined,
+  };
+}
+
+/** Convenience: decide + call + return outcome. */
+export async function routed<T = { text: string }>(
+  cfg: RouterConfig,
+  req: ModelRequest,
+  messages: ChatMessage[],
+  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string } = {},
+): Promise<ModelOutcome<T> & { decision: RouteDecision }> {
+  const decision = decide(req);
+  const outcome = await chat<T>(cfg, decision, messages, opts);
+  return { ...outcome, decision };
+}

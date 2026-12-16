@@ -1,0 +1,298 @@
+/**
+ * Eagle Live — shared typed contracts.
+ * eagle.workspace.v1 · capability manifests · DAG execution · receipts.
+ *
+ * These types are the single source of truth between the model, the
+ * capability registry, the DAG executor, the workspace renderer and the
+ * validators. Everything that crosses a boundary is one of these shapes.
+ */
+
+// ─── Capabilities ────────────────────────────────────────────────────────────
+
+export type ExecutionTarget = 'browser-worker' | 'browser-main' | 'desktop' | 'server' | 'mcp';
+
+export type EffectLevel = 'none' | 'local-write' | 'external-write';
+
+export interface CapabilityManifest {
+  /** Stable id, e.g. `eagle.data.query.v1` or `jellykit.image.compress.v1`. */
+  id: string;
+  version: string;
+  description: string;
+  category: 'data' | 'documents' | 'images' | 'media' | 'code' | 'viz' | 'remote';
+  tags: string[];
+  /** JSON Schema (draft 2020-12 subset) for input/output validation. */
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
+  /** Artifact types this capability accepts / produces, e.g. `table`, `csv`, `image/*`. */
+  accepts: string[];
+  produces: string[];
+  executionTarget: ExecutionTarget;
+  deterministic: boolean;
+  cacheable: boolean;
+  effects: EffectLevel;
+  timeoutMs: number;
+  /** Lazy loader — the registry never imports tool code at startup. */
+  execute(input: unknown, ctx: ExecutionContext): Promise<unknown>;
+  validate?(output: unknown): Promise<ValidationResult>;
+}
+
+export interface ExecutionContext {
+  workspaceId: string;
+  sessionId: string;
+  runId: string;
+  nodeId: string;
+  /** Abort signal for cancellation. */
+  signal?: AbortSignal;
+  /** Keys/secrets — never logged, never sent to a model. */
+  credentials?: Record<string, string>;
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  validator: string;
+  details?: string;
+}
+
+// ─── DAG execution ───────────────────────────────────────────────────────────
+
+export type NodeStatus =
+  | 'pending'
+  | 'ready'
+  | 'running'
+  | 'awaiting_approval'
+  | 'validating'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'stale';
+
+export type CachePolicy = 'none' | 'content-addressed';
+
+export interface InputBinding {
+  /** Where the value comes from: a graph node output or a user input. */
+  source: 'node' | 'input' | 'literal';
+  /** `node.<id>.output.<path>` or `inputs.<key>` (not used by literal). */
+  ref?: string;
+  /** When source === 'literal', the value itself. */
+  value?: unknown;
+}
+
+export interface ExecutionNode {
+  id: string;
+  capabilityId: string;
+  input: Record<string, InputBinding>;
+  dependencies: string[];
+  validators: string[];
+  timeoutMs: number;
+  retryLimit: number;
+  cachePolicy: CachePolicy;
+  approvalRequired: boolean;
+  /** Free-form params the node's capability understands. */
+  params?: Record<string, unknown>;
+}
+
+export interface ExecutionPlan {
+  planId: string;
+  workspaceId: string;
+  revision: number;
+  nodes: ExecutionNode[];
+  /** User-adjustable inputs the workspace binds to. */
+  inputs: Record<string, PlanInput>;
+  createdAt: string;
+}
+
+export interface PlanInput {
+  type: 'number' | 'string' | 'boolean';
+  value: unknown;
+  min?: number;
+  max?: number;
+  label?: string;
+}
+
+export interface ExecutionResult {
+  runId: string;
+  nodeId: string;
+  status: NodeStatus;
+  output?: unknown;
+  artifacts: ArtifactRef[];
+  durationMs: number;
+  cached?: boolean;
+  error?: { code: string; message: string; recoverable: boolean };
+  validation: ValidationResult[];
+}
+
+export interface ExecutionReceipt {
+  runId: string;
+  planId: string;
+  workspaceId: string;
+  revision: number;
+  startedAt: string;
+  finishedAt: string;
+  nodes: ExecutionResult[];
+  /** Model usage attributable to this run (planning + repairs). */
+  modelCalls: Array<{ purpose: string; model: string; inputTokens?: number; outputTokens?: number; latencyMs?: number }>;
+  validatorsRun: string[];
+  verified: boolean;
+}
+
+// ─── Workspace (eagle.workspace.v1) ─────────────────────────────────────────
+
+export interface WorkspaceSpec {
+  schema: 'eagle.workspace.v1';
+  revision: number;
+  title: string;
+  layout: { type: 'grid'; columns: number };
+  components: WorkspaceComponent[];
+}
+
+export type WorkspaceComponentType =
+  | 'metric'
+  | 'slider'
+  | 'select'
+  | 'table'
+  | 'barchart'
+  | 'rulecheck'
+  | 'badge'
+  | 'text'
+  | 'dagview'
+  | 'export';
+
+export interface WorkspaceComponent {
+  id: string;
+  type: WorkspaceComponentType;
+  span: number;
+  props: Record<string, unknown>;
+  /** Bindings resolve against node outputs and user inputs. */
+  bindings?: Record<string, { source: 'node' | 'input'; ref: string }>;
+  actions?: { change?: string; click?: string };
+}
+
+// ─── World state / context fabric ────────────────────────────────────────────
+
+export interface Observation {
+  id: string;
+  at: string;
+  kind: 'file' | 'voice' | 'screen' | 'tool-result' | 'user';
+  summary: string;
+  payload?: unknown;
+}
+
+export interface ArtifactRef {
+  id: string;
+  kind: string;
+  name: string;
+  contentHash?: string;
+  byteSize?: number;
+  uri?: string;
+  meta?: Record<string, unknown>;
+}
+
+export interface WorldState {
+  workspaceId: string;
+  sessionId: string;
+  revision: number;
+  intent: { goal: string; constraints: Record<string, unknown>; successCriteria: string[] };
+  environment: { platform: 'browser' | 'desktop' | 'remote'; locale: string };
+  observations: Observation[];
+  artifacts: ArtifactRef[];
+  availableCapabilities: string[];
+  activeRuns: Array<{ runId: string; planId: string }>;
+  permissions: string[];
+  workspaceSpec?: WorkspaceSpec;
+  userPreferences: Record<string, unknown>;
+}
+
+/** The context compiler distills world state into a bounded model request. */
+export interface CompiledContext {
+  system: string;
+  goal: string;
+  relevantArtifacts: ArtifactRef[];
+  relevantCapabilities: string[];
+  tokenBudgetHint: number;
+}
+
+// ─── Model routing ───────────────────────────────────────────────────────────
+
+export type TaskType =
+  | 'classify'
+  | 'extract'
+  | 'plan'
+  | 'compose_ui'
+  | 'generate_sql'
+  | 'repair'
+  | 'verify_semantic'
+  | 'describe';
+
+export interface ModelRequest {
+  taskType: TaskType;
+  complexity: 'low' | 'medium' | 'high';
+  requiresVision: boolean;
+  requiresTools: boolean;
+  inputTokenBudget: number;
+  outputTokenBudget: number;
+  latencyBudgetMs?: number;
+  sessionId: string;
+}
+
+export interface RouteDecision {
+  model: string;
+  lane: 'fast' | 'verification';
+  reason: string;
+}
+
+/** Envelope returned by every model-assisted call, with the served model recorded. */
+export interface ModelOutcome<T = unknown> {
+  data: T;
+  servedModel: string;
+  latencyMs: number;
+  usage?: { inputTokens: number; outputTokens: number };
+}
+
+// ─── Lightweight schema validation (no ajv dependency in v1) ────────────────
+
+export function validateAgainstSchema(value: unknown, schema: Record<string, unknown>, validator = 'json-schema'): ValidationResult {
+  const type = schema['type'];
+  let ok = true;
+  let details: string | undefined;
+  if (type === 'object' && (typeof value !== 'object' || value === null || Array.isArray(value))) {
+    ok = false;
+    details = 'expected object';
+  } else if (type === 'array' && !Array.isArray(value)) {
+    ok = false;
+    details = 'expected array';
+  } else if (type === 'string' && typeof value !== 'string') {
+    ok = false;
+    details = 'expected string';
+  } else if (type === 'number' && typeof value !== 'number') {
+    ok = false;
+    details = 'expected number';
+  } else if (type === 'boolean' && typeof value !== 'boolean') {
+    ok = false;
+    details = 'expected boolean';
+  }
+  const required = schema['required'] as string[] | undefined;
+  if (ok && required && typeof value === 'object' && value !== null) {
+    const missing = required.filter((k) => !(k in (value as Record<string, unknown>)));
+    if (missing.length) {
+      ok = false;
+      details = `missing: ${missing.join(', ')}`;
+    }
+  }
+  const props = schema['properties'] as Record<string, Record<string, unknown>> | undefined;
+  if (ok && props && typeof value === 'object' && value !== null) {
+    for (const [k, ps] of Object.entries(props)) {
+      const v = (value as Record<string, unknown>)[k];
+      if (v !== undefined && ps['type'] === 'number' && typeof v !== 'number') {
+        ok = false;
+        details = `${k}: expected number`;
+        break;
+      }
+      if (v !== undefined && ps['type'] === 'string' && typeof v !== 'string') {
+        ok = false;
+        details = `${k}: expected string`;
+        break;
+      }
+    }
+  }
+  return { valid: ok, validator, details };
+}
