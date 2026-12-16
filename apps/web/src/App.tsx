@@ -1120,11 +1120,11 @@ export default function App() {
       )}
 
       <div className="flex flex-1 gap-4 min-h-0">
-        <nav className="glass flex w-16 flex-col items-center gap-1 py-3">
+        <nav className="glass flex w-14 flex-col items-center gap-1.5 py-3">
           {AREAS.map(({ id, label, Icon }) => (
             <button key={id} onClick={() => setArea(id)} title={label}
-              className={`flex w-12 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-muted hover:bg-white/60 hover:text-ink-2'}`}>
-              <Icon size={16} /> {label}
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-muted hover:bg-white/60 hover:text-ink-2'}`}>
+              <Icon size={18} />
             </button>
           ))}
         </nav>
@@ -1132,7 +1132,7 @@ export default function App() {
         <main className="flex-1 overflow-auto pb-2">
           {area === 'home' && (
             <div className="mx-auto mt-4 max-w-6xl space-y-4">
-              <div className="glass glass-sweep eagle-settle p-6">
+              <div className="eagle-hero glass-sweep eagle-settle p-6">
                 <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]">
                 <div className="min-w-0">
                 <div className="eagle-label">{greeting} — EagleForge, the model-optional AI workspace</div>
@@ -1433,8 +1433,8 @@ export default function App() {
                       const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
                       const tone = status === 'succeeded' ? 'text-emerald-500' : status === 'running' ? 'animate-pulse text-amber-500' : status === 'failed' ? 'text-red-500' : 'text-slate-400';
                       return (
-                        <div key={n.id} className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                        <div key={n.id} className="eagle-row min-w-0 !px-2 !py-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <span className={`shrink-0 ${tone}`}>{icon}</span>
                             <span className="truncate text-ink-2">{n.id}</span>
                             <span className="shrink-0 text-muted">{done ? `${done.durationMs}ms${done.cached ? ' ·c' : ''}` : status === 'running' ? 'running…' : ''}</span>

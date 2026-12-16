@@ -57,9 +57,9 @@ test('CSV upload → analytics studio grouped by role family', async ({ page }) 
   await page.locator('#file-input').setInputFiles(fixture('citadel_roles_sample.csv'));
   await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
   // deterministic fallback picked meaningful columns: Role family × avg base pay
-  await expect(page.getByText('Grouped by')).toBeVisible();
+  await expect(page.getByText('Grouped by', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible();
-  await expect(page.getByText('Breakdown')).toBeVisible();
+  await expect(page.getByText('Breakdown', { exact: true })).toBeVisible();
 });
 
 test('XLSX upload → same analytics pipeline as CSV', async ({ page }) => {
@@ -127,7 +127,7 @@ test('JSON upload → analytics studio', async ({ page }) => {
     buffer: Buffer.from(JSON.stringify([{ city: 'NYC', pay: 175000 }, { city: 'Miami', pay: 125000 }])),
   }]);
   await expect(page.getByText('Analytics Studio')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('Grouped by')).toBeVisible();
+  await expect(page.getByText('Grouped by', { exact: true }).first()).toBeVisible();
 });
 
 test('PPTX upload → document studio extracts slides', async ({ page }) => {

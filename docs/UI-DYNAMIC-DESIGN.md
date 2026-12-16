@@ -1,57 +1,50 @@
-# Dynamic UI design — how EagleForge adapts
+# UI Charter — the 12 rules (R1)
 
-Design study based on 7 references kept locally in `tests/UI Inspiration/`
-(gitignored — third-party shots, not redistributable). Four patterns, three
-principles, and how each maps to our implementation.
+Derived from the user's inspiration board (tests/UI Inspiration — bento OS,
+widget grids, Ryanair flows). Every surface obeys these; agents must not
+regress them. Motion rules live at the bottom (Layer 1 system).
 
-## Patterns → what we shipped
+## The 12 rules
 
-### 1. Modular bento & card grids
-- `prominence` prop on every workspace component: `hero` (dark gradient,
-  large type — the discounted-revenue/hero-chart card), `compact` (single-row
-  chip), `default`. Specs compose the hierarchy; the planner/model can change
-  it per dataset.
-- Every card shares one shell: tiny uppercase label + actions + collapse.
+1. **The grid IS the interface.** Self-contained widget-cards, radius
+   22–24px, tinted or dark. Chrome (rail/header/footer) stays minimal —
+   target ≤15% of pixels.
+2. **One dark anchor per view.** A single inverted card (`.eagle-hero`)
+   anchors each screen; siblings stay light or tinted. Contrast through
+   inversion, not size alone.
+3. **Pastel tint families by function** (`.eagle-tint` + `--card-tint`):
+   data=mint · money=peach · AI=lavender · verify=emerald · media=sky ·
+   system=slate. Cards carry tint; never gray-on-gray.
+4. **Giant tabular numbers + micro-labels.** Metric values 36–48px
+   (`eagle-mono`, tracking-tight); labels 10px uppercase `eagle-label`.
+5. **Deltas inline, always colored, right of the value.** `eagle-delta`
+   pops (eaglePop) on every change; never a bare number move.
+6. **Rings, bars, heatmaps are native vocabulary.** Trust rings sweep
+   0→100% staggered (useSweep); bars grow (eagleBarGrow); activity is a
+   heatmap.
+7. **Icon-chip rows for lists** (`.eagle-row` + `.eagle-row-icon`): hub
+   slots, trace nodes, vault sessions, catalog — icon + label + value.
+8. **One filled CTA per view.** Build is the only solid button; everything
+   else is ghost/chip.
+9. **Time is a first-class widget** — activity, run timeline, deploy
+   identity are visible surfaces.
+10. **Tinted in-card headers with ‹ › chip navigation** where lists exist.
+11. **Separate by tint + shadow, never by heavy borders.**
+12. **Content-forward.** The model is the star of the show only when it
+    acts: compose theater, composed-by receipts, vision bullets.
 
-### 2. Context-aware & predictive surfaces
-- Home greets by time of day; a **Continue** hero restores the last committed
-  workspace in one click; **Suggested next** cards (deterministic rules:
-  no dataset → sample data; deterministic mode → key note; recent document →
-  SQL-search it) with **Apply / Later** — never a silent auto-change.
-- Theme follows the system (`auto`), overridable per user.
+## Motion (Layer 1 system)
 
-### 3. Progressive disclosure
-- Every card collapses to its header row (chevron) — advanced bodies (DAG,
-  receipts, long tables) hide without losing the summary.
-- Panels beyond Canvas (Lens/Control/Vault/Lab) stay one rail-click away.
+- `eagleIn` staggered entrance (`.eagle-stagger` grid, 45ms/card)
+- `useTickUp` count-up on metric values · `useSweep` on rings
+- `eagleBarGrow` on chart bars · `eaglePop` on deltas
+- batch bar grows live per completed build + shimmer while busy
+- trace rail sequences live from the executor status stream
+- compose theater: objective → capability chips → '✦ model drafting' →
+  components cascade in
+- `prefers-reduced-motion` disables all of it
 
-### 4. User-customizable widget systems
-- Canvases are spec-composed, so instead of a drag-resize editor we ship
-  **lock-friendly overrides**: spans and prominence live in the spec, collapse
-  state is per-session, and the theme is user-owned. A full arrange-mode is a
-  deliberate non-goal for the buildathon.
+## Tokens (styles.css)
 
-## Principles
-
-- **Anchor navigation** — the icon rail + header never move; only the canvas
-  reshapes.
-- **Smooth spatial transitions** — numbers tick up (rAF easing), cards settle
-  (`eagle-settle`), deltas animate in; `prefers-reduced-motion` respected.
-- **Clear manual overrides** — Apply/Later on suggestions, collapse per card,
-  theme cycle (auto → dark → light), restore-or-remove on every session chip.
-
-## Signature widgets
-
-- **Trust rings** (`trustgauge`): execution · business · validators · cache,
-  computed from the committed snapshot — 0% shows honestly when a constraint
-  fails.
-- **Delta chips**: metric change vs the previous committed snapshot, green ↑ /
-  red ↓, hero and compact variants.
-- **Activity heatmap**: runs-per-day dot matrix (8 weeks) from saved sessions.
-- **Session strip**: horizontal chips with verification dot + restore.
-
-## Theming
-
-`data-theme` on `<html>` switches token sets (`--ink`, `--ink-2`, `--muted`,
-`--chip`, glass/well/accent vars). Text uses `.text-ink/.text-ink-2/.text-muted`
-utilities instead of hardcoded slate classes so dark mode stays readable.
+`--tint-data/--tint-money/--tint-ai/--tint-verify/--tint-media/--tint-slate`
++ `.eagle-tint` + `.eagle-row` primitives. Radius 22–24px on cards.

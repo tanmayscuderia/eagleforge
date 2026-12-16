@@ -100,9 +100,48 @@ body {
 .eagle-panel {
   background: var(--well);
   border: 1px solid var(--well-border);
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  border-radius: 22px;
+  box-shadow: 0 6px 22px -16px rgba(15, 23, 42, 0.28);
 }
+
+/* ── R1 charter: tint families (function-colored cards) ── */
+:root {
+  --tint-data: rgba(52, 211, 153, 0.09);
+  --tint-money: rgba(251, 191, 36, 0.11);
+  --tint-ai: rgba(167, 139, 250, 0.1);
+  --tint-verify: rgba(16, 185, 129, 0.08);
+  --tint-media: rgba(56, 189, 248, 0.09);
+  --tint-slate: rgba(100, 116, 139, 0.06);
+}
+.eagle-tint {
+  background: var(--card-tint, var(--tint-slate));
+  border-color: rgba(15, 23, 42, 0.05);
+  box-shadow: 0 10px 26px -20px rgba(15, 23, 42, 0.3);
+}
+.eagle-hero { border-radius: 24px; }
+
+/* icon-chip row primitive */
+.eagle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--row-bg, rgba(120, 120, 128, 0.06));
+}
+.eagle-row-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.eagle-row-value { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
 
 .eagle-panel-hover { transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
 .eagle-panel-hover:hover { border-color: rgba(0, 113, 227, 0.35); box-shadow: 0 4px 16px rgba(0, 113, 227, 0.1); }
@@ -301,3 +340,13 @@ input[type='range'].eagle-range::-webkit-slider-thumb:hover { transform: scale(1
   .eagle-stagger > *, .eagle-delta, .eagle-bar, .eagle-theater-chip, .eagle-theater-model { animation: none !important; }
   .eagle-batchbar.eagle-busy::after { animation: none !important; }
 }
+
+/* ── R1: dark anchor hero card (home) ── */
+.eagle-hero .eagle-panel { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); }
+.eagle-hero textarea { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.16); color: #fff; }
+.eagle-hero textarea::placeholder { color: rgba(255, 255, 255, 0.45); }
+.eagle-hero .eagle-chip { background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.88); }
+.eagle-hero .eagle-btn-ghost { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.eagle-hero .text-muted { color: rgba(255, 255, 255, 0.62); }
+.eagle-hero .text-slate-300 { color: rgba(255, 255, 255, 0.38); }
+.eagle-hero select { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); color: #fff; }
