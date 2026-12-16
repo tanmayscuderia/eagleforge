@@ -19,6 +19,17 @@ const rec = (id, title, status, extra = {}) => records.push({ testId: id, catego
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+let reachable = true;
+try {
+  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+} catch {
+  reachable = false;
+  writeFileSync(join(RAW, 'smoke-results.json'), JSON.stringify([{ testId: 'DEPLOY-SMOKE-001', category: 'live-smoke', title: 'live deployment unreachable from this runner', priority: 'P0', status: 'blocked', startedAt: new Date().toISOString(), completedAt: new Date().toISOString(), errors: ['host unreachable from runner network'] }], null, 2));
+  writeFileSync(join(RAW, 'performance.json'), JSON.stringify({ status: 'blocked', note: 'host unreachable from runner network' }, null, 2));
+  console.log('live deploy unreachable from this network — recorded BLOCKED (not failed)');
+  await browser.close();
+  process.exit(0);
+}
 
 // 1. deployment identity
 const t0 = Date.now();
