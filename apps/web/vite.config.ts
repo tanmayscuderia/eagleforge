@@ -32,6 +32,10 @@ export default defineConfig({
     port: 5173,
     proxy: { '/eagleforge/api': 'http://127.0.0.1:8787' },
   },
+  preview: {
+    port: 4173,
+    proxy: {}, // no API server in CI preview — tests run fully local
+  },
   test: {
     server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
   },

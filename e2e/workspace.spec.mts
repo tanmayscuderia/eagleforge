@@ -243,7 +243,7 @@ test('ISOLATION-E2E-001: sequential datasets never cross-contaminate the shared 
   await expect(page.getByText('NYC').first()).toBeVisible();
   // the upload input lives on Home — navigate back before the second drop
   await page.getByRole('button', { name: 'Home' }).click();
-  await page.locator('#file-input').setInputFiles('/Users/tanmaytiwari/Development/eagle-live/fixtures/citadel_roles_sample.csv');
+  await page.locator('#file-input').setInputFiles(fixture('citadel_roles_sample.csv'));
   await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText('NYC')).toHaveCount(0);
   await expect(page.getByText('Software engineering').first()).toBeVisible();
