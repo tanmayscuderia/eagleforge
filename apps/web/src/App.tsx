@@ -17,7 +17,9 @@ import { compile as compileWorld } from '@eagle/context-fabric';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
-import { listTables } from './lib/duckdb';
+import { documentExtractCap, xlsxImportCap } from './lib/documentCapabilities';
+import { dedupeFiles, pagesToCsv } from './lib/documents';
+import { listTables, registerDataset } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { verificationBadge } from '@eagle/contracts';
@@ -83,6 +85,8 @@ export default function App() {
     registry.register(audioAnalysisCap);
     registry.register(videoInspectCap);
     registry.register(searchCap);
+    registry.register(documentExtractCap);
+    registry.register(xlsxImportCap);
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
@@ -164,6 +168,9 @@ export default function App() {
     setInputs({});
     setWorld({ artifacts: [{ id: crypto.randomUUID(), kind, name: file.name, byteSize: file.size }] });
     setArea('canvas');
+    const runId = crypto.randomUUID();
+    const inputVersion = useEagle.getState().inputVersion;
+    markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const receipt = await executor.run(plan, registry, { file }, {
       credentials: { apiBase: routerConfig.apiBase },
       onNodeStatus: (id, status, result) => {
@@ -172,17 +179,22 @@ export default function App() {
       },
     });
     const mediaSnap: ExecutionSnapshot = {
-      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion: useEagle.getState().inputVersion,
-      runId: crypto.randomUUID(), status: receipt.verified ? 'completed' : 'failed',
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
+      status: receipt.verified ? 'completed' : 'failed',
       inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
-      nodeStatuses: {}, executionVerified: receipt.verified, businessVerification: 'not-applicable',
-      validationResults: receipt.nodes.flatMap((n) => n.validation), cachedNodes: [],
+      nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
+      executionVerified: receipt.verified, businessVerification: 'not-applicable',
+      validationResults: receipt.nodes.flatMap((n) => n.validation),
+      cachedNodes: receipt.nodes.filter((n) => n.cached).map((n) => n.nodeId),
+      tables: (await listTables().catch(() => [])).map((t) => t.name),
       startedAt: Date.now(), completedAt: Date.now(),
     };
+    const published = commitSnapshot(mediaSnap);
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} ${kind} workspace ready — processed locally, nothing uploaded`);
+    if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
     await persist(spec, mediaSnap, receipt);
-  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist]);
+  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   const buildImageStudio = useCallback(async (file: File) => {
     addLog(`ingesting image: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
@@ -214,6 +226,9 @@ export default function App() {
     setInputs({ originalKb: Math.round(file.size / 1024) });
     setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'image', name: file.name, byteSize: file.size }] });
     setArea('canvas');
+    const runId = crypto.randomUUID();
+    const inputVersion = useEagle.getState().inputVersion;
+    markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const receipt = await executor.run(plan, registry, {}, {
       credentials: { apiBase: routerConfig.apiBase },
       onNodeStatus: (id, status, result) => {
@@ -222,24 +237,99 @@ export default function App() {
       },
     });
     const mediaSnap: ExecutionSnapshot = {
-      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion: useEagle.getState().inputVersion,
-      runId: crypto.randomUUID(), status: receipt.verified ? 'completed' : 'failed',
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
+      status: receipt.verified ? 'completed' : 'failed',
       inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
-      nodeStatuses: {}, executionVerified: receipt.verified, businessVerification: 'not-applicable',
-      validationResults: receipt.nodes.flatMap((n) => n.validation), cachedNodes: [],
+      nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
+      executionVerified: receipt.verified, businessVerification: 'not-applicable',
+      validationResults: receipt.nodes.flatMap((n) => n.validation),
+      cachedNodes: receipt.nodes.filter((n) => n.cached).map((n) => n.nodeId),
+      tables: (await listTables().catch(() => [])).map((t) => t.name),
       startedAt: Date.now(), completedAt: Date.now(),
     };
+    const published = commitSnapshot(mediaSnap);
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} image studio ready — compressed locally, nothing uploaded`);
+    if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
     await persist(spec, mediaSnap, receipt);
-  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist]);
+  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
-  const onFile = useCallback(async (file: File) => {
-    if (file.type.startsWith('audio/')) return buildMedia(file, 'audio');
-    if (file.type.startsWith('video/')) return buildMedia(file, 'video');
-    if (file.type.startsWith('image/')) return buildImageStudio(file);
-    await ingest(file.name, await file.text());
-  }, [ingest, buildMedia, buildImageStudio]);
+  /**
+   * Document Studio — PDF/DOCX extracted locally (pdf.js/mammoth), pages also
+   * registered as a DuckDB dataset so the text is SQL-searchable.
+   */
+  const buildDocumentStudio = useCallback(async (file: File) => {
+    addLog(`ingesting document: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+    revisionRef.current += 1;
+    const plan: ExecutionPlan = {
+      planId: crypto.randomUUID(),
+      workspaceId: 'document-studio',
+      revision: revisionRef.current,
+      inputs: {},
+      nodes: [{
+        id: 'extract',
+        capabilityId: 'eagle.document.extract.v1',
+        dependencies: [], validators: [],
+        input: { file: { source: 'literal', value: file } },
+        timeoutMs: 60000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false,
+      }],
+      createdAt: new Date().toISOString(),
+    };
+    const spec: WorkspaceSpec = {
+      schema: 'eagle.workspace.v1', revision: plan.revision, title: 'Document Studio',
+      layout: { type: 'grid', columns: 12 },
+      components: [
+        { id: 'docname', type: 'text', span: 12, props: { label: file.name, text: `${file.name} — extracted locally, nothing uploaded` }, bindings: {} },
+        { id: 'pages', type: 'metric', span: 4, props: { label: 'Pages / blocks', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.pages' } } },
+        { id: 'words', type: 'metric', span: 4, props: { label: 'Words', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.words' } } },
+        { id: 'chars', type: 'metric', span: 4, props: { label: 'Characters', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.chars' } } },
+        { id: 'pagelist', type: 'table', span: 12, props: { label: 'Extracted text (per page)', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.extract.output.pages' } } },
+        { id: 'export', type: 'export', span: 12, props: { label: 'Export extracted text (JSON)' } },
+      ],
+    };
+    setPlan(plan);
+    setWorkspaceSpec(spec);
+    setInputs({});
+    setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'document', name: file.name, byteSize: file.size }] });
+    setArea('canvas');
+    const runId = crypto.randomUUID();
+    const inputVersion = useEagle.getState().inputVersion;
+    markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
+    const receipt = await executor.run(plan, registry, { file }, {
+      credentials: { apiBase: routerConfig.apiBase },
+      onNodeStatus: (id, status, result) => {
+        setNodeStatus(id, status);
+        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+      },
+    });
+    // register the extracted pages as a DuckDB dataset — full-text SQL over `t`
+    const extractOut = lastNodeOutputs.current.get('extract') as { pages?: Array<{ page: number; text: string }> } | undefined;
+    const pages = extractOut?.pages ?? [];
+    if (pages.length) {
+      try {
+        const { name } = await registerDataset(pagesToCsv(pages));
+        addLog(`✓ searchable as table \`${name}\` — try: SELECT page, text FROM t WHERE text ILIKE '%keyword%'`);
+      } catch (e) {
+        addLog(`⚠ SQL registration skipped: ${(e as Error).message}`);
+      }
+    }
+    const docSnap: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
+      status: receipt.verified ? 'completed' : 'failed',
+      inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+      nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
+      executionVerified: receipt.verified, businessVerification: 'not-applicable',
+      validationResults: receipt.nodes.flatMap((n) => n.validation),
+      cachedNodes: receipt.nodes.filter((n) => n.cached).map((n) => n.nodeId),
+      tables: (await listTables().catch(() => [])).map((t) => t.name),
+      startedAt: Date.now(), completedAt: Date.now(),
+    };
+    const published = commitSnapshot(docSnap);
+    setReceipt({ ...receipt, businessVerified: true });
+    addLog(`${receipt.verified ? '✓' : '⚠'} document studio ready — extracted locally, nothing uploaded`);
+    if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
+    await persist(spec, docSnap, receipt);
+  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   const loadFixture = useCallback(async () => {
     await ingest(PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV);
@@ -365,7 +455,7 @@ export default function App() {
           addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic fallback`);
           setModelStatus('unavailable');
           if (shape === 'pricing') { plan = defaultPricingPlan(revisionRef.current); spec = pricingWorkspaceSpec(revisionRef.current); }
-          else { const picks = pickColumns(profileTable(rows)); plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText); spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn); }
+          else { const picks = pickColumns(profileTable(rows)); plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText); spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn, picks.op); }
         }
       } else {
         setModelStatus('unavailable');
@@ -376,14 +466,14 @@ export default function App() {
         } else {
           const picks = pickColumns(profileTable(rows));
           plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText);
-          spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn);
+          spec = genericWorkspaceSpec(revisionRef.current, picks.groupBy, picks.valueColumn, picks.op);
           addLog(`⚠ model unavailable — deterministic generic analytics (${picks.groupBy} × ${picks.valueColumn})`);
         }
       }
 
       setPlan(plan);
       setWorkspaceSpec(spec);
-      setInputs(pricingInputs(rows, plan)); // plan defaults initialized; bumps inputVersion
+      setInputs({ ...pricingInputs(rows, plan), totalRows: rows.length }); // plan defaults + derived totals (incl. totalRows for analytics)
       lastNodeOutputs.current.clear();
       setArea('canvas');
       await runAndCommit(plan, useEagle.getState().inputs); // single kernel — audit P0
@@ -608,25 +698,51 @@ export default function App() {
       } else resolve();
     });
 
-  const routeDropped = useCallback(async (files: File[]) => {
+  /** XLSX → typed rows → CSV → the standard ingest path (same runtime as CSVs). */
+  const importXlsx = useCallback(async (file: File) => {
+    addLog(`ingesting spreadsheet: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+    try {
+      const { output } = await registry.invoke('eagle.data.import_xlsx.v1', { file }, {
+        workspaceId: 'w', sessionId: 's', runId: crypto.randomUUID(), nodeId: 'xlsx-import',
+      });
+      const { csv, profile } = output as { csv: string; profile: { rowCount: number } };
+      if (!profile.rowCount) { addLog(`⚠ ${file.name}: no rows found`); return; }
+      await ingest(file.name, csv);
+      await buildWorkspace();
+    } catch (e) {
+      addLog(`⚠ ${file.name}: ${(e as Error).message}`);
+    }
+  }, [registry, addLog, ingest, buildWorkspace]);
+
+  const routeDropped = useCallback(async (incoming: File[]) => {
+    // dt.files AND webkitGetAsEntry can yield the same file twice — dedupe first
+    const files = dedupeFiles(incoming);
     // folder-collected Files often carry an empty MIME — detect by extension first
     const ext = (f: File) => (f.name.split('.').pop() ?? '').toLowerCase();
     const isCsv = (f: File) => ['csv', 'tsv'].includes(ext(f)) || f.type === 'text/csv';
     const isAudio = (f: File) => ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'weba'].includes(ext(f)) || f.type.startsWith('audio/');
     const isVideo = (f: File) => ['mp4', 'webm', 'mov', 'mkv', 'avi', 'webm'].includes(ext(f)) || f.type.startsWith('video/');
     const isImage = (f: File) => ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext(f)) || f.type.startsWith('image/');
-    const supported = files.filter((f) => isCsv(f) || isAudio(f) || isVideo(f) || isImage(f));
-    const skippedFiles = files.filter((f) => !(isCsv(f) || isAudio(f) || isVideo(f) || isImage(f)));
+    const isPdf = (f: File) => ext(f) === 'pdf' || f.type === 'application/pdf';
+    const isDocx = (f: File) => ext(f) === 'docx' || f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const isXlsx = (f: File) => ext(f) === 'xlsx' || f.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const isSupported = (f: File) => isCsv(f) || isAudio(f) || isVideo(f) || isImage(f) || isPdf(f) || isDocx(f) || isXlsx(f);
+    const supported = files.filter(isSupported);
+    const skippedFiles = files.filter((f) => !isSupported(f));
     addLog(`drop received: ${files.length} item(s) → ${supported.length} supported${skippedFiles.length ? ` · ${skippedFiles.length} skipped` : ''}`);
     if (skippedFiles.length) {
       const names = skippedFiles.slice(0, 5).map((f) => f.name).join(', ');
-      addLog(`⚠ skipped: ${names}${skippedFiles.length > 5 ? '…' : ''} — PDF/DOCX/XLSX come via the document pipeline (gateway)`);
+      addLog(`⚠ skipped: ${names}${skippedFiles.length > 5 ? '…' : ''} — supported: CSV/TSV, XLSX, PDF, DOCX, audio, video, images`);
     }
-    if (!supported.length) { addLog('⚠ no supported files found — CSV, audio, video or images'); return; }
+    if (!supported.length) { addLog('⚠ no supported files found — CSV/TSV, XLSX, PDF, DOCX, audio, video, images'); return; }
     const csvs = supported.filter(isCsv).sort((a, b) => b.size - a.size);
+    const xlsxs = supported.filter(isXlsx);
+    const docs = supported.filter((f) => isPdf(f) || isDocx(f));
     const audios = supported.filter(isAudio);
     const videos = supported.filter(isVideo);
     const images = supported.filter(isImage);
+    for (const d of docs) await buildDocumentStudio(d);
+    for (const x of xlsxs) await importXlsx(x);
     if (csvs.length) {
       for (const f of csvs) await ingest(f.name, await f.text());
       if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
@@ -635,7 +751,7 @@ export default function App() {
     for (const a of audios) await buildMedia(a, 'audio');
     for (const v of videos) await buildMedia(v, 'video');
     for (const img of images) await buildImageStudio(img);
-  }, [addLog, ingest, buildWorkspace, buildMedia]);
+  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importXlsx]);
 
   const onDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
@@ -733,7 +849,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--accent)]/10 backdrop-blur-sm">
           <div className="glass-strong p-8 text-center">
             <div className="text-2xl font-semibold" style={{ color: 'var(--accent)' }}>Drop to build</div>
-            <div className="mt-1 text-sm text-slate-500">CSV · audio · video — folders welcome</div>
+            <div className="mt-1 text-sm text-slate-500">CSV · XLSX · PDF · DOCX · media — folders welcome</div>
           </div>
         </div>
       )}
@@ -787,8 +903,18 @@ export default function App() {
                     <IconGrid size={14} /> Try sample data
                   </button>
                   <label className="eagle-btn eagle-btn-ghost cursor-pointer">
-                    <IconUpload size={14} /> Drop files
-                    <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+                    <IconUpload size={14} /> Browse files
+                    <input
+                      id="file-input"
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const picked = [...(e.target.files ?? [])];
+                        e.target.value = '';
+                        void routeDropped(picked);
+                      }}
+                    />
                   </label>
                   <button onClick={() => setArea('lens')} className="eagle-btn eagle-btn-ghost">
                     <IconMic size={14} /> Speak it

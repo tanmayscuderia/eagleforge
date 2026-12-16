@@ -42,21 +42,41 @@ function parseCsv(text: string): Record<string, unknown>[] {
   });
 }
 
+export interface ColumnProfile {
+  name: string;
+  type: 'number' | 'string';
+  samples: unknown[];
+  /** distinct non-empty values */
+  distinct: number;
+  /** non-empty cell count */
+  filled: number;
+}
+
 export interface TableMeta {
-  columns: Array<{ name: string; type: 'number' | 'string'; samples: unknown[] }>;
+  columns: ColumnProfile[];
   rowCount: number;
 }
 
-/** Profile a table: columns, types, quick stats — deterministic, no model. */
+/**
+ * Profile a table: columns, types, quick stats — deterministic, no model.
+ * Blank-aware numeric typing: a column is numeric when its NON-EMPTY values
+ * are almost all numbers and at least a fifth of rows carry a value — so real
+ * measures with gaps (salary ranges, optional counts) type correctly.
+ */
 export function profileTable(rows: Record<string, unknown>[]): TableMeta {
   if (!rows.length) return { columns: [], rowCount: 0 };
-  const columns = Object.keys(rows[0]).map((name) => {
+  const columns = Object.keys(rows[0]).map((name): ColumnProfile => {
     const values = rows.map((r) => r[name]);
-    const numeric = values.filter((v) => typeof v === 'number').length;
+    const present = values.filter((v) => v !== '' && v !== null && v !== undefined);
+    const numericCount = present.filter((v) => typeof v === 'number').length;
+    const fillRate = present.length / values.length;
+    const numericRatio = present.length ? numericCount / present.length : 0;
     return {
       name,
-      type: (numeric > values.length * 0.8 ? 'number' : 'string') as 'number' | 'string',
-      samples: values.slice(0, 3),
+      type: (present.length > 0 && numericRatio >= 0.95 && fillRate >= 0.2 ? 'number' : 'string') as 'number' | 'string',
+      samples: present.slice(0, 3),
+      distinct: new Set(present.map((v) => String(v))).size,
+      filled: present.length,
     };
   });
   return { columns, rowCount: rows.length };

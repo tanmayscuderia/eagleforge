@@ -61,6 +61,13 @@ async function ensureDataset(db: duckdb.AsyncDuckDB, csvText: string): Promise<s
   return tableName;
 }
 
+/** Register a CSV text as a persistent data_<hash> table without running a query. */
+export async function registerDataset(csvText: string): Promise<{ name: string }> {
+  const db = await getDB();
+  const name = await ensureDataset(db, csvText);
+  return { name };
+}
+
 /** Run a policy-checked query with table `t` aliased to the given dataset. */
 export async function runSqlOnCsv(csvText: string, sql: string): Promise<Array<Record<string, unknown>>> {
   assertSafeSql(sql);

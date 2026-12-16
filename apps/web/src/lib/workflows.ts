@@ -10,7 +10,7 @@
  */
 import { PRICING_FIXTURE_CSV as fixtureCsv } from './pricingFixture';
 import type { ExecutionPlan, WorkspaceSpec } from '@eagle/contracts';
-import { profileTable } from '@eagle/capability-registry';
+import { profileTable, type TableMeta } from '@eagle/capability-registry';
 import { routerConfig } from '../state/store';
 
 export const PRICING_FIXTURE_NAME = 'pricing.csv';
@@ -269,21 +269,47 @@ export function genericDerived(rows: Array<Record<string, unknown>>): Record<str
   return { rows, totalRows: rows.length };
 }
 
-/** Pick group-by (first string col) + value (first numeric col) from a profile. */
-export function pickColumns(profile: { columns: Array<{ name: string; type: string }> }): { groupBy: string; valueColumn: string } {
-  const stringCol = profile.columns.find((c) => c.type === 'string') ?? profile.columns[0];
-  const numericCol = profile.columns.find((c) => c.type === 'number' && c.name !== stringCol?.name)
-    ?? profile.columns.find((c) => c.name !== stringCol?.name) ?? profile.columns[0];
-  return { groupBy: stringCol.name, valueColumn: numericCol.name };
+const ID_LIKE_COL = /^(#|id|ids?|index|no\.?|num(ber)?|page|row_?id|s\.?no\.?|sl\.?)$/i;
+
+export interface ColumnPick { groupBy: string; valueColumn: string; op: 'sum' | 'avg' }
+
+/**
+ * Pick a meaningful group-by + aggregate column from a profile.
+ * groupBy: the most informative low-cardinality string column (4–24 distinct
+ * preferred, 2–24 allowed) — "Role family" not "Role" or a yes/no flag.
+ * value: best-filled numeric column that is not id/sequence-like (#, Page, id).
+ * Rate/price-like measures average instead of sum. Fully deterministic.
+ */
+export function pickColumns(profile: TableMeta): ColumnPick {
+  const stringCols = profile.columns.filter((c) => c.type === 'string');
+  const numericCols = profile.columns.filter((c) => c.type === 'number');
+  const groupable = stringCols
+    .filter((c) => (c.distinct ?? Infinity) >= 2 && (c.distinct ?? Infinity) <= 24)
+    .sort((a, b) => (a.distinct ?? 0) - (b.distinct ?? 0) || (b.filled ?? 0) - (a.filled ?? 0));
+  const informative = groupable.filter((c) => (c.distinct ?? 0) >= 4);
+  const groupBy = (informative[0] ?? groupable[0] ?? stringCols[0] ?? profile.columns[0]).name;
+  const valueCandidates = numericCols
+    .filter((c) => !ID_LIKE_COL.test(c.name.trim()) && (c.distinct ?? 1) > 1)
+    .sort((a, b) => (b.filled ?? 0) - (a.filled ?? 0));
+  const valueCol = valueCandidates[0]
+    ?? numericCols.find((c) => !ID_LIKE_COL.test(c.name.trim()))
+    ?? numericCols[0]
+    ?? profile.columns.find((c) => c.name !== groupBy)
+    ?? profile.columns[0];
+  const valueColumn = valueCol.name;
+  const op: 'sum' | 'avg' = /pay|price|salary|rate|cost|fee|revenue|usd|inr|wage/i.test(valueColumn) ? 'avg' : 'sum';
+  return { groupBy, valueColumn, op };
 }
 
 /** A generic analytics plan for ANY tabular dataset — same runtime, different app. */
 export function genericAnalysisPlan(
   revision: number,
-  profile: { columns: Array<{ name: string; type: string }> },
+  profile: TableMeta,
   csvText: string,
 ): ExecutionPlan {
-  const { groupBy, valueColumn } = pickColumns(profile);
+  const { groupBy, valueColumn, op } = pickColumns(profile);
+  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const alias = `${op}_${valueColumn.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
   return {
     planId: crypto.randomUUID(),
     workspaceId: 'analytics-studio',
@@ -300,7 +326,7 @@ export function genericAnalysisPlan(
         validators: [],
         input: {
           csvText: { source: 'input', ref: 'csvText' },
-          sql: { source: 'literal', value: `SELECT ${JSON.stringify(groupBy).replace(/"/g, '"')} AS category, COUNT(*) AS records, ROUND(SUM(TRY_CAST(${JSON.stringify(valueColumn).replace(/"/g, '"')} AS DOUBLE)), 2) AS total_${valueColumn.replace(/[^a-z0-9]/gi, '_')} FROM t GROUP BY 1 ORDER BY 2 DESC` },
+          sql: { source: 'literal', value: `SELECT ${q(groupBy)} AS category, COUNT(*) AS records, ROUND(${op === 'avg' ? 'AVG' : 'SUM'}(TRY_CAST(${q(valueColumn)} AS DOUBLE)), 2) AS ${alias} FROM t GROUP BY 1 ORDER BY 2 DESC` },
         },
         timeoutMs: 30000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
         params: { groupBy, valueColumn },
@@ -310,7 +336,8 @@ export function genericAnalysisPlan(
   };
 }
 
-export function genericWorkspaceSpec(revision: number, groupBy: string, valueColumn: string): WorkspaceSpec {
+export function genericWorkspaceSpec(revision: number, groupBy: string, valueColumn: string, op: 'sum' | 'avg' = 'sum'): WorkspaceSpec {
+  const alias = `${op}_${valueColumn.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
   return {
     schema: 'eagle.workspace.v1',
     revision,
@@ -320,7 +347,7 @@ export function genericWorkspaceSpec(revision: number, groupBy: string, valueCol
       { id: 'totalRows', type: 'metric', span: 4, props: { label: 'Rows ingested', format: 'default' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
       { id: 'groupCol', type: 'badge', span: 4, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
       { id: 'valueCol', type: 'badge', span: 4, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
-      { id: 'breakdown', type: 'barchart', span: 6, props: { label: `Total ${valueColumn} by ${groupBy}`, labelKey: groupBy, valueKey: `total_${valueColumn.replace(/[^a-z0-9]/gi, '_')}` }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'breakdown', type: 'barchart', span: 6, props: { label: `${op === 'avg' ? 'Average' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'table', type: 'table', span: 6, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export analysis (JSON)' } },
     ],
