@@ -110,8 +110,9 @@ test('ZIP bundle → inner files routed per format', async ({ page }) => {
   });
   await page.locator('#file-input').setInputFiles([{ name: 'bundle.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }]);
   // inner files all route: md → Document Studio, json → table import, csv last → Analytics Studio
+  // (.first() may match the JSON studio's title — the CSV build lands last and auto-switches the view)
   await expect(page.getByText('Analytics Studio').first()).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible();
+  await expect(page.getByText('Average Minimum base pay by Role family')).toBeVisible({ timeout: 45_000 });
   // every inner format produced a persisted workspace — verify on the session shelf
   await page.reload();
   await expect(page.getByText('Recent sessions')).toBeVisible();

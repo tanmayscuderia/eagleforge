@@ -130,19 +130,19 @@ export function pricingWorkspaceSpec(revision: number): WorkspaceSpec {
     revision,
     title: 'Enterprise Pricing Studio',
     layout: { type: 'grid', columns: 12 },
-    components: [
+    components: layoutBento([
       { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust — every ring is computed from the committed snapshot' }, bindings: {} },
-      { id: 'discount', type: 'slider', span: 3, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%' }, bindings: { value: { source: 'input', ref: 'discount' } }, actions: { change: 'workspace.update_input' } },
-      { id: 'marginTarget', type: 'slider', span: 3, props: { label: 'Margin target', min: 0, max: 60, suffix: '%' }, bindings: { value: { source: 'input', ref: 'marginTarget' } }, actions: { change: 'workspace.update_input' } },
-      { id: 'rule', type: 'rulecheck', span: 3, props: { label: 'Margin ≥ target' }, bindings: { a: { source: 'node', ref: 'node.grossMargin.output.value' }, b: { source: 'input', ref: 'marginTarget' } } },
+      { id: 'discRev', type: 'stattile', span: 7, props: { label: 'Discounted revenue', format: 'currency-inr', prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
+      { id: 'discount', type: 'slider', span: 5, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%' }, bindings: { value: { source: 'input', ref: 'discount' } }, actions: { change: 'workspace.update_input' } },
+      { id: 'marginTarget', type: 'slider', span: 5, props: { label: 'Margin target', min: 0, max: 60, suffix: '%' }, bindings: { value: { source: 'input', ref: 'marginTarget' } }, actions: { change: 'workspace.update_input' } },
+      { id: 'rule', type: 'rulecheck', span: 4, props: { label: 'Margin ≥ target' }, bindings: { a: { source: 'node', ref: 'node.grossMargin.output.value' }, b: { source: 'input', ref: 'marginTarget' } } },
       { id: 'listRev', type: 'metric', span: 3, props: { label: 'List revenue (monthly)', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'input', ref: 'totalListRevenue' } } },
-      { id: 'discRev', type: 'metric', span: 6, props: { label: 'Discounted revenue', format: 'currency-inr', prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
-      { id: 'grossProfit', type: 'metric', span: 3, props: { label: 'Gross profit', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossProfit.output.value' } } },
+      { id: 'grossProfit', type: 'metric', span: 4, props: { label: 'Gross profit', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossProfit.output.value' } } },
       { id: 'grossMargin', type: 'metric', span: 3, props: { label: 'Gross margin', format: 'percent', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossMargin.output.value' } } },
-      { id: 'byCategory', type: 'barchart', span: 6, props: { label: 'Monthly units by category', labelKey: 'category', valueKey: 'sum_monthly_units' }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
-      { id: 'table', type: 'table', span: 6, props: { label: 'Grouped data', maxRows: 8 }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
+      { id: 'byCategory', type: 'barchart', span: 7, props: { label: 'Monthly units by category', labelKey: 'category', valueKey: 'sum_monthly_units' }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
+      { id: 'table', type: 'table', span: 5, props: { label: 'Grouped data', maxRows: 8 }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export verified scenario (JSON)' } },
-    ],
+    ]),
   };
 }
 
@@ -154,11 +154,41 @@ export function pricingInputs(rows: Array<Record<string, unknown>>, plan: Execut
   return { ...derived, ...defaults };
 }
 
+/**
+ * Bento composer — automatic editorial layout: exactly one dominant hero,
+ * a couple of medium tiles, then small ones; no more than 2 identical
+ * component types in a row. Applied to every deterministic spec.
+ */
+export function layoutBento(components: WorkspaceComponent[]): WorkspaceComponent[] {
+  const FULL: ReadonlySet<string> = new Set(['trustgauge', 'dagview', 'export']);
+  const reflow = components.filter((c) => !FULL.has(c.type));
+  const spans = new Map<string, number>(reflow.map((c, i) => [c.id, spanAt(i, reflow.length)]));
+  const out: WorkspaceComponent[] = components.map((c) => (FULL.has(c.type) ? c : { ...c, span: spans.get(c.id) ?? c.span }));
+  // variety: cap runs of identical types at 2 by nudging spans so tiles alternate visually
+  let run = 1;
+  for (let i = 1; i < out.length; i++) {
+    run = out[i].type === out[i - 1].type ? run + 1 : 1;
+    if (run > 2 && !FULL.has(out[i].type) && out[i].span === out[i - 1].span) out[i] = { ...out[i], span: Math.max(3, out[i].span - 1) };
+  }
+  return out;
+}
+
+function spanAt(i: number, n: number): number {
+  if (i === 0) return n <= 2 ? 8 : 7;
+  if (n <= 2) return 4;
+  if (i === 1) return 5;
+  if (i === 2) return n === 3 ? 7 : 5;
+  if (i === 3) return 4;
+  if (i === 4) return 4;
+  return 3;
+}
+
 /** Ask the model for a full composition envelope via /api (Fireworks); null → deterministic fallback. */
 export async function modelComposition(
   objective: string,
   capabilities: string[],
   profileSummary: string,
+  systemOverride?: string,
 ): Promise<{ composition: { plan: ExecutionPlan; workspace: WorkspaceSpec } | null; servedModel: string | null; modelLatencyMs?: number }> {
   const { routed } = await import('@eagle/intelligence-router');
   const t0 = performance.now();
@@ -174,11 +204,12 @@ export async function modelComposition(
         {
           role: 'system',
           content:
-            'The dataset columns are ground truth: bind only to columns that exist. If the objective cannot be satisfied by the columns, compose the most useful analysis those columns support and say the adaptation in intent.goal. You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
+            (systemOverride ?? 'The dataset columns are ground truth: bind only to columns that exist. If the objective cannot be satisfied by the columns, compose the most useful analysis those columns support and say the adaptation in intent.goal.') + ' You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
             'plan.nodes: [{id, capabilityId, input:{field:{source,ref,value}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. ' +
             'input bindings: {"source":"input","ref":"<plan input name>"} or {"source":"node","ref":"node.<nodeId>.output.<field>"} or {"source":"literal","value":...}. ' +
             'workspace.components: [{id, type, span, props, bindings:{name:{source,ref}}, actions}]. ' +
-            'Use ONLY the given capability ids and their EXACT input field names. Use ONLY workspace component types from this list: metric, slider, select, table, barchart, rulecheck, badge, text, dagview, export. Every component binding ref must point at a plan node output or plan input.',
+            'Use ONLY the given capability ids and their EXACT input field names. Use ONLY workspace component types from this list: metric, stattile, slider, select, table, barchart, line, pie, rulecheck, badge, text, dagview, export, progress, quote, heatmap, timeline, medialist. ' +
+            'DESIGN the workspace: lead with ONE hero (stattile span 7, or metric with prominence=hero), pair medium tiles (barchart/table/rulecheck span 4-5), finish with small tiles (metric/badge/progress span 3-4). Use quote for the key takeaway (props.text), stattile for hero numbers, progress for target-vs-actual (props.target), timeline for run history (props.items), heatmap for activity (props.data). Never render more than 2 identical component types consecutively. Every component binding ref must point at a plan node output or plan input.',
         },
         { role: 'user', content: `Objective: ${objective}\n\nCapabilities:\n${capabilities.join('\n')}\n\nData profile: ${profileSummary}` },
       ],
@@ -392,19 +423,18 @@ export function genericWorkspaceSpec(
     revision,
     title: 'Analytics Studio',
     layout: { type: 'grid', columns: 12 },
-    components: [
-      ...(asked ? [{ id: 'asked', type: 'text', span: 12, props: { label: 'Asked', text: `Asked: ${asked}` }, bindings: {} } as WorkspaceComponent] : []),
-      { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust' }, bindings: {} },
-      { id: 'totalRows', type: 'metric', span: 4, props: { label: 'Rows ingested', format: 'default', prominence: 'compact' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
-      { id: 'groupCol', type: 'badge', span: 4, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
-      { id: 'valueCol', type: 'badge', span: 4, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
-      { id: 'breakdown', type: chart, span: 6, props: chart === 'pie'
-          ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias, prominence: 'hero' }
-          : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias, prominence: 'hero' },
+    components: layoutBento([
+      { id: 'totalRows', type: 'stattile', span: 7, props: { label: 'Rows ingested', format: 'default', prominence: 'hero' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
+      { id: 'groupCol', type: 'badge', span: 5, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
+      { id: 'valueCol', type: 'badge', span: 5, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
+      { id: 'breakdown', type: chart, span: 7, props: chart === 'pie'
+          ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias }
+          : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias },
         bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'table', type: 'table', span: 6, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'export', type: 'export', span: 12, props: { label: 'Export analysis (JSON)' } },
-    ],
+      { id: 'table', type: 'table', span: 5, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'takeaway', type: 'quote', span: 7, props: { label: 'Read', text: asked ? `Asked: ${asked}` : `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} across ${groupBy}`, attribution: 'deterministic read of your data' }, bindings: {} },
+      { id: 'export', type: 'export', span: 5, props: { label: 'Export analysis (JSON)' } },
+    ]),
   };
 }
 

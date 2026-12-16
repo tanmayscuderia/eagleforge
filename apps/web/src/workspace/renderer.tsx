@@ -541,6 +541,134 @@ const TrustGauge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   );
 };
 
+
+/* ── Widget vocabulary v2 — the bento design set ───────────────────── */
+
+/** stattile — editorial big number + delta + inline sparkline from history */
+const StatTile: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const raw = resolveBinding(ctx, comp.bindings?.value);
+  const value = typeof raw === 'number' ? useTickUp(raw) : raw;
+  const prev = resolvePrev(ctx.prevNodeOutputs, comp.bindings?.value?.ref);
+  const d = deltaInfo(prev, typeof raw === 'number' ? raw : undefined);
+  const history = (comp.props.history as number[] | undefined) ?? [];
+  const min = history.length ? Math.min(...history, typeof raw === 'number' ? raw : Infinity) : 0;
+  const max = history.length ? Math.max(...history, typeof raw === 'number' ? raw : -Infinity) : 1;
+  const pts = [...history, typeof raw === 'number' ? raw : undefined].filter((v): v is number => typeof v === 'number').slice(-16);
+  const path = pts.map((v, i) => `${(i / Math.max(pts.length - 1, 1)) * 100},${34 - ((v - min) / Math.max(max - min, 1e-9)) * 30}`).join(' ');
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Metric')} prominence={comp.props.prominence as string}>
+      <div className="eagle-num text-ink" style={{ fontSize: 56, lineHeight: 1.04 }}>{formatValue(value, comp.props.format as string)}</div>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        {d && (
+          <span key={`${d.dir}${d.amount}`} className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
+            {d.dir === 'up' ? '↑' : '↓'} {formatValue(Math.round(d.amount * 100) / 100, comp.props.format as string)}
+          </span>
+        )}
+        {pts.length > 1 && (
+          <svg viewBox="0 0 100 36" preserveAspectRatio="none" className="h-9 w-28 flex-shrink-0" aria-hidden>
+            <polyline points={path} fill="none" stroke='var(--accent)' strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
+          </svg>
+        )}
+      </div>
+    </Card>
+  );
+};
+
+/** heatmap — GitHub-style dot intensity grid over {label, value} buckets */
+const Heatmap: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const raw = resolveBinding(ctx, comp.bindings?.data);
+  const data = (Array.isArray(raw) ? raw : (comp.props.data as Array<{ label: string; value: number }> | undefined)) ?? [];
+  const max = Math.max(...data.map((d) => Number(d.value) || 0), 1);
+  const shade = (v: number) => `color-mix(in srgb, var(--accent) ${Math.round((Number(v) / max) * 88 + 8)}%, transparent)`;
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Activity')} prominence={comp.props.prominence as string}>
+      <div className="flex flex-wrap gap-1.5">
+        {data.slice(0, 60).map((d, i) => (
+          <div key={i} className="group relative h-7 w-7 rounded-lg" style={{ background: shade(d.value) }} title={`${d.label}: ${d.value}`}>
+            <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--navy)] px-1.5 py-0.5 text-[10px] text-white group-hover:block">{d.label}: {d.value}</span>
+          </div>
+        ))}
+        {!data.length && <div className="text-xs text-muted">no activity yet</div>}
+      </div>
+    </Card>
+  );
+};
+
+/** timeline — labeled blocks on a rail (sessions, runs, phases) */
+const Timeline: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const raw = resolveBinding(ctx, comp.bindings?.items);
+  const items = (Array.isArray(raw) ? raw : (comp.props.items as Array<{ label: string; at: string; detail?: string }> | undefined)) ?? [];
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Timeline')} prominence={comp.props.prominence as string}>
+      <div className="relative space-y-2 pl-4">
+        <div className="absolute bottom-2 left-[5px] top-2 w-[2px] rounded bg-[var(--row-bg)]" aria-hidden />
+        {items.slice(0, 8).map((it, i) => (
+          <div key={i} className="eagle-row relative">
+            <span className="absolute -left-4 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full" style={{ background: i === 0 ? 'var(--accent)' : 'var(--muted)', opacity: i === 0 ? 1 : 0.5 }} aria-hidden />
+            <div className="min-w-0">
+              <div className="truncate text-xs font-semibold text-ink">{it.label}</div>
+              {it.detail && <div className="truncate text-[11px] text-muted">{it.detail}</div>}
+            </div>
+            <span className="eagle-row-value eagle-mono">{it.at}</span>
+          </div>
+        ))}
+        {!items.length && <div className="text-xs text-muted">nothing yet — build something</div>}
+      </div>
+    </Card>
+  );
+};
+
+/** progress — target bar with % + streak dots */
+const ProgressCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const value = Number(resolveBinding(ctx, comp.bindings?.value) ?? comp.props.value ?? 0);
+  const target = Number(comp.props.target ?? 100);
+  const pct = Math.max(0, Math.min(100, target > 0 ? (value / target) * 100 : 0));
+  const ok = pct >= 100;
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Progress')} prominence={comp.props.prominence as string}>
+      <div className="flex items-baseline justify-between">
+        <div className={`eagle-num text-2xl ${ok ? 'text-emerald-600' : 'text-ink'}`}>{Math.round(pct)}%</div>
+        <div className="text-xs text-muted eagle-mono">{formatValue(value, comp.props.format as string)} / {formatValue(target, comp.props.format as string)}</div>
+      </div>
+      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[var(--row-bg)]">
+        <div className={`eagle-bar h-full rounded-full ${ok ? 'bg-emerald-500' : 'bg-[var(--accent)]'}`} style={{ width: `${pct}%` }} />
+      </div>
+    </Card>
+  );
+};
+
+/** quote — the AI takeaway, set in the display serif */
+const QuoteCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const text = String(resolveBinding(ctx, comp.bindings?.text) ?? comp.props.text ?? '');
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Takeaway')} prominence={comp.props.prominence as string}>
+      <div className="font-display text-lg leading-snug text-ink" style={{ fontVariationSettings: "'SOFT' 70" }}>“{text}”</div>
+      {comp.props.attribution ? <div className="mt-2 eagle-label">{String(comp.props.attribution)}</div> : null}
+    </Card>
+  );
+};
+
+/** medialist — real thumbnails from ingested media/files */
+const MediaList: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const raw = resolveBinding(ctx, comp.bindings?.items);
+  const items = (Array.isArray(raw) ? raw : (comp.props.items as Array<{ label: string; src?: string; detail?: string }> | undefined)) ?? [];
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Media')} prominence={comp.props.prominence as string}>
+      <div className="grid grid-cols-3 gap-2">
+        {items.slice(0, 6).map((it, i) => (
+          <div key={i} className="overflow-hidden rounded-2xl bg-[var(--row-bg)]" title={it.label}>
+            {it.src ? <img src={it.src} alt={it.label} className="h-16 w-full object-cover" /> : (
+              <div className="flex h-16 w-full items-center justify-center text-lg" aria-hidden>{it.label.slice(0, 1).toUpperCase()}</div>
+            )}
+            <div className="truncate px-2 py-1 text-[10px] text-muted">{it.detail ?? it.label}</div>
+          </div>
+        ))}
+        {!items.length && <div className="col-span-3 text-xs text-muted">no media ingested</div>}
+      </div>
+    </Card>
+  );
+};
+
 const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>> = {
   trustgauge: TrustGauge,
   metric: MetricCard,
@@ -563,6 +691,12 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   audio: AudioPlayer,
   videoinspector: VideoInspector,
   image: ImagePreview,
+  stattile: StatTile,
+  heatmap: Heatmap,
+  timeline: Timeline,
+  progress: ProgressCard,
+  quote: QuoteCard,
+  medialist: MediaList,
 };
 
 export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext }> = ({ spec, ctx }) => (

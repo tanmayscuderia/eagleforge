@@ -17,7 +17,8 @@ import { loadProviderKeys } from './lib/secureKey';
 import { QualityLab } from './components/QualityLab';
 import { ModelAccessHub } from './components/ModelAccessHub';
 import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
-import { compile as compileWorld } from '@eagle/context-fabric';
+import { compilePacket, packetSystemText } from '@eagle/context-fabric';
+import { remember, memoryBlock } from './lib/memory';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
@@ -54,7 +55,6 @@ const RECIPES: Array<{ label: string; objective: string; sample?: boolean }> = [
   { label: 'Contract review from a PDF', objective: 'Review this contract: parties, term, payment and termination' },
 ];
 
-function objectiveTextFor(c: { goal: string }): string { return c.goal; }
 
 async function probeModel(apiBase: string, key: string): Promise<'available' | 'rejected' | 'unreachable'> {
   try {
@@ -102,7 +102,7 @@ export default function App() {
   const lastImageFile = useRef<File | null>(null);
   const [visionBusy, setVisionBusy] = useState(false);
   const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
-  const [theater, setTheater] = useState<{ model: string; caps: string[] } | null>(null);
+  const [theater, setTheater] = useState<{ model: string; caps: string[]; reasoning?: { intent: string; dataFit: string; tools: string[]; sketch: string } } | null>(null);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
@@ -514,19 +514,97 @@ export default function App() {
       const objText = objectiveOverride ?? objective;
 
       addLog('retrieving relevant capabilities…');
-      const caps = registry.retrieve(objText, { limit: 8 });
-      const compiled = compileWorld(st.world, { objective: objText, relevantCapabilities: caps.map((c) => c.id) });
-      addLog(`context compiled: ${caps.length} capabilities, ${compiled.goal.length} chars bounded`);
+      const caps = registry.retrieve(objText, { limit: 12 });
 
-      addLog('asking Fireworks for a validated composition…');
-      const capLines = caps.map((c) => `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`);
-      const profileSummary = `table with ${rows.length} rows; columns: ${Object.keys(rows[0]).join(', ')}`;
-      setTheater({
-        model: routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model'),
-        caps: caps.map((c) => c.id),
+      // ── M1: the full context packet — the model sees EVERYTHING ──
+      const sessionId = st.world.sessionId;
+      const toolInventory = registry.all().map((c) => ({
+        id: c.id,
+        description: c.description,
+        inputs: Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', '),
+        remote: c.executionTarget === 'mcp',
+      }));
+      const columns = Object.keys(rows[0]);
+      const columnTypes: Record<string, string> = {};
+      const columnStats: Record<string, { type: string; distinct: number; missing: number; min?: number; max?: number }> = {};
+      const ranges: Record<string, { min: number; max: number }> = {};
+      // k-anonymity: numeric ranges only when ≥5 rows — tiny tables would expose exact values
+      const anonymous = rows.length >= 5;
+      for (const col of columns) {
+        const vals = rows.map((r) => r[col]);
+        const missing = vals.filter((v) => v === null || v === undefined || v === '').length;
+        const distinct = new Set(vals.map((v) => String(v))).size;
+        const numeric = vals.filter((v) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))));
+        if (numeric.length > rows.length * 0.6) {
+          columnTypes[col] = 'number';
+          columnStats[col] = { type: 'number', distinct, missing };
+          if (anonymous) {
+            ranges[col] = { min: Math.min(...numeric.map(Number)), max: Math.max(...numeric.map(Number)) };
+            columnStats[col].min = ranges[col].min;
+            columnStats[col].max = ranges[col].max;
+          }
+        } else {
+          columnTypes[col] = 'string';
+          columnStats[col] = { type: 'string', distinct, missing };
+        }
+      }
+      const packet = compilePacket(st.world, {
+        objective: objText,
+        tools: toolInventory,
+        dataProfile: { kind: 'table', rows: rows.length, columns, columnTypes, columnStats, ranges },
+        families: dropBrief?.families.map((f) => f.family) ?? [],
+        memory: memoryBlock(sessionId, 6),
       });
+      addLog(`packet compiled: ${toolInventory.length} tools · ${rows.length} rows profiled · ${packet.memory.length} memory events`);
+
+      // ── phase 1 — reason: ONLY when a model is reachable (keyless builds skip straight to deterministic) ──
+      // pinned model = the user's explicit choice → single-phase compose (their quota, their call).
+      // auto lane → full two-phase reason→compose (the reason rides the cheap routed lane).
+      const canReason = (modelStatus === 'available' || !!routerConfig.fireworksKey) && !routerConfig.modelOverride;
+      let reason: { intent: string; dataFit: string; tools: string[]; sketch: string } | undefined;
+      let reasonError: string | undefined;
+      const { routed } = await import('@eagle/intelligence-router');
+      const theaterModel = routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model');
+      if (canReason) {
+        addLog('phase 1 — reasoning about the request…');
+        setTheater({ model: theaterModel, caps: caps.map((c) => c.id) });
+        const reasoning = await routed<{ intent: string; dataFit: string; tools: string[]; sketch: string }>(
+          { ...routerConfig, modelOverride: undefined }, // the reason always rides the cheap routed lane — pins apply to the compose
+          { taskType: 'plan', complexity: 'low', requiresVision: false, requiresTools: false, inputTokenBudget: 1400, outputTokenBudget: 500, sessionId: 'eagleforge' },
+          [
+            { role: 'system', content: packetSystemText(packet, packet.tools.map((t) => t.id)) },
+            { role: 'user', content: 'Reason about this composition request. Return JSON: {"intent": restated goal, "dataFit": what the data supports and what it does not, "tools": exact tool ids you will use (4-10), "sketch": the plan in 2 sentences}.' },
+          ],
+          { jsonSchemaHint: true, purpose: 'reason', signal: AbortSignal.timeout(30_000) },
+        ).catch((e: unknown) => { reasonError = e instanceof Error ? e.message : String(e); return null; });
+        const reason = reasoning?.data;
+        setTheater({ model: theaterModel, caps: reason?.tools?.length ? reason.tools : caps.map((c) => c.id), reasoning: reason });
+        if (reason?.intent) addLog(`✓ reasoned: ${reason.dataFit.slice(0, 140)}`);
+      }
+
       const shape = detectShape(profileTable(rows));
-      const { composition, servedModel, modelLatencyMs } = await modelComposition(objectiveTextFor(compiled), capLines, profileSummary);
+      // ── phase 2 — compose with ONLY the selected tools' schemas (skipped on rate-limit: honest fast fallback) ──
+      if (reasonError && /429|rate limit/i.test(reasonError)) {
+        setModelStatus('unavailable');
+        addLog('⚠ model rate-limited — deterministic fallback (labeled)');
+        revisionRef.current += 1;
+        let plan2: ExecutionPlan; let spec2: WorkspaceSpec;
+        if (shape === 'pricing') { plan2 = defaultPricingPlan(revisionRef.current); spec2 = pricingWorkspaceSpec(revisionRef.current); }
+        else { const picks = pickColumns(profileTable(rows)); const shape2 = shapeFromObjective(objText, profileTable(rows)); const groupBy = shape2.groupBy ?? picks.groupBy; const op = shape2.op ?? picks.op; plan2 = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op }); spec2 = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, shape2.chart, objText); }
+        setPlan(plan2); setWorkspaceSpec(spec2);
+        setInputs({ ...pricingInputs(rows, plan2), totalRows: rows.length });
+        lastNodeOutputs.current.clear();
+        setArea('canvas');
+        const committed2 = await runAndCommit(plan2, useEagle.getState().inputs);
+        return committed2?.sessionId ?? null;
+      }
+      addLog('phase 2 — composing with selected tools…');
+      const selectedIds = ((canReason ? reason?.tools : undefined) ?? []).filter((t: string) => registry.get(t));
+      const chosen = selectedIds.length >= 3 ? selectedIds : caps.map((c) => c.id);
+      const capLines = chosen.map((id) => { const c = registry.get(id)!; return `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`; });
+      const profileSummary = `table with ${rows.length} rows; columns: ${columns.join(', ')}`;
+      const composeSystem = packetSystemText(packet, chosen);
+      const { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
       setTheater(null);
       lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
 
@@ -539,8 +617,10 @@ export default function App() {
           plan = { ...composition.plan, workspaceId: shape === 'pricing' ? 'pricing-studio' : 'analytics-studio', revision: revisionRef.current };
           spec = { ...composition.workspace, revision: revisionRef.current };
           setModelStatus('available');
+          remember(sessionId, 'compose', `${objText} → ${composition.plan.nodes.length}-node plan via ${servedModel}`);
           addLog(`✓ composition validated (served by ${servedModel}) — executing…`);
         } else {
+          remember(sessionId, 'fallback', `composition rejected: ${v.errors.slice(0, 1).join('; ')}`);
           addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic fallback`);
           setModelStatus('unavailable');
           if (shape === 'pricing') { plan = defaultPricingPlan(revisionRef.current); spec = pricingWorkspaceSpec(revisionRef.current); }
@@ -573,7 +653,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [objective, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
+  }, [objective, dropBrief, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
 
   /**
    * Central dispatch — the ONLY mutation path for workspace actions
@@ -1056,14 +1136,14 @@ export default function App() {
     >
       {dragOver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--accent)]/10 backdrop-blur-sm">
-          <div className="glass-strong p-8 text-center">
+          <div className="eagle-card-strong p-8 text-center">
             <div className="text-2xl font-semibold" style={{ color: 'var(--accent)' }}>Drop to build</div>
             <div className="mt-1 text-sm text-muted">CSV · XLSX/XLS · PDF · DOCX · PPTX · JSON/YAML · ZIP · media — folders welcome</div>
           </div>
         </div>
       )}
 
-      <header className="glass-strong flex items-center justify-between px-5 py-3">
+      <header className="eagle-shell-pill mx-auto mb-4 mt-4 flex w-[min(72rem,calc(100%-2rem))] items-center justify-between gap-2 px-5 py-2.5">
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
             <IconBrand size={20} /> EagleForge
@@ -1128,7 +1208,7 @@ export default function App() {
       )}
 
       <div className="flex flex-1 gap-4 min-h-0">
-        <nav className="glass flex w-14 flex-col items-center gap-1.5 py-3">
+        <nav className="eagle-shell-pill sticky top-4 flex h-fit w-14 flex-col items-center gap-1.5 py-3">
           {AREAS.map(({ id, label, Icon }) => (
             <button key={id} onClick={() => setArea(id)} title={label}
               className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-muted hover:bg-white/60 hover:text-ink-2'}`}>
@@ -1140,11 +1220,11 @@ export default function App() {
         <main className="flex-1 overflow-auto pb-2">
           {area === 'home' && (
             <div className="mx-auto mt-4 max-w-6xl space-y-4">
-              <div className="eagle-hero glass-sweep eagle-settle p-6">
+              <div className="eagle-hero eagle-settle p-8">
                 <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]">
                 <div className="min-w-0">
                 <div className="eagle-label">{greeting} — EagleForge, the model-optional AI workspace</div>
-                <h1 className="mt-2 text-3xl font-semibold leading-tight text-ink">Describe it. Drop your data.<br />Get a working app.</h1>
+                <h1 className="font-display mt-3 text-4xl leading-[1.06] text-ink xl:text-5xl">Describe it. Drop your data.<br />Get a working app.</h1>
                 <p className="mt-2 max-w-[62ch] text-sm text-muted">Parsed locally, composed by open-weight models, verified with receipts. Your data never leaves this browser — and it works with or without a model key.</p>
                 <textarea
                   value={objective}
@@ -1214,7 +1294,7 @@ export default function App() {
               </div>
 
               {modelStatus !== 'available' && !connectCardDismissed && (
-                <div className="glass p-5">
+                <div className="eagle-card p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-sm font-semibold text-ink">✦ Connect a model — unlock AI composition</div>
@@ -1256,7 +1336,7 @@ export default function App() {
               )}
 
               {suggestions.length > 0 && (
-                <div className="glass eagle-settle-2 p-4">
+                <div className="eagle-card eagle-settle-2 p-4">
                   <div className="eagle-label">Suggested next</div>
                   {suggestions.map((sg) => (
                     <div key={sg.id} className="eagle-panel mt-2 flex items-center justify-between gap-3 p-3">
@@ -1271,7 +1351,7 @@ export default function App() {
               )}
 
               {sessions.length > 0 && (
-                <div className="glass eagle-settle-2 p-5">
+                <div className="eagle-card eagle-settle-2 p-5">
                   <div className="flex items-center justify-between">
                     <div className="eagle-label">Recent sessions</div>
                     <span className="text-[11px] text-muted">saved on this device</span>
@@ -1293,15 +1373,40 @@ export default function App() {
                 </div>
               )}
 
-              <div className="glass eagle-settle-3 p-4">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="eagle-card eagle-settle-2 p-4">
+                  <div className="eagle-label">Builds</div>
+                  <div className="eagle-num mt-1 text-4xl text-ink">{sessions.length}</div>
+                </div>
+                <div className="eagle-card eagle-settle-2 p-4" style={{ background: 'var(--tint-data)' }}>
+                  <div className="eagle-label">Verified</div>
+                  <div className="eagle-num mt-1 text-4xl text-ink">{sessions.filter((sx) => sx.businessVerified).length}</div>
+                </div>
+                <div className="eagle-card eagle-settle-2 p-4" style={{ background: 'var(--tint-ai)' }}>
+                  <div className="eagle-label">Memories</div>
+                  <div className="eagle-num mt-1 text-4xl text-ink">{memoryBlock(world.sessionId, 99).length}</div>
+                </div>
+                <div className="eagle-card eagle-settle-2 p-4" style={{ background: 'var(--tint-coral)' }}>
+                  <div className="eagle-label">Artifacts</div>
+                  <div className="eagle-num mt-1 text-4xl text-ink">{world.artifacts.length}</div>
+                </div>
+              </div>
+
+              <div className="eagle-card eagle-settle-3 p-5" style={{ background: 'var(--tint-money)' }}>
+                <div className="eagle-label">Today</div>
+                <div className="font-display mt-1 text-xl leading-snug text-ink">“{objective.trim() || 'Describe an objective — EagleForge turns it into a verified workspace.'}”</div>
+                <div className="eagle-label mt-2">your words, set in type — the workspace remembers</div>
+              </div>
+
+              <div className="eagle-card eagle-settle-3 p-4">
                 <div className="eagle-label">Activity — runs per day, last 8 weeks</div>
-                <div className="mt-2 flex gap-1">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {heatmapArr.map((count, i) => (
                     <div
                       key={i}
                       title={heatmapLabels[i]}
-                      className={`h-4 w-4 rounded-[4px] ${count ? '' : 'opacity-40'}`}
-                      style={{ background: count ? `rgba(16, 185, 129, ${Math.min(1, 0.35 + count * 0.3)})` : 'rgba(120,120,128,0.18)' }}
+                      className={`h-6 w-6 rounded-lg ${count ? '' : 'opacity-35'}`}
+                      style={{ background: count ? `color-mix(in srgb, var(--accent) ${Math.round(Math.min(1, 0.3 + count * 0.28) * 100)}%, transparent)` : 'var(--row-bg)' }}
                     />
                   ))}
                 </div>
@@ -1314,7 +1419,7 @@ export default function App() {
               </div>
 
               {firstRun && (
-                <div className="glass eagle-settle-3 flex items-start justify-between p-4">
+                <div className="eagle-card eagle-settle-3 flex items-start justify-between p-4">
                   <div>
                     <div className="eagle-label">First time here</div>
                     <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-muted">
@@ -1334,7 +1439,7 @@ export default function App() {
             {workspaceSpec ? (
               <>
                 {batchProgress && (
-                  <div className="glass mb-3 flex items-center gap-3 px-4 py-2">
+                  <div className="eagle-card mb-3 flex items-center gap-3 px-4 py-2">
                     <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
                     <span className="text-sm text-ink-2">building workspace {batchProgress.done + 1} of {batchProgress.total}…</span>
                   </div>
@@ -1358,7 +1463,7 @@ export default function App() {
                   </div>
                 )}
                 {dropBrief && (
-                  <div className="glass eagle-settle mb-3 p-5">
+                  <div className="eagle-card eagle-settle mb-3 p-5">
                     <div className="eagle-label">Drop brief — instant classification ({dropBrief.total} file{dropBrief.total === 1 ? '' : 's'})</div>
                     <p className="mt-1 text-sm text-ink">{dropBrief.intent}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -1383,7 +1488,7 @@ export default function App() {
                   </div>
                 )}
                 {plan?.workspaceId === 'image-studio' && modelStatus === 'available' && (
-                  <div className="glass mb-3 flex flex-wrap items-center gap-3 px-4 py-2">
+                  <div className="eagle-card mb-3 flex flex-wrap items-center gap-3 px-4 py-2">
                     <button
                       className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs"
                       disabled={visionBusy || !lastImageFile.current}
@@ -1397,6 +1502,7 @@ export default function App() {
                           if (bullets.length) {
                             setVisionBullets(bullets);
                             lastModelCall.current = [{ purpose: 'describe_image', model: servedModel ?? 'unknown', latencyMs: modelLatencyMs }];
+                            remember(useEagle.getState().world.sessionId, 'vision', `describe via ${servedModel ?? 'model'} — floor plan`);
                             addLog(`✓ vision describe (served by ${servedModel ?? 'model'})`);
                           } else {
                             setVisionBullets([]);
@@ -1417,29 +1523,36 @@ export default function App() {
                   </div>
                 )}
                 {theater ? (
-                  <div className="glass eagle-settle p-6">
+                  <div className="eagle-card eagle-settle p-6">
                     <div className="eagle-label">Composing workspace</div>
                     <div className="eagle-theater-model mt-3 flex items-center gap-3">
                       <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
                       <span className="text-sm font-medium text-ink">✦ {theater.model} is drafting your workspace…</span>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    {theater.reasoning && (
+                      <div className="mt-3 space-y-1.5">
+                        <div className="text-sm text-ink"><span className="eagle-label">Intent · </span>{theater.reasoning.intent}</div>
+                        <div className="text-xs text-muted"><span className="eagle-label">Data fit · </span>{theater.reasoning.dataFit}</div>
+                        <div className="text-xs text-muted"><span className="eagle-label">Sketch · </span>{theater.reasoning.sketch}</div>
+                      </div>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {theater.caps.map((c, i) => (
                         <span key={c} className="eagle-theater-chip eagle-chip bg-[var(--chip)] text-ink-2" style={{ animationDelay: `${i * 90}ms` }}>{c}</span>
                       ))}
                     </div>
-                    <div className="mt-4 text-xs text-muted">Capabilities retrieved from the registry — bounded context compiled from your objective. Nothing here is executed by the model.</div>
+                    <div className="mt-4 text-xs text-muted">The reasoner reads the full packet — tools, data profile, session memory — then the composer binds to real columns. Nothing is executed by the model.</div>
                   </div>
                 ) : (
                   <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
                 )}
               </>
               ) : (
-              <div className="glass eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
+              <div className="eagle-card eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
               )}
             </div>
             <aside className="hidden w-80 shrink-0 xl:block">
-              <div className="glass sticky top-2 p-4">
+              <div className="eagle-card sticky top-2 p-4">
                 <div className="flex items-center justify-between">
                   <div className="eagle-label">Execution trace</div>
                   <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide' : 'show'}</button>
@@ -1488,7 +1601,7 @@ export default function App() {
           {area === 'lens' && <LensPanel />}
 
           {area === 'control' && (
-            <div className="glass mt-4 p-6">
+            <div className="eagle-card mt-4 p-6">
               <div className="font-semibold text-ink">Eagle Control — execution trace</div>
               {!snapshot ? <div className="mt-2 text-xs text-muted">no runs yet — build a workspace from Home</div> : (
                 <div className="mt-3 space-y-1 font-mono text-xs">
@@ -1512,7 +1625,7 @@ export default function App() {
           )}
 
           {area === 'vault' && (
-            <div className="glass mt-4 p-6">
+            <div className="eagle-card mt-4 p-6">
               <div className="flex items-center justify-between gap-3">
                 <div className="font-semibold text-ink">Eagle Vault — artifacts & memory</div>
                 <div className="flex gap-1">
@@ -1534,7 +1647,7 @@ export default function App() {
         </main>
       </div>
 
-      <footer className={`glass-strong flex items-center gap-3 px-4 py-2.5 ${area === 'home' ? 'hidden' : ''}`}>
+      <footer className={`eagle-dock mx-auto mb-4 mt-3 flex w-[min(56rem,calc(100%-2rem))] items-center gap-3 px-4 py-2.5 ${area === 'home' ? 'hidden' : ''}`}>
         <button
           onClick={() => (listening ? stopVoice() : startVoice())}
           title={listening ? 'Stop listening' : 'Talk — speak your objective'}

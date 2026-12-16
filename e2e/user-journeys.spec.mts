@@ -139,6 +139,7 @@ test.describe('user journeys — private corpus', () => {
     expect(joined).not.toMatch(/ABCDE1234F/i);
     expect(joined).not.toMatch(/R Sharma/);
     expect(joined).not.toMatch(/840000/);
+    expect(joined).not.toMatch(/samples/i); // no row samples — aggregates only
   });
 
   test('J8: prompt injection in file content → treated as data, not instructions', async ({ page }) => {

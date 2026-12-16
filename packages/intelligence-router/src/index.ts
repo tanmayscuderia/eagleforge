@@ -74,20 +74,27 @@ export async function chat<T = { text: string }>(
   if (cfg.anthropicKey) headers['x-anthropic-api-key'] = cfg.anthropicKey;
   if (cfg.openaiKey) headers['x-openai-api-key'] = cfg.openaiKey;
 
-  const res = await fetch(endpoint, {
+  const payload = JSON.stringify({
+    model: decision.model,
+    messages,
+    temperature: opts.temperature ?? 0.2,
+    ...(opts.jsonSchemaHint ? { response_format: { type: 'json_object' } } : {}),
+    // GLM-5.x are reasoning models: hidden thinking burned 6k+ tokens and
+    // 80s per compose. Structured JSON tasks run with thinking disabled.
+    ...(provider.startsWith('zai') ? { thinking: { type: 'disabled' } } : {}),
+  });
+
+  let res = await fetch(endpoint, {
     method: 'POST',
     headers,
     signal: opts.signal,
-    body: JSON.stringify({
-      model: decision.model,
-      messages,
-      temperature: opts.temperature ?? 0.2,
-      ...(opts.jsonSchemaHint ? { response_format: { type: 'json_object' } } : {}),
-      // GLM-5.x are reasoning models: hidden thinking burned 6k+ tokens and
-      // 80s per compose. Structured JSON tasks run with thinking disabled.
-      ...(provider.startsWith('zai') ? { thinking: { type: 'disabled' } } : {}),
-    }),
+    body: payload,
   });
+  // quota politeness: one backoff retry on 429 — coding-plan windows refill fast
+  if (res.status === 429 && !opts.signal?.aborted) {
+    await new Promise((r) => setTimeout(r, 16_000));
+    res = await fetch(endpoint, { method: 'POST', headers, signal: opts.signal, body: payload });
+  }
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw Object.assign(new Error(`model call ${res.status}: ${body.slice(0, 200)}`), { code: `E_MODEL_${res.status}`, recoverable: res.status === 429 || res.status >= 500 });
