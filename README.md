@@ -1,47 +1,54 @@
 # 🦅 Eagle Live
 
 **Software that adapts to you.** A real-time, context-aware, executable AI
-workspace: open-weight models decide, deterministic tools execute locally,
-independent validators verify. Built for the Fireworks Ultra-fast Buildathon on
-the pre-existing Eagle ecosystem (see [PRIOR_WORK.md](PRIOR_WORK.md)).
+workspace: open-weight Fireworks models decide, deterministic tools execute
+locally in your browser, independent validators verify — and every workspace
+is built on demand around your files and intent.
 
-> You have data, documents and a live conversation. Normally turning that into
-> useful software requires somebody to build an app. Eagle Live constructs the
-> working environment on demand — and verifies it.
+Built for the Fireworks Ultra-fast Buildathon on the pre-existing Eagle
+ecosystem (Eagle engine, Mortar, EagleKit/OpenJellyKit, Perspective) — see
+[PRIOR_WORK.md](PRIOR_WORK.md).
 
-## The vertical slice (working today)
+## How it works
 
-**Workflow A — Commercial workspace:** drop `fixtures/pricing.csv` → the
-workbook is parsed and profiled locally → Fireworks open-weight model (GLM
-Flash / DeepSeek) composes a typed plan (deterministic fallback when model
-access is off — honestly labeled) → the DAG executes in your browser →
-an interactive pricing studio renders → sliders recompute locally (no model
-call) → constraint rule-check → export the verified scenario.
+```mermaid
+flowchart LR
+    A[Intent · files · voice · screen] --> B[Context Fabric]
+    B -- bounded context --> C[Fireworks open-weight model]
+    C -- typed plan --> D[Eagle DAG]
+    D -- capabilityId --> E[Capability Registry]
+    E --> F[local tools · Eagle engine · Mortar · JellyKit]
+    F --> G[Validators]
+    G -- pass --> H[Workspace Renderer]
+    G -- fail --> I[Bounded repair]
+    I --> D
+    H --> J[Execution receipt · export]
+```
 
-## Architecture
+**Workflow A, live today:** drop a pricing CSV → parsed and profiled locally →
+a Fireworks open-weight model composes a typed plan (honest deterministic
+fallback when model access is off) → the DAG executes in your browser → an
+interactive pricing studio renders → sliders recompute instantly with no model
+call → the margin rule-check verifies → export the verified scenario.
 
-- **contracts** — shared typed backbone (capability manifests, DAG, workspace spec)
-- **capability-registry** — lazy manifests, artifact-compatibility retrieval
-- **context-fabric** — structured world state + bounded context compiler
-- **intelligence-router** — lanes (fast/verification), GLM-first policies, BYOK headers
-- **dag-adapter** — topological execution, cycle detection, content-addressed cache, bounded retries, parameter invalidation
-- **apps/web** — the Eagle Live workspace (React, dark, local-first)
-- **apps/api** — server-side inference proxy (keys never in the bundle)
+## Docs
 
-## Run it
+[Architecture](docs/ARCHITECTURE.md) · [Context Fabric](docs/CONTEXT-FABRIC.md) ·
+[Capability Registry](docs/CAPABILITY-REGISTRY.md) · [DAG Execution](docs/DAG-EXECUTION.md) ·
+[Model Routing](docs/MODEL-ROUTING.md) · [Workspace Renderer](docs/WORKSPACE-RENDERER.md) ·
+[Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Evals](docs/EVALS.md) ·
+[Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
+
+## Run
 
 ```bash
 pnpm install
-pnpm --filter @eagle/api dev            # terminal 1 — :8787
-FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev   # with model access
-pnpm dev                                # terminal 2 — :5173
+pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
+FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
+pnpm --filter @eagle/web dev              # :5173
 ```
-
-Without a Fireworks key the app still runs: parsing, planning-fallback,
-execution, workspace and export are all real and local — the UI labels it
-"deterministic mode".
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Built on prior Eagle ecosystem work; see
-[PRIOR_WORK.md](PRIOR_WORK.md).
+MIT — see [LICENSE](LICENSE). Built on prior Eagle ecosystem work; full
+disclosure in [PRIOR_WORK.md](PRIOR_WORK.md).
