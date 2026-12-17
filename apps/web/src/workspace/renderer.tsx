@@ -669,6 +669,88 @@ const MediaList: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
   );
 };
 
+
+/** perspective — FINOS Perspective WASM pivot: drag dimensions over the real rows. Local, lazy, honest fallback. */
+let pspBooted: Promise<boolean> | null = null;
+let activeViewerHost: HTMLElement | null = null;
+async function ensurePerspective(): Promise<boolean> {
+  if (!pspBooted) {
+    pspBooted = (async () => {
+      try {
+        await import('@finos/perspective-viewer/dist/cdn/perspective-viewer.js' as string);
+        await import('@finos/perspective-viewer-datagrid/dist/cdn/perspective-viewer-datagrid.js' as string);
+        await customElements.whenDefined('perspective-viewer');
+        return true;
+      } catch (e) {
+        console.warn('[psp] boot failed:', String(e).slice(0, 200));
+        return false;
+      }
+    })();
+  }
+  return pspBooted;
+}
+
+const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const hostRef = React.useRef<HTMLDivElement | null>(null);
+  const rows = resolveBinding(ctx, comp.bindings?.value);
+  const data = (Array.isArray(rows) ? rows : (comp.props.data as Array<Record<string, unknown>> | undefined)) ?? [];
+  const row = String(comp.props.row ?? '');
+  const value = String(comp.props.value ?? '');
+  const agg = String(comp.props.agg ?? 'sum');
+  const [state, setState] = React.useState<'loading' | 'live' | 'fallback'>('loading');
+  React.useEffect(() => {
+    let cancelled = false;
+    const watchdog = window.setTimeout(() => { if (!cancelled) setState((s) => (s === 'loading' ? 'fallback' : s)); }, 12_000);
+    const timer = window.setTimeout(() => { void boot(); }, 600); // debounce rapid dataset switches
+    async function boot() {
+      if (cancelled) return;
+      if (!data.length) return; // rows arrive when the node completes — stay loading
+      setState('loading');
+      // one wasm viewer alive at a time — concurrent workers crash the tab
+      if (activeViewerHost && activeViewerHost !== hostRef.current) activeViewerHost.innerHTML = '';
+      activeViewerHost = hostRef.current;
+      const ok = await ensurePerspective();
+      if (cancelled || !ok || !hostRef.current) { if (!cancelled) setState('fallback'); return; }
+      try {
+        const el = document.createElement('perspective-viewer');
+        el.setAttribute('row-pivots', JSON.stringify(row ? [row] : []));
+        if (value) el.setAttribute('aggregates', JSON.stringify({ [value]: agg === 'count' ? 'count' : agg }));
+        el.setAttribute('selectable', 'true');
+        el.style.width = '100%';
+        el.style.height = '100%';
+        const host = hostRef.current;
+        host.innerHTML = '';
+        host.appendChild(el);
+        const cols = data.length ? Object.keys(data[0]) : [];
+        const csvRows = [cols.join(',')];
+        for (const r of data.slice(0, 5000)) csvRows.push(cols.map((c) => { const v = (r as Record<string, unknown>)[c]; const sv = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(sv) ? '"' + sv.replace(/"/g, '""') + '"' : sv; }).join(','));
+        const { default: perspective } = await import('@finos/perspective');
+        const clientWasm = (await import('@finos/perspective/dist/wasm/perspective-js.wasm?url')).default;
+        const serverWasm = (await import('@finos/perspective/dist/wasm/perspective-server.wasm?url')).default;
+        await (perspective as unknown as { init_client(f: Promise<Response>): Promise<void> }).init_client(fetch(clientWasm));
+        await (perspective as unknown as { init_server(f: Promise<Response>): Promise<void> }).init_server(fetch(serverWasm));
+        const worker = await (perspective as unknown as { worker(): Promise<{ table(d: unknown): Promise<unknown> }> }).worker();
+        const table = await worker.table(csvRows.join('\n'));
+        await (el as unknown as { load(d: unknown): Promise<void> }).load(table);
+        if (!cancelled) { window.clearTimeout(watchdog); setState('live'); }
+      } catch (e) {
+        console.warn('[psp] pivot failed:', String(e).slice(0, 200));
+        if (!cancelled) setState('fallback');
+      }
+    }
+    return () => { cancelled = true; window.clearTimeout(watchdog); window.clearTimeout(timer); };
+  }, [row, value, agg, data.length]);
+  return (
+    <Card comp={comp} label={String(comp.props.label ?? 'Pivot')} prominence={comp.props.prominence as string}>
+      {state === 'fallback' ? (
+        <div className="text-xs text-muted">Perspective viewer unavailable in this browser — the breakdown table below carries the same data.</div>
+      ) : (
+        <div ref={hostRef} className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }} />
+      )}
+    </Card>
+  );
+};
+
 const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>> = {
   trustgauge: TrustGauge,
   metric: MetricCard,
@@ -697,6 +779,7 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   progress: ProgressCard,
   quote: QuoteCard,
   medialist: MediaList,
+  perspective: PerspectivePivot,
 };
 
 export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext }> = ({ spec, ctx }) => (

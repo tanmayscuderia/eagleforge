@@ -62,6 +62,11 @@ async function ensureDataset(db: duckdb.AsyncDuckDB, csvText: string): Promise<s
 }
 
 /** Register a CSV text as a persistent data_<hash> table without running a query. */
+/** Pre-boot the WASM engine at idle — first drops land instantly. */
+export function warmDuckDB(): void {
+  void getDB().catch(() => undefined);
+}
+
 export async function registerDataset(csvText: string): Promise<{ name: string }> {
   const db = await getDB();
   const name = await ensureDataset(db, csvText);

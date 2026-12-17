@@ -208,8 +208,8 @@ export async function modelComposition(
             'plan.nodes: [{id, capabilityId, input:{field:{source,ref,value}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. ' +
             'input bindings: {"source":"input","ref":"<plan input name>"} or {"source":"node","ref":"node.<nodeId>.output.<field>"} or {"source":"literal","value":...}. ' +
             'workspace.components: [{id, type, span, props, bindings:{name:{source,ref}}, actions}]. ' +
-            'Use ONLY the given capability ids and their EXACT input field names. Use ONLY workspace component types from this list: metric, stattile, slider, select, table, barchart, line, pie, rulecheck, badge, text, dagview, export, progress, quote, heatmap, timeline, medialist. ' +
-            'DESIGN the workspace: lead with ONE hero (stattile span 7, or metric with prominence=hero), pair medium tiles (barchart/table/rulecheck span 4-5), finish with small tiles (metric/badge/progress span 3-4). Use quote for the key takeaway (props.text), stattile for hero numbers, progress for target-vs-actual (props.target), timeline for run history (props.items), heatmap for activity (props.data). Never render more than 2 identical component types consecutively. Every component binding ref must point at a plan node output or plan input.',
+            'Use ONLY the given capability ids and their EXACT input field names. Use ONLY workspace component types from this list: metric, stattile, slider, select, table, barchart, line, pie, rulecheck, badge, text, dagview, export, progress, quote, heatmap, timeline, medialist, perspective. ' +
+            'DESIGN the workspace: lead with ONE hero (stattile span 7, or metric with prominence=hero), pair medium tiles (barchart/table/rulecheck span 4-5), finish with small tiles (metric/badge/progress span 3-4). Use quote for the key takeaway (props.text — a REAL insight from the data, never restate the question), stattile for hero numbers with props.history when available, progress for target-vs-actual (props.target), timeline for run history (props.items), heatmap for activity (props.data). Never render more than 2 identical component types consecutively. Every component binding ref must point at a plan node output or plan input.',
         },
         { role: 'user', content: `Objective: ${objective}\n\nCapabilities:\n${capabilities.join('\n')}\n\nData profile: ${profileSummary}` },
       ],
@@ -431,7 +431,8 @@ export function genericWorkspaceSpec(
           ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias }
           : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias },
         bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'table', type: 'table', span: 5, props: { label: 'Breakdown', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'table', type: 'table', span: 5, props: { label: 'Breakdown', maxRows: 6 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'pivot', type: 'perspective', span: 12, props: { label: `Pivot — ${groupBy} x ${valueColumn}`, row: groupBy, value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'takeaway', type: 'quote', span: 7, props: { label: 'Read', text: asked ? `Asked: ${asked}` : `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} across ${groupBy}`, attribution: 'deterministic read of your data' }, bindings: {} },
       { id: 'export', type: 'export', span: 5, props: { label: 'Export analysis (JSON)' } },
     ]),

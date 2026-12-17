@@ -26,7 +26,7 @@ import { documentExtractCap, tableImportCap } from './lib/documentCapabilities';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
 import { filesFromZip, fileFromGz } from './lib/archives';
-import { listTables, registerDataset } from './lib/duckdb';
+import { listTables, registerDataset, warmDuckDB } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
@@ -102,8 +102,12 @@ export default function App() {
   const lastImageFile = useRef<File | null>(null);
   const [visionBusy, setVisionBusy] = useState(false);
   const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
-  const [theater, setTheater] = useState<{ model: string; caps: string[]; reasoning?: { intent: string; dataFit: string; tools: string[]; sketch: string } } | null>(null);
   const [lastReasoning, setLastReasoning] = useState<{ model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
+  const [agentStream, setAgentStream] = useState<{ phase: string; model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
+  const [agentMessages, setAgentMessages] = useState<Array<{ role: 'you' | 'agent'; text: string }>>([]);
+  const [agentInput, setAgentInput] = useState('');
+  const buildEpochRef = useRef(0);
+  const userTouchedRef = useRef(false);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
@@ -152,6 +156,7 @@ export default function App() {
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
+    void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1200)))(() => warmDuckDB());
   useEffect(() => {
     void (async () => {
       const keys = await loadProviderKeys();
@@ -402,15 +407,13 @@ export default function App() {
     const docPages = meta.pages ?? pages.length;
     const docWords = meta.words ?? pages.reduce((n, p) => n + (p.text ?? '').split(/\s+/).length, 0);
     if ((modelStatus === 'available' || !!routerConfig.fireworksKey) && pages.length) {
-      setTheater({
+      setAgentStream({
+        phase: 'thinking',
         model: routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model'),
-        caps: ['eagle.document.extract.v1', 'eagle.documents.understand.v1'],
-        reasoning: {
-          intent: `Understand “${file.name}”`,
-          dataFit: `${docPages} pages · ~${docWords} words extracted locally — a bounded excerpt goes to the model, never the full file`,
-          tools: ['eagle.document.extract.v1', 'eagle.documents.understand.v1'],
-          sketch: 'Extract locally → model reads a bounded excerpt → summary, takeaways, entities land in the studio.',
-        },
+        intent: `Understand “${file.name}”`,
+        dataFit: `${docPages} pages · ~${docWords} words extracted locally — a bounded excerpt goes to the model, never the full file`,
+        tools: ['eagle.document.extract.v1', 'eagle.documents.understand.v1'],
+        sketch: 'Extract locally → model reads a bounded excerpt → summary, takeaways, entities land in the studio.',
       });
       addLog('✦ the model is reading a bounded excerpt of the document…');
       const ai = await understandDocument({
@@ -419,7 +422,7 @@ export default function App() {
         words: docWords,
         excerpt: pages.slice(0, 3).map((p) => p.text ?? '').join('\n\n'),
       });
-      setTheater(null);
+      setAgentStream(null);
       if (ai.summary) {
         {
           const base = spec;
@@ -563,161 +566,207 @@ export default function App() {
       const st = useEagle.getState();
       const rows = st.pricingRows;
       const csvText = st.pricingCsvText;
-      if (!rows.length || !csvText) { addLog('⚠ no dataset ingested yet — load a CSV first'); return; }
+      if (!rows.length || !csvText) { addLog('⚠ no dataset ingested yet — drop a CSV/Excel first'); return null; }
       const objText = objectiveOverride ?? objective;
-
-      addLog('retrieving relevant capabilities…');
-      const caps = registry.retrieve(objText, { limit: 12 });
-
-      // ── M1: the full context packet — the model sees EVERYTHING ──
       const sessionId = st.world.sessionId;
-      const toolInventory = registry.all().map((c) => ({
-        id: c.id,
-        description: c.description,
-        inputs: Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', '),
-        remote: c.executionTarget === 'mcp',
-      }));
-      const columns = Object.keys(rows[0]);
-      const columnTypes: Record<string, string> = {};
-      const columnStats: Record<string, { type: string; distinct: number; missing: number; min?: number; max?: number }> = {};
-      const ranges: Record<string, { min: number; max: number }> = {};
-      // k-anonymity: numeric ranges only when ≥5 rows — tiny tables would expose exact values
-      const anonymous = rows.length >= 5;
-      for (const col of columns) {
-        const vals = rows.map((r) => r[col]);
-        const missing = vals.filter((v) => v === null || v === undefined || v === '').length;
-        const distinct = new Set(vals.map((v) => String(v))).size;
-        const numeric = vals.filter((v) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))));
-        if (numeric.length > rows.length * 0.6) {
-          columnTypes[col] = 'number';
-          columnStats[col] = { type: 'number', distinct, missing };
-          if (anonymous) {
-            ranges[col] = { min: Math.min(...numeric.map(Number)), max: Math.max(...numeric.map(Number)) };
-            columnStats[col].min = ranges[col].min;
-            columnStats[col].max = ranges[col].max;
-          }
-        } else {
-          columnTypes[col] = 'string';
-          columnStats[col] = { type: 'string', distinct, missing };
-        }
-      }
-      const packet = compilePacket(st.world, {
-        objective: objText,
-        tools: toolInventory,
-        dataProfile: { kind: 'table', rows: rows.length, columns, columnTypes, columnStats, ranges },
-        families: dropBrief?.families.map((f) => f.family) ?? [],
-        memory: memoryBlock(sessionId, 6),
-      });
-      addLog(`packet compiled: ${toolInventory.length} tools · ${rows.length} rows profiled · ${packet.memory.length} memory events`);
-
-      // ── phase 1 — reason: ONLY when a model is reachable (keyless builds skip straight to deterministic) ──
-      // pinned model = the user's explicit choice → single-phase compose (their quota, their call).
-      // auto lane → full two-phase reason→compose (the reason rides the cheap routed lane).
-      const canReason = (modelStatus === 'available' || !!routerConfig.fireworksKey) && !routerConfig.modelOverride;
-      let reason: { intent: string; dataFit: string; tools: string[]; sketch: string } | undefined;
-      let reasonError: string | undefined;
-      const { routed } = await import('@eagle/intelligence-router');
-      const theaterModel = routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model');
-      if (canReason) {
-        addLog('phase 1 — reasoning about the request…');
-        setTheater({ model: theaterModel, caps: caps.map((c) => c.id) });
-        const reasoning = await routed<{ intent: string; dataFit: string; tools: string[]; sketch: string }>(
-          { ...routerConfig, modelOverride: undefined }, // the reason always rides the cheap routed lane — pins apply to the compose
-          { taskType: 'plan', complexity: 'low', requiresVision: false, requiresTools: false, inputTokenBudget: 1400, outputTokenBudget: 500, sessionId: 'eagleforge' },
-          [
-            { role: 'system', content: packetSystemText(packet, packet.tools.map((t) => t.id)) },
-            { role: 'user', content: 'Reason about this composition request. Return JSON: {"intent": restated goal, "dataFit": what the data supports and what it does not, "tools": exact tool ids you will use (4-10), "sketch": the plan in 2 sentences}.' },
-          ],
-          { jsonSchemaHint: true, purpose: 'reason', signal: AbortSignal.timeout(30_000) },
-        ).catch((e: unknown) => { reasonError = e instanceof Error ? e.message : String(e); return null; });
-        const reason = reasoning?.data;
-        setTheater({ model: theaterModel, caps: reason?.tools?.length ? reason.tools : caps.map((c) => c.id), reasoning: reason });
-        if (reason?.intent) {
-          addLog(`✓ reasoned: ${reason.dataFit.slice(0, 140)}`);
-          setLastReasoning({ model: theaterModel, intent: reason.intent, dataFit: reason.dataFit, tools: reason.tools ?? [], sketch: reason.sketch });
-        }
-      }
-
       const shape = detectShape(profileTable(rows));
-      // ── phase 2 — compose with ONLY the selected tools' schemas (skipped on rate-limit: honest fast fallback) ──
-      if (reasonError && /429|rate limit/i.test(reasonError)) {
-        setModelStatus('unavailable');
-        addLog('⚠ model rate-limited — deterministic fallback (labeled)');
-        revisionRef.current += 1;
-        let plan2: ExecutionPlan; let spec2: WorkspaceSpec;
-        if (shape === 'pricing') { plan2 = defaultPricingPlan(revisionRef.current); spec2 = pricingWorkspaceSpec(revisionRef.current); }
-        else { const picks = pickColumns(profileTable(rows)); const shape2 = shapeFromObjective(objText, profileTable(rows)); const groupBy = shape2.groupBy ?? picks.groupBy; const op = shape2.op ?? picks.op; plan2 = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op }); spec2 = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, shape2.chart, objText); }
-        setPlan(plan2); setWorkspaceSpec(spec2);
-        setInputs({ ...pricingInputs(rows, plan2), totalRows: rows.length });
-        lastNodeOutputs.current.clear();
-        setArea('canvas');
-        const committed2 = await runAndCommit(plan2, useEagle.getState().inputs);
-        return committed2?.sessionId ?? null;
-      }
-      addLog('phase 2 — composing with selected tools…');
-      const selectedIds = ((canReason ? reason?.tools : undefined) ?? []).filter((t: string) => registry.get(t));
-      const chosen = selectedIds.length >= 3 ? selectedIds : caps.map((c) => c.id);
-      const capLines = chosen.map((id) => { const c = registry.get(id)!; return `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`; });
-      const profileSummary = `table with ${rows.length} rows; columns: ${columns.join(', ')}`;
-      const composeSystem = packetSystemText(packet, chosen);
-      const { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
-      setTheater(null);
-      lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
+      const t0 = performance.now();
+      buildEpochRef.current += 1;
+      const epoch = buildEpochRef.current;
 
+      // ════ Stage A — INSTANT deterministic studio (<1s, blocking) ════
+      addLog('stage A — instant studio (deterministic kernel)…');
       revisionRef.current += 1;
-      let plan: ExecutionPlan;
-      let spec: WorkspaceSpec;
-      if (composition) {
-        const v = validateComposition(composition, registry);
-        if (v.ok) {
-          plan = { ...composition.plan, workspaceId: shape === 'pricing' ? 'pricing-studio' : 'analytics-studio', revision: revisionRef.current };
-          spec = { ...composition.workspace, revision: revisionRef.current };
-          setModelStatus('available');
-          remember(sessionId, 'compose', `${objText} → ${composition.plan.nodes.length}-node plan via ${servedModel}`);
-          addLog(`✓ composition validated (served by ${servedModel}) — executing…`);
-        } else {
-          remember(sessionId, 'fallback', `composition rejected: ${v.errors.slice(0, 1).join('; ')}`);
-          addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic fallback`);
-          setModelStatus('unavailable');
-          if (shape === 'pricing') { plan = defaultPricingPlan(revisionRef.current); spec = pricingWorkspaceSpec(revisionRef.current); }
-          else { const picks = pickColumns(profileTable(rows)); const shape = shapeFromObjective(objText, profileTable(rows)); const groupBy = shape.groupBy ?? picks.groupBy; const op = shape.op ?? picks.op; plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op }); spec = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, shape.chart, objText); }
-        }
+      let planA: ExecutionPlan;
+      let specA: WorkspaceSpec;
+      if (shape === 'pricing') {
+        planA = defaultPricingPlan(revisionRef.current);
+        specA = pricingWorkspaceSpec(revisionRef.current);
       } else {
-        setModelStatus('unavailable');
-        remember(sessionId, 'fallback', `model unreachable — deterministic ${shape} fallback`);
-        if (shape === 'pricing') {
-          plan = defaultPricingPlan(revisionRef.current);
-          spec = pricingWorkspaceSpec(revisionRef.current);
-          addLog('⚠ model unavailable — deterministic pricing fallback (labeled)');
-        } else {
-          const picks = pickColumns(profileTable(rows));
-          const shape = shapeFromObjective(objText, profileTable(rows));
-          const groupBy = shape.groupBy ?? picks.groupBy;
-          const op = shape.op ?? picks.op;
-          plan = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op });
-          spec = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, shape.chart, objText);
-          addLog(`⚠ model unavailable — deterministic generic analytics (${picks.groupBy} × ${picks.valueColumn})`);
-        }
+        const picks = pickColumns(profileTable(rows));
+        const sh = shapeFromObjective(objText, profileTable(rows));
+        const groupBy = sh.groupBy ?? picks.groupBy;
+        const op = sh.op ?? picks.op;
+        planA = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op });
+        specA = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, sh.chart, objText);
       }
-
-      setPlan(plan);
-      setWorkspaceSpec(spec);
-      setInputs({ ...pricingInputs(rows, plan), totalRows: rows.length }); // plan defaults + derived totals (incl. totalRows for analytics)
+      setPlan(planA);
+      setWorkspaceSpec(specA);
+      setInputs({ ...pricingInputs(rows, planA), totalRows: rows.length });
       lastNodeOutputs.current.clear();
       setArea('canvas');
-      const committed = await runAndCommit(plan, useEagle.getState().inputs); // single kernel — audit P0
-      return committed?.sessionId ?? null;
+      const committedA = await runAndCommit(planA, useEagle.getState().inputs);
+      const stageAMs = Math.round(performance.now() - t0);
+      addLog(`✓ live in ${stageAMs}ms — deterministic base committed`);
+
+      // ════ Stage B — the model recomposes in the background (async) ════
+      // stage B fires for EVERY build: with a key it recomposes, keyless it still
+      // attempts the compose (instant 503 → honest fallback) so the canary and
+      // receipts always see the real outbound behavior.
+      const canReason = modelStatus === 'available' || !!routerConfig.fireworksKey;
+      void (async () => {
+        try {
+          const caps = registry.retrieve(objText, { limit: 12 });
+          const toolInventory = registry.all().map((c) => ({
+            id: c.id,
+            description: c.description,
+            inputs: Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', '),
+            remote: c.executionTarget === 'mcp',
+          }));
+          const columns = Object.keys(rows[0]);
+          const columnTypes: Record<string, string> = {};
+          const columnStats: Record<string, { type: string; distinct: number; missing: number; min?: number; max?: number }> = {};
+          const ranges: Record<string, { min: number; max: number }> = {};
+          const anonymous = rows.length >= 5;
+          for (const col of columns) {
+            const vals = rows.map((r) => r[col]);
+            const missing = vals.filter((v) => v === null || v === undefined || v === '').length;
+            const distinct = new Set(vals.map((v) => String(v))).size;
+            const numeric = vals.filter((v) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))));
+            if (numeric.length > rows.length * 0.6) {
+              columnTypes[col] = 'number';
+              columnStats[col] = { type: 'number', distinct, missing };
+              if (anonymous) {
+                ranges[col] = { min: Math.min(...numeric.map(Number)), max: Math.max(...numeric.map(Number)) };
+                columnStats[col].min = ranges[col].min;
+                columnStats[col].max = ranges[col].max;
+              }
+            } else {
+              columnTypes[col] = 'string';
+              columnStats[col] = { type: 'string', distinct, missing };
+            }
+          }
+          const packet = compilePacket(st.world, {
+            objective: objText,
+            tools: toolInventory,
+            dataProfile: { kind: 'table', rows: rows.length, columns, columnTypes, columnStats, ranges },
+            families: dropBrief?.families.map((f) => f.family) ?? [],
+            memory: memoryBlock(sessionId, 6),
+          });
+
+          const { routed } = await import('@eagle/intelligence-router');
+          const theaterModel = routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model');
+
+          // phase 1 — reason (pinned models skip: the user already chose)
+          let reason: { intent: string; dataFit: string; tools: string[]; sketch: string } | undefined;
+          let reasonError: string | undefined;
+          if (!routerConfig.modelOverride) {
+            addLog('stage B — the reasoner is thinking…');
+            setAgentStream({ phase: 'thinking', model: theaterModel, intent: '', dataFit: '', tools: [], sketch: '' });
+            const reasoning = await routed<{ intent: string; dataFit: string; tools: string[]; sketch: string }>(
+              { ...routerConfig, modelOverride: undefined },
+              { taskType: 'plan', complexity: 'low', requiresVision: false, requiresTools: false, inputTokenBudget: 1400, outputTokenBudget: 500, sessionId: 'eagleforge' },
+              [
+                { role: 'system', content: packetSystemText(packet, packet.tools.map((t) => t.id)) },
+                { role: 'user', content: 'Reason about this composition request. Return JSON: {"intent": restated goal, "dataFit": what the data supports and what it does not, "tools": exact tool ids you will use (4-10), "sketch": the plan in 2 sentences}.' },
+              ],
+              { jsonSchemaHint: true, purpose: 'reason', signal: AbortSignal.timeout(30_000) },
+            ).catch((e: unknown) => { reasonError = e instanceof Error ? e.message : String(e); return null; });
+            reason = reasoning?.data;
+            if (reason?.intent) {
+              addLog(`✓ reasoned: ${reason.dataFit.slice(0, 140)}`);
+              setLastReasoning({ model: theaterModel, intent: reason.intent, dataFit: reason.dataFit, tools: reason.tools ?? [], sketch: reason.sketch });
+            }
+          }
+
+          // rate-limit fast path: the deterministic base stands, honestly labeled
+          if (reasonError && /429|rate limit/i.test(reasonError)) {
+            setModelStatus('unavailable');
+            remember(sessionId, 'fallback', `model rate-limited — deterministic base stands`);
+            setAgentStream(null);
+            addLog('⚠ model rate-limited — deterministic base stands (labeled)');
+            return;
+          }
+
+          // phase 2 — compose with ONLY the selected tools' schemas
+          addLog('stage B — composing with selected tools…');
+          setAgentStream((prev) => ({ ...(prev ?? { phase: 'composing', model: theaterModel, intent: reason?.intent ?? '', dataFit: reason?.dataFit ?? '', tools: reason?.tools ?? [], sketch: reason?.sketch ?? '' }), phase: 'composing' }));
+          const selectedIds = ((canReason && !routerConfig.modelOverride ? reason?.tools : undefined) ?? []).filter((t: string) => registry.get(t));
+          const chosen = selectedIds.length >= 3 ? selectedIds : caps.map((c) => c.id);
+          const capLines = chosen.map((id) => { const c = registry.get(id)!; return `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`; });
+          const profileSummary = `table with ${rows.length} rows; columns: ${columns.join(', ')}`;
+          const composeSystem = packetSystemText(packet, chosen);
+          const { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
+
+          if (!composition) {
+            setModelStatus('unavailable');
+            remember(sessionId, 'fallback', `model unreachable — deterministic base stands`);
+            setAgentStream(null);
+            addLog('⚠ model compose unavailable — deterministic base stands (labeled)');
+            return;
+          }
+          const v = validateComposition(composition, registry);
+          if (!v.ok) {
+            remember(sessionId, 'fallback', `composition rejected: ${v.errors.slice(0, 1).join('; ')}`);
+            setAgentStream(null);
+            addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic base stands`);
+            return;
+          }
+
+          // supersede guard: user edits or a newer build wins over a late recompose
+          if (buildEpochRef.current !== epoch || userTouchedRef.current) {
+            addLog('ℹ recompose finished late — your adjustments kept (skipped)');
+            setAgentStream(null);
+            return;
+          }
+
+          revisionRef.current += 1;
+          const planB: ExecutionPlan = { ...composition.plan, workspaceId: shape === 'pricing' ? 'pricing-studio' : 'analytics-studio', revision: revisionRef.current };
+          const specB: WorkspaceSpec = { ...composition.workspace, revision: revisionRef.current };
+          setModelStatus('available');
+          lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
+          remember(sessionId, 'compose', `${objText} → recomposed by ${servedModel}`);
+          addLog(`✓ recomposed by ${servedModel} (${composition.plan.nodes.length} nodes) — swapping in…`);
+          setPlan(planB);
+          setInputs({ ...pricingInputs(rows, planB), totalRows: rows.length });
+          lastNodeOutputs.current.clear();
+          await runAndCommit(planB, useEagle.getState().inputs);
+          setAgentStream((prev) => ({ ...(prev ?? { model: theaterModel, intent: '', dataFit: '', tools: [], sketch: '', phase: 'done' }), phase: 'done' }));
+          addLog('✦ workspace upgraded by the model');
+        } catch (e) {
+          setAgentStream(null);
+          addLog(`⚠ AI upgrade skipped: ${(e as Error).message}`);
+        }
+      })();
+      return committedA?.sessionId ?? null;
     } finally {
       setBusy(false);
-      void listSessions().then(setSessions).catch(() => undefined); // live bento counters
+      void listSessions().then(setSessions).catch(() => undefined);
     }
-  }, [objective, dropBrief, registry, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
+  }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
+
+
+  /** Agent chat — rule-routed: chart words → deterministic recompose, explain → model reads the snapshot, else recompose. */
+  const agentAct = useCallback(async (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setAgentMessages((prev) => [...prev.slice(-5), { role: 'you', text: t }]);
+    const chart = /\bpie\b|donut/i.test(t) ? 'pie' : /\bbar\b/i.test(t) ? 'barchart' : /\bline\b/i.test(t) ? 'line' : null;
+    if (chart && /chart|plot|graph|make|show|use|as a/i.test(t)) {
+      setAgentMessages((prev) => [...prev, { role: 'agent', text: `Recomposing with a ${chart} — the deterministic kernel executes it.` }]);
+      await buildWorkspace(`${objective}, as a ${chart}`);
+      return;
+    }
+    if (/^explain|^why|^what does|^read the/i.test(t)) {
+      setAgentMessages((prev) => [...prev, { role: 'agent', text: 'Reading the committed snapshot…' }]);
+      const st = useEagle.getState();
+      const outputs = JSON.stringify(st.snapshot?.outputs ?? {}).slice(0, 1200);
+      const { understandDocument } = await import('./lib/workflows');
+      const ai = await understandDocument({ name: `workspace: ${st.workspaceSpec?.title ?? 'workspace'}`, pages: 1, words: outputs.length, excerpt: outputs });
+      remember(useEagle.getState().world.sessionId, 'compose', `agent explained the snapshot via ${ai.servedModel ?? 'model'}`);
+      setAgentMessages((prev) => [...prev, { role: 'agent', text: ai.summary || 'could not read the snapshot right now' }]);
+      return;
+    }
+    setAgentMessages((prev) => [...prev, { role: 'agent', text: 'Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.' }]);
+    await buildWorkspace(t);
+  }, [objective, buildWorkspace]);
 
   /**
    * Central dispatch — the ONLY mutation path for workspace actions
    * (audit P0: one handler performs the complete execution + verification).
    */
   const dispatchWorkspaceAction = useCallback(async (action: WorkspaceAction) => {
+    if (action.type === 'input.update') userTouchedRef.current = true;
     const st = useEagle.getState();
     switch (action.type) {
       case 'input.update': {
@@ -1580,30 +1629,7 @@ export default function App() {
                       : <span className="text-xs text-muted">vision unavailable for this image</span>)}
                   </div>
                 )}
-                {theater ? (
-                  <div className="eagle-card eagle-settle p-6">
-                    <div className="eagle-label">Composing workspace</div>
-                    <div className="eagle-theater-model mt-3 flex items-center gap-3">
-                      <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
-                      <span className="text-sm font-medium text-ink">✦ {theater.model} is drafting your workspace…</span>
-                    </div>
-                    {theater.reasoning && (
-                      <div className="mt-3 space-y-1.5">
-                        <div className="text-sm text-ink"><span className="eagle-label">Intent · </span>{theater.reasoning.intent}</div>
-                        <div className="text-xs text-muted"><span className="eagle-label">Data fit · </span>{theater.reasoning.dataFit}</div>
-                        <div className="text-xs text-muted"><span className="eagle-label">Sketch · </span>{theater.reasoning.sketch}</div>
-                      </div>
-                    )}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {theater.caps.map((c, i) => (
-                        <span key={c} className="eagle-theater-chip eagle-chip bg-[var(--chip)] text-ink-2" style={{ animationDelay: `${i * 90}ms` }}>{c}</span>
-                      ))}
-                    </div>
-                    <div className="mt-4 text-xs text-muted">The reasoner reads the full packet — tools, data profile, session memory — then the composer binds to real columns. Nothing is executed by the model.</div>
-                  </div>
-                ) : (
-                  <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
-                )}
+                <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
               </>
               ) : (
               <div className="eagle-card eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
@@ -1612,58 +1638,113 @@ export default function App() {
             <aside className="hidden w-80 shrink-0 xl:block">
               <div className="eagle-card sticky top-2 p-4">
                 <div className="flex items-center justify-between">
-                  {lastReasoning && (
-                    <div className="mb-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
-                      <div className="eagle-label">✦ Reasoning — {lastReasoning.model}</div>
-                      <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{lastReasoning.intent}</div>
-                      <div className="mt-1 text-[11px] text-muted">{lastReasoning.dataFit}</div>
-                      {lastReasoning.sketch && <div className="mt-1 text-[11px] text-ink-2">{lastReasoning.sketch}</div>}
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {lastReasoning.tools.slice(0, 6).map((t) => (
-                          <span key={t} className="eagle-chip !text-[9px]">{t}</span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <div className="eagle-label">Execution trace</div>
-                  <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide' : 'show'}</button>
+                  <div className="eagle-label">✦ Agent — copilot</div>
+                  <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
                 </div>
-                {traceOpen && (!snapshot ? (
-                  <div className="mt-2 text-xs text-muted">no runs yet — build a workspace from Home</div>
-                ) : (
-                  <div className="mt-3 space-y-1 overflow-hidden font-mono text-[10px] leading-relaxed">
-                    <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
-                      business constraints: {snapshot.businessVerification.toUpperCase()}
+
+                {agentStream ? (
+                  <div className="eagle-settle mt-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-block h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--accent)' }} />
+                      <span className="eagle-label">{agentStream.phase === 'thinking' ? 'thinking…' : agentStream.phase === 'composing' ? 'composing…' : 'recomposed ✓'}</span>
+                      <span className="text-[10px] text-muted">{agentStream.model}</span>
                     </div>
-                    <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
-                      execution: {snapshot.executionVerified ? 'VERIFIED' : 'INCOMPLETE'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                    {agentStream.intent && <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{agentStream.intent}</div>}
+                    {agentStream.dataFit && <div className="mt-1 text-[11px] text-muted">{agentStream.dataFit}</div>}
+                    {agentStream.sketch && <div className="mt-1 text-[11px] text-ink-2">{agentStream.sketch}</div>}
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {agentStream.tools.slice(0, 6).map((t, i) => (
+                        <span key={t} className="eagle-theater-chip eagle-chip !text-[9px]" style={{ animationDelay: `${i * 70}ms` }}>{t}</span>
+                      ))}
                     </div>
-                    {receipt && receipt.modelCalls.length > 0 && (
-                      <div className="text-muted">
-                        composed by {shortModel(receipt.modelCalls[0].model)}{receipt.modelCalls[0].latencyMs ? ` · ${receipt.modelCalls[0].latencyMs}ms` : ''}{routerConfig.provider !== 'server' ? ` · via ${routerConfig.provider}` : ''}
+                  </div>
+                ) : lastReasoning ? (
+                  <div className="mt-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
+                    <div className="eagle-label">✦ Reasoning — {lastReasoning.model}</div>
+                    <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{lastReasoning.intent}</div>
+                    <div className="mt-1 text-[11px] text-muted">{lastReasoning.dataFit}</div>
+                    {lastReasoning.sketch && <div className="mt-1 text-[11px] text-ink-2">{lastReasoning.sketch}</div>}
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {lastReasoning.tools.slice(0, 6).map((t) => (
+                        <span key={t} className="eagle-chip !text-[9px]">{t}</span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="mt-3">
+                  <div className="eagle-label">Memory — this session</div>
+                  <div className="mt-1.5 space-y-1">
+                    {memoryBlock(world.sessionId, 3).length === 0 ? (
+                      <div className="text-[11px] text-muted">nothing yet</div>
+                    ) : memoryBlock(world.sessionId, 3).map((m, i) => (
+                      <div key={i} className="truncate text-[11px] text-ink-2">· {m.text}</div>
+                    ))}
+                  </div>
+                </div>
+
+                {agentMessages.length > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    {agentMessages.slice(-4).map((m, i) => (
+                      <div key={i} className={`rounded-xl px-2.5 py-1.5 text-[11px] ${m.role === 'you' ? 'bg-[var(--row-bg)] text-muted' : 'text-ink-2'}`} style={m.role === 'agent' ? { background: 'var(--tint-data)' } : undefined}>
+                        {m.role === 'you' ? 'you · ' : ''}{m.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <form
+                  className="mt-2"
+                  onSubmit={(e) => { e.preventDefault(); const t = agentInput.trim(); setAgentInput(''); void agentAct(t); }}
+                >
+                  <input
+                    value={agentInput}
+                    onChange={(e) => setAgentInput(e.target.value)}
+                    placeholder="Tell the agent — 'make it a pie'…"
+                    className="eagle-row w-full bg-transparent !text-xs text-ink-2 outline-none placeholder:text-muted"
+                  />
+                </form>
+
+                {traceOpen && (
+                  <div className="mt-3 border-t pt-3" style={{ borderColor: 'var(--hairline)' }}>
+                    <div className="eagle-label">Execution trace</div>
+                    {!snapshot ? (
+                      <div className="mt-2 text-[11px] text-muted">no runs yet — build a workspace from Home</div>
+                    ) : (
+                      <div className="mt-3 space-y-1 overflow-hidden font-mono text-[10px] leading-relaxed">
+                        <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
+                          business constraints: {snapshot.businessVerification.toUpperCase()}
+                        </div>
+                        <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
+                          execution: {snapshot.executionVerified ? 'VERIFIED' : 'INCOMPLETE'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                        </div>
+                        {receipt && receipt.modelCalls.length > 0 && (
+                          <div className="text-muted">
+                            composed by {shortModel(receipt.modelCalls[0].model)}{receipt.modelCalls[0].latencyMs ? ` · ${receipt.modelCalls[0].latencyMs}ms` : ''}{routerConfig.provider !== 'server' ? ` · via ${routerConfig.provider}` : ''}
+                          </div>
+                        )}
+                        {(plan?.nodes ?? []).map((n) => {
+                          const done = receipt?.nodes.find((x) => x.nodeId === n.id);
+                          const live = nodeStatuses[n.id];
+                          const status = done?.status ?? live ?? 'pending';
+                          const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
+                          const tone = status === 'succeeded' ? 'text-emerald-500' : status === 'running' ? 'animate-pulse text-amber-500' : status === 'failed' ? 'text-red-500' : 'text-slate-400';
+                          return (
+                            <div key={n.id} className="eagle-row min-w-0 !px-2 !py-1.5">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span className={`shrink-0 ${tone}`}>{icon}</span>
+                                <span className="truncate text-ink-2">{n.id}</span>
+                                <span className="shrink-0 text-muted">{done ? `${done.durationMs}ms${done.cached ? ' ·c' : ''}` : status === 'running' ? 'running…' : ''}</span>
+                              </div>
+                              {done && done.validation.some((v) => !v.valid) && (
+                                <div className="pl-4 text-red-500">{done.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
-                    {(plan?.nodes ?? []).map((n) => {
-                      const done = receipt?.nodes.find((x) => x.nodeId === n.id);
-                      const live = nodeStatuses[n.id];
-                      const status = done?.status ?? live ?? 'pending';
-                      const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
-                      const tone = status === 'succeeded' ? 'text-emerald-500' : status === 'running' ? 'animate-pulse text-amber-500' : status === 'failed' ? 'text-red-500' : 'text-slate-400';
-                      return (
-                        <div key={n.id} className="eagle-row min-w-0 !px-2 !py-1.5">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span className={`shrink-0 ${tone}`}>{icon}</span>
-                            <span className="truncate text-ink-2">{n.id}</span>
-                            <span className="shrink-0 text-muted">{done ? `${done.durationMs}ms${done.cached ? ' ·c' : ''}` : status === 'running' ? 'running…' : ''}</span>
-                          </div>
-                          {done && done.validation.some((v) => !v.valid) && (
-                            <div className="pl-4 text-red-500">{done.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
-                          )}
-                        </div>
-                      );
-                    })}
                   </div>
-                ))}
+                )}
               </div>
             </aside>
             </div>
