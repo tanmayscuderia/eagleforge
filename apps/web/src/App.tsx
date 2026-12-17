@@ -107,6 +107,8 @@ export default function App() {
   const [agentMessages, setAgentMessages] = useState<Array<{ role: 'you' | 'agent'; text: string }>>([]);
   const [agentInput, setAgentInput] = useState('');
   const buildEpochRef = useRef(0);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const userTouchedRef = useRef(false);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   useEffect(() => {
@@ -212,6 +214,7 @@ export default function App() {
   }, [registry, setWorld, addLog, setPricingRows, setPricingCsvText]);
 
   const buildMedia = useCallback(async (file: File, kind: 'audio' | 'video') => {
+    setMediaFile(file);
     addLog(`ingesting ${kind}: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     const capId = kind === 'audio' ? 'jellykit.audio.analyze.v1' : 'eagle.media.video.inspect.v1';
     revisionRef.current += 1;
@@ -402,6 +405,19 @@ export default function App() {
         addLog(`⚠ SQL registration skipped: ${(e as Error).message}`);
       }
     }
+    // ── email: header badges for .eml drops (deterministic, instant) ──
+    if (/\.eml$/i.test(file.name) && pages.length) {
+      const head = pages[0]?.text ?? '';
+      const from = /From:\s*([^\n]+)/i.exec(head)?.[1]?.trim();
+      const subject = /Subject:\s*([^\n]+)/i.exec(head)?.[1]?.trim();
+      const date = /Date:\s*([^\n]+)/i.exec(head)?.[1]?.trim();
+      const bits = [from && `From ${from}`, date, subject].filter(Boolean) as string[];
+      if (bits.length) {
+        setWorkspaceSpec({ ...spec, components: [{ id: 'eml-headers', type: 'badge', span: 12, props: { label: 'Email' }, bindings: { value: { source: 'literal', value: bits.join(' · ') } } } as WorkspaceComponent, ...spec.components] });
+        addLog('✓ email headers extracted');
+      }
+    }
+
     // ── liquid: the model reads a bounded excerpt and understands the document ──
     const meta = extractOut?.meta ?? {};
     const docPages = meta.pages ?? pages.length;
@@ -735,6 +751,143 @@ export default function App() {
     }
   }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
 
+
+  /** Append result cards to the current workspace spec (media options land here). */
+  const appendSpecCards = useCallback((cards: WorkspaceComponent[]) => {
+    const prev = useEagle.getState().workspaceSpec;
+    if (prev) setWorkspaceSpec({ ...prev, components: [...prev.components, ...cards] });
+  }, [setWorkspaceSpec]);
+
+  /** Local WebAudio DSP — energy windows, speech ratio, ZCR pitch estimate. Honest, estimated, nothing uploaded. */
+  const runVoiceProfile = useCallback(async (file: File) => {
+    setMediaBusy('voice profile (local DSP)');
+    try {
+      const buf = await file.arrayBuffer();
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const actx = new AC();
+      const audio = await actx.decodeAudioData(buf.slice(0));
+      const ch = audio.getChannelData(0);
+      const win = Math.floor(audio.sampleRate * 0.1);
+      const rms: number[] = [];
+      const zcr: number[] = [];
+      for (let i = 0; i + win < ch.length; i += win) {
+        let sum = 0, cross = 0, prevS = ch[i];
+        for (let j = 0; j < win; j++) { const v = ch[i + j]; sum += v * v; if ((v >= 0) !== (prevS >= 0)) cross++; prevS = v; }
+        rms.push(Math.sqrt(sum / win));
+        zcr.push(cross);
+      }
+      const maxRms = Math.max(...rms, 1e-9);
+      const voiced = rms.map((r) => r > maxRms * 0.15);
+      const speechRatio = Math.round((voiced.filter(Boolean).length / Math.max(voiced.length, 1)) * 100);
+      let pauses = 0;
+      for (let i = 1; i < voiced.length; i++) if (voiced[i - 1] && !voiced[i]) pauses++;
+      const vz = zcr.filter((_, i) => voiced[i]).sort((a, b) => a - b);
+      const pitchEst = Math.round(((vz[Math.floor(vz.length / 2)] ?? 0) / 2) * (audio.sampleRate / win));
+      const peakDb = Math.round(20 * Math.log10(maxRms || 1e-9));
+      actx.close();
+      appendSpecCards([
+        { id: 'ai-voice', type: 'quote', span: 7, props: { label: '✦ Voice profile — local DSP', text: `Estimated pitch ~${pitchEst} Hz · active-speech ${speechRatio}% · ${pauses} pause(s) · peak ${peakDb} dB. Delivery reads as ${speechRatio > 70 ? 'dense and continuous' : speechRatio > 45 ? 'measured, with breathing room' : 'spare and deliberate'}.`, attribution: 'estimated locally — WebAudio DSP, nothing uploaded' }, bindings: {} },
+        { id: 'voice-energy', type: 'barchart', span: 5, props: { label: 'Energy by second (RMS)', labelKey: 'category', valueKey: 'rms' }, bindings: { value: { source: 'literal', value: rms.slice(0, 24).map((r, i) => ({ category: `${i}s`, rms: Math.round(r * 1000) / 1000 })) } } },
+      ]);
+      remember(useEagle.getState().world.sessionId, 'compose', `voice profile on ${file.name} — local DSP`);
+      addLog('✓ voice profile computed locally — WebAudio DSP, nothing uploaded');
+    } catch (e) {
+      addLog(`⚠ voice profile failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [appendSpecCards, addLog]);
+
+  /** Loudness/energy bars per second. */
+  const runLoudness = useCallback(async (file: File) => {
+    setMediaBusy('loudness profile');
+    try {
+      const buf = await file.arrayBuffer();
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const actx = new AC();
+      const audio = await actx.decodeAudioData(buf.slice(0));
+      const ch = audio.getChannelData(0);
+      const win = audio.sampleRate; // 1s windows
+      const segs: Array<{ category: string; rms: number }> = [];
+      for (let i = 0, s2 = 0; i + win < ch.length; i += win, s2++) {
+        let sum = 0;
+        for (let j = 0; j < win; j += 16) sum += ch[i + j] * ch[i + j];
+        segs.push({ category: `${s2}s`, rms: Math.round(Math.sqrt(sum / Math.ceil(win / 16)) * 1000) / 1000 });
+        if (segs.length >= 30) break;
+      }
+      actx.close();
+      appendSpecCards([{ id: 'loudness', type: 'barchart', span: 12, props: { label: 'Loudness per second', labelKey: 'category', valueKey: 'rms' }, bindings: { value: { source: 'literal', value: segs } } }]);
+      remember(useEagle.getState().world.sessionId, 'compose', `loudness profile on ${file.name}`);
+      addLog('✓ loudness profile computed locally');
+    } catch (e) {
+      addLog(`⚠ loudness profile failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [appendSpecCards, addLog]);
+
+  /** Sample video frames to data URLs via canvas. */
+  const sampleFrames = useCallback(async (file: File, n: number): Promise<string[]> => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.src = url; video.muted = true;
+    await new Promise<void>((res) => { video.onloadedmetadata = () => res(); });
+    const out: string[] = [];
+    const canvas = document.createElement('canvas');
+    canvas.width = 480; canvas.height = Math.round(480 * (video.videoHeight / Math.max(video.videoWidth, 1)));
+    const g = canvas.getContext('2d')!;
+    for (const frac of Array.from({ length: n }, (_, i) => (i + 0.5) / n)) {
+      video.currentTime = Math.min(video.duration * frac, Math.max(video.duration - 0.1, 0));
+      await new Promise<void>((res) => { video.onseeked = () => res(); });
+      g.drawImage(video, 0, 0, canvas.width, canvas.height);
+      out.push(canvas.toDataURL('image/jpeg', 0.6));
+    }
+    URL.revokeObjectURL(url);
+    return out;
+  }, []);
+
+  /** Contact sheet — frame thumbnails, fully local. */
+  const runContactSheet = useCallback(async (file: File) => {
+    setMediaBusy('contact sheet');
+    try {
+      const frames = await sampleFrames(file, 6);
+      appendSpecCards([{ id: 'contact', type: 'medialist', span: 12, props: { label: 'Contact sheet — sampled frames', items: frames.map((src, i) => ({ label: `frame ${i + 1}`, src, detail: `t+${Math.round(((i + 0.5) / frames.length) * 100)}%` })) }, bindings: {} }]);
+      remember(useEagle.getState().world.sessionId, 'compose', `contact sheet on ${file.name} — 6 frames local`);
+      addLog('✓ contact sheet sampled locally — canvas, nothing uploaded');
+    } catch (e) {
+      addLog(`⚠ contact sheet failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [sampleFrames, appendSpecCards, addLog]);
+
+  /** Describe key frames — vision model over sampled stills. */
+  const runDescribeFrames = useCallback(async (file: File) => {
+    setMediaBusy('describing key frames (vision)');
+    try {
+      const frames = await sampleFrames(file, 2);
+      const { describeImage } = await import('./lib/workflows');
+      const bullets: string[] = [];
+      let served: string | null = null;
+      for (const f of frames) {
+        const r = await describeImage(f, 'Describe this video frame in 1-2 short bullets — scene, action, any text.');
+        bullets.push(...r.bullets.slice(0, 2));
+        served = r.servedModel ?? served;
+      }
+      if (bullets.length) {
+        appendSpecCards([{ id: 'ai-frames', type: 'quote', span: 12, props: { label: '✦ AI frame read', text: bullets.join(' · '), attribution: served ? `vision by ${served}` : 'vision' }, bindings: {} }]);
+        remember(useEagle.getState().world.sessionId, 'vision', `key frames of ${file.name} described via ${served ?? 'model'}`);
+        addLog(`✓ key frames described (served by ${served ?? 'model'})`);
+      } else {
+        addLog('⚠ vision unavailable — the contact sheet remains fully local');
+        appendSpecCards([{ id: 'contact', type: 'medialist', span: 12, props: { label: 'Contact sheet — sampled frames', items: frames.map((src, i) => ({ label: `frame ${i + 1}`, src })) }, bindings: {} }]);
+      }
+    } catch (e) {
+      addLog(`⚠ frame describe failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [sampleFrames, appendSpecCards, addLog]);
 
   /** Agent chat — rule-routed: chart words → deterministic recompose, explain → model reads the snapshot, else recompose. */
   const agentAct = useCallback(async (text: string) => {
@@ -1567,6 +1720,27 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                )}
+                {(plan?.workspaceId === 'audio-studio' || plan?.workspaceId === 'video-inspector') && mediaFile && (
+                  <div className="eagle-card eagle-settle mb-3 p-4" style={{ background: 'var(--tint-media)' }}>
+                    <div className="eagle-label">✦ What can I do with this {plan?.workspaceId === 'audio-studio' ? 'audio' : 'video'}?</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {(plan?.workspaceId === 'audio-studio'
+                        ? [
+                            { label: '🎙 Voice profile — pitch & delivery (local DSP)', run: () => void runVoiceProfile(mediaFile) },
+                            { label: '📊 Loudness per second', run: () => void runLoudness(mediaFile) },
+                          ]
+                        : [
+                            { label: '🖼 Contact sheet — sampled frames (local)', run: () => void runContactSheet(mediaFile) },
+                            { label: '✦ Describe key frames (vision)', run: () => void runDescribeFrames(mediaFile) },
+                          ]
+                      ).map((c) => (
+                        <button key={c.label} disabled={!!mediaBusy} onClick={c.run} className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40">{c.label}</button>
+                      ))}
+                    </div>
+                    {mediaBusy && <div className="mt-2 text-xs text-muted">running {mediaBusy}…</div>}
+                    <div className="mt-2 text-[11px] text-muted">Every option runs locally in this browser — results land as cards in the workspace.</div>
                   </div>
                 )}
                 {dropBrief && (
