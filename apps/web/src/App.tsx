@@ -20,6 +20,7 @@ import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from 
 import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
+import { runAgentTurn } from './lib/agentLoop';
 import { jobs, useJobs } from './lib/jobs';
 import { events, useEvents } from './lib/events';
 
@@ -41,7 +42,7 @@ import { validateComponentSpec } from '@eagle/contracts';
 import type { WorkspaceSelection, ActionRequest } from '@eagle/contracts';
 import { classifyDrop, type DropBrief } from './lib/classifyDrop';
 import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
-import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec, ActionType } from '@eagle/contracts';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -113,8 +114,17 @@ export default function App() {
   const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
   const [lastReasoning, setLastReasoning] = useState<{ model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [agentStream, setAgentStream] = useState<{ phase: string; model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
-  const [agentMessages, setAgentMessages] = useState<Array<{ role: 'you' | 'agent'; text: string }>>([]);
+  const [agentMessages, setAgentMessages] = useState<Array<{ id: number; role: 'you' | 'agent' | 'tool'; text: string }>>([]);
   const [agentInput, setAgentInput] = useState('');
+  const threadIdRef = useRef(0);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const [suggested, setSuggested] = useState<Array<{ label: string; run: () => void }>>([]);
+  const pushMsg = useCallback((role: 'you' | 'agent' | 'tool', m: string) => {
+    setAgentMessages((prev) => [...prev.slice(-40), { id: threadIdRef.current++, role, text: m }]);
+  }, []);
+  const copilotDownRef = useRef(false); // session-sticky: one network failure parks the loop, recovery on model-available
+  useEffect(() => { threadEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [agentMessages]);
+  useEffect(() => { if (modelStatus === 'available') copilotDownRef.current = false; }, [modelStatus]);
   const jobsList = useJobs();
   const eventList = useEvents();
   const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
@@ -379,6 +389,106 @@ export default function App() {
     if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
     return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
+
+  /**
+   * FLOW — the flagship: mixed drops become ONE linked workstation. Every
+   * family contributes nodes to a single plan; the executor runs them in one
+   * CAS-guarded snapshot; cards carry region hints so Workstation mode docks
+   * them (media main, controls left, export bottom).
+   */
+  const buildCombinedStudio = useCallback(async (items: Array<{ file: File; kind: string }>) => {
+    if (!items.length) return;
+    setBusy(true);
+    const jobC = jobs.begin(`Combined workstation — ${items.length} sources`, 'kernel');
+    try {
+      events.newCorrelation();
+      revisionRef.current += 1;
+      const nodes: ExecutionPlan['nodes'] = [];
+      const components: WorkspaceComponent[] = [];
+      const pick = (pred: (k: string) => boolean) => items.find((i) => pred(i.kind));
+
+      const audio = pick((k) => k === 'audio');
+      if (audio) {
+        nodes.push({ id: 'audio_peaks', capabilityId: 'jellykit.audio.analyze.v1', dependencies: [], validators: [], input: { file: { source: 'literal', value: audio.file } }, timeoutMs: 30000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false });
+        components.push(
+          { id: 'c_waveform', type: 'waveform', span: 12, props: { label: `Waveform — ${audio.file.name} (local DSP)` }, bindings: { value: { source: 'node', ref: 'node.audio_peaks.output.peaks' } } },
+          { id: 'c_audio_meta', type: 'badge', span: 6, props: { label: 'Audio · duration (s)', region: 'left' }, bindings: { value: { source: 'node', ref: 'node.audio_peaks.output.meta.durationSec' } } },
+        );
+      }
+      const video = pick((k) => k === 'video');
+      if (video) {
+        nodes.push({ id: 'video_inspect', capabilityId: 'eagle.media.video.inspect.v1', dependencies: [], validators: [], input: { file: { source: 'literal', value: video.file } }, timeoutMs: 45000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false });
+        components.push({ id: 'c_video', type: 'videoinspector', span: 6, props: { label: `Frames — ${video.file.name} (local)` }, bindings: { value: { source: 'node', ref: 'node.video_inspect.output' } } });
+      }
+      const image = pick((k) => k === 'image');
+      if (image) {
+        nodes.push({ id: 'image_compress', capabilityId: 'jellykit.image.compress.v1', dependencies: [], validators: [], input: { file: { source: 'literal', value: image.file }, quality: { source: 'literal', value: 0.75 }, maxWidth: { source: 'literal', value: 1400 } }, timeoutMs: 30000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false });
+        components.push(
+          { id: 'c_image', type: 'image', span: 6, props: { label: `Preview — ${image.file.name}` }, bindings: { value: { source: 'node', ref: 'node.image_compress.output.url' } } },
+          { id: 'c_image_bytes', type: 'metric', span: 3, props: { label: 'Image (bytes)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.image_compress.output.bytes' } } },
+        );
+      }
+      const doc = pick((k) => isDocumentKind(k as FileKind));
+      if (doc) {
+        nodes.push({ id: 'doc_extract', capabilityId: 'eagle.document.extract.v1', dependencies: [], validators: [], input: { file: { source: 'literal', value: doc.file } }, timeoutMs: 45000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false });
+        components.push({ id: 'c_doc', type: 'table', span: 6, props: { label: `Document — ${doc.file.name} (pages, local extraction)`, maxRows: 6 }, bindings: { value: { source: 'node', ref: 'node.doc_extract.output.pages' } } });
+      }
+      const sheet = pick((k) => ['xlsx', 'json', 'ndjson', 'yaml', 'toml', 'xml', 'parquet'].includes(k));
+      if (sheet) {
+        nodes.push({ id: 'table_import', capabilityId: 'eagle.data.import_table.v1', dependencies: [], validators: [], input: { file: { source: 'literal', value: sheet.file } }, timeoutMs: 30000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false });
+        components.push({ id: 'c_sheet', type: 'table', span: 6, props: { label: `Table — ${sheet.file.name} (local parse)`, maxRows: 8 }, bindings: { value: { source: 'node', ref: 'node.table_import.output.rows' } } });
+      }
+      const csv = pick((k) => k === 'csv' || k === 'tsv');
+      if (csv) {
+        components.push({ id: 'c_csv_note', type: 'text', span: 12, props: { label: 'CSV — SQL lives in its Analytics studio', text: `${csv.file.name} stays in its Analytics studio (batch bar above) — chart it, aggregate it, and ⚭-join it there. This card keeps the combined view honest about where SQL runs.` } });
+      }
+      components.push({ id: 'c_export', type: 'export', span: 12, props: { label: 'Export combined artifact (JSON)', region: 'bottom' } });
+
+      if (!nodes.length) { addLog('⚠ nothing executable in this drop — build each studio from the batch bar'); jobs.done(jobC, 'no executable nodes'); setBusy(false); return; }
+
+      const plan: ExecutionPlan = { planId: crypto.randomUUID(), workspaceId: 'combined-studio', revision: revisionRef.current, inputs: {}, nodes, createdAt: new Date().toISOString() };
+      const spec: WorkspaceSpec = { schema: 'eagle.workspace.v1', revision: plan.revision, title: `Combined Workstation — ${items.length} sources`, layout: { type: 'grid', columns: 12 }, components };
+      setPlan(plan);
+      setWorkspaceSpec(spec);
+      setInputs({});
+      setArea('canvas');
+      events.emit('dataset.loaded', { workspaceId: 'combined-studio', sessionId: useEagle.getState().world.sessionId, inputVersion: useEagle.getState().inputVersion, workspaceRevision: revisionRef.current }, { sources: items.length }, 'kernel');
+      const runId = crypto.randomUUID();
+      const inputVersion = useEagle.getState().inputVersion;
+      markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
+      const receipt = await executor.run(plan, registry, {}, {
+        credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+        onNodeStatus: (id, status, result) => {
+          setNodeStatus(id, status);
+          if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+        },
+      });
+      const combinedSnap: ExecutionSnapshot = {
+        workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
+        status: receipt.verified ? 'completed' : 'failed',
+        inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+        nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
+        executionVerified: receipt.verified, businessVerification: 'not-applicable',
+        validationResults: receipt.nodes.flatMap((n) => n.validation),
+        cachedNodes: receipt.nodes.filter((n) => n.cached).map((n) => n.nodeId),
+        tables: (await listTables().catch(() => [])).map((t) => t.name),
+        startedAt: Date.now(), completedAt: Date.now(),
+      };
+      const published = commitSnapshot(combinedSnap);
+      setReceipt({ ...receipt, businessVerified: true });
+      events.emit('workspace.committed', { workspaceId: 'combined-studio', sessionId: useEagle.getState().world.sessionId, inputVersion: useEagle.getState().inputVersion, workspaceRevision: revisionRef.current }, { sources: items.length, nodes: nodes.length }, 'kernel');
+      remember(useEagle.getState().world.sessionId, 'compose', `combined workstation — ${items.length} sources, ${nodes.length} nodes`);
+      jobs.done(jobC, `${receipt.verified ? 'verified' : 'partial'} · ${nodes.length} nodes`);
+      addLog(`${receipt.verified ? '✓' : '⚠'} combined workstation — ${items.length} sources in one snapshot, all local`);
+      if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
+      return await persist(spec, combinedSnap, receipt, `${spec.title}`);
+    } catch (e) {
+      jobs.fail(jobC, (e as Error).message);
+      addLog(`⚠ combined studio failed: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, addLog, persist, markRunning, commitSnapshot, setBusy]);
 
   /**
    * Document Studio — PDF/DOCX extracted locally (pdf.js/mammoth), pages also
@@ -1143,9 +1253,64 @@ export default function App() {
   const agentAct = useCallback(async (text: string) => {
     const t = text.trim();
     if (!t) return;
-    setAgentMessages((prev) => [...prev.slice(-5), { role: 'you', text: t }]);
+    const reply = (m: string) => pushMsg('agent', m);
+    pushMsg('you', t);
     const ws = plan?.workspaceId ?? '';
-    const reply = (m: string) => setAgentMessages((prev) => [...prev, { role: 'agent', text: m }]);
+
+    // ── agentic tool loop when a model may be reachable; deterministic otherwise ──
+    const canLoop = !copilotDownRef.current;
+    if (canLoop) {
+      try {
+      reply('Operating the kernel…');
+      const outcome = await runAgentTurn({
+        config: routerConfig,
+        question: t,
+        workspaceBrief: (() => {
+          const s = useEagle.getState();
+          return [
+            `title: ${s.workspaceSpec?.title ?? 'none'} · workspaceId: ${s.plan?.workspaceId ?? 'none'} · rev: ${s.workspaceSpec?.revision ?? 0}`,
+            `inputs: ${JSON.stringify(s.inputs).slice(0, 260)}`,
+            `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
+            `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
+          ].join('\n');
+        })(),
+        executeTool: async (name, args) => {
+          if (name === 'get_workspace_state') {
+            const s = useEagle.getState();
+            return { ok: true, summary: 'workspace state read', data: { title: s.workspaceSpec?.title, workspaceId: s.plan?.workspaceId, revision: s.workspaceSpec?.revision, inputs: s.inputs, nodeStatuses: s.snapshot?.nodeStatuses ?? {}, businessVerification: s.snapshot?.businessVerification, events: events.log().slice(0, 6).map((e) => e.type), selection } };
+          }
+          if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel' }; }
+          if (name === 'dispatch_action') {
+            dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
+            return { ok: true, summary: `action ${String(args.actionType)} dispatched (baseRevision ${Number(args.baseRevision ?? 0)})` };
+          }
+          if (name === 'run_capability') {
+            const r = await registry.invoke(String(args.capabilityId), (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` } });
+            return { ok: true, summary: `${String(args.capabilityId)} executed + validated`, data: r.output };
+          }
+          if (name === 'propose_actions') {
+            const actions = (args.actions as Array<{ label: string; actionType: string; arguments?: Record<string, unknown> }>) ?? [];
+            setSuggested(actions.filter((a) => a.label && a.actionType).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: (a.arguments ?? {}) as Record<string, unknown> }) })));
+            return { ok: true, summary: `${actions.length} suggested actions shown to the user` };
+          }
+          return { ok: false, summary: `unknown tool ${name}` };
+        },
+      });
+      for (const tr of outcome.toolTrace) pushMsg('tool', `${tr.ok ? '✓' : '✗'} ${tr.name} — ${tr.summary}`);
+      if (outcome.servedModel) remember(useEagle.getState().world.sessionId, 'compose', `copilot loop via ${outcome.servedModel}`);
+      if (outcome.proposedActions.length) {
+        setSuggested(outcome.proposedActions.map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: a.arguments }) })));
+      }
+      for (const r of outcome.replies) reply(r);
+      if (!outcome.replies.length && outcome.proposedActions.length) reply('Done — pick a next step below.');
+      if (!outcome.replies.length && !outcome.proposedActions.length) reply('No tool path found — the deterministic chips below still work.');
+      return;
+      } catch (loopError) {
+        copilotDownRef.current = true; // park the loop — recovers when the model returns
+        pushMsg('tool', `✗ copilot loop — ${(loopError as Error).message}`);
+        addLog(`⚠ copilot loop unavailable (${(loopError as Error).message}) — deterministic answers continue`);
+      }
+    }
 
     // ── AUDIO studio: audio-scoped actions, answers from the audio snapshot ──
     if (ws === 'audio-studio' && mediaFile) {
@@ -1202,7 +1367,7 @@ export default function App() {
     }
     reply('Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.');
     await buildWorkspace(t);
-  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames]);
+  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames, modelStatus, selection, registry]); // dispatchAction/agentExplain are later consts — safe at call time
 
   /** The agent reads the CURRENT studio's committed outputs and answers. */
   const agentExplain = useCallback(async (question: string, ws: string) => {
@@ -1212,8 +1377,8 @@ export default function App() {
     const { understandDocument } = await import('./lib/workflows');
     const ai = await understandDocument({ name: `${st.workspaceSpec?.title ?? 'workspace'} — ${ws}`, pages: 1, words: outputs.length, excerpt: `${meta}\nCommitted outputs: ${outputs}\nQuestion: ${question}` });
     remember(useEagle.getState().world.sessionId, 'compose', `agent answered about ${ws} via ${ai.servedModel ?? 'model'}`);
-    setAgentMessages((prev) => [...prev, { role: 'agent', text: ai.summary || 'could not read the snapshot right now' }]);
-  }, []);
+    pushMsg('agent', ai.summary || 'could not read the snapshot right now');
+  }, [pushMsg]);
 
   /**
    * Central dispatch — the ONLY mutation path for workspace actions
@@ -1415,6 +1580,26 @@ export default function App() {
     }
   }, [addLog, dispatchWorkspaceAction, buildWorkspace, setArea, registry]);
 
+  /** Contextual one-click actions per studio (deterministic — always available). */
+  useEffect(() => {
+    const ws = plan?.workspaceId;
+    const next: Array<{ label: string; run: () => void }> = [];
+    if (ws === 'audio-studio' && mediaFile) {
+      next.push({ label: '🌈 Spectrogram (local FFT)', run: () => void runSpectrogram(mediaFile) });
+      next.push({ label: '✦ Transcribe (gateway, labeled)', run: () => void runTranscribe(mediaFile) });
+      next.push({ label: '✂ Clip 0–2s → WAV', run: () => void runClip(mediaFile, 0, 2) });
+    } else if (ws === 'video-inspector' && mediaFile) {
+      next.push({ label: '🖼 Contact sheet (local)', run: () => void runContactSheet(mediaFile) });
+    } else if (ws === 'image-studio' && lastImageFile.current) {
+      next.push({ label: '⚖ Compare with another image', run: () => document.getElementById('compare-input')?.click() });
+    } else if (ws === 'analytics-studio' || ws === 'pricing-studio') {
+      next.push({ label: '📊 Recompose as a pie', run: () => void buildWorkspace(`${objective}, as a pie`) });
+      next.push({ label: '⎘ Artifact from committed snapshot', run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: 'create-artifact', arguments: {} }) });
+    }
+    setSuggested(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.workspaceId, mediaFile, objective, dispatchAction, buildWorkspace, runSpectrogram, runTranscribe, runClip, runContactSheet]);
+
   const runJoin = useCallback(async (fileB: File) => {
     const text = await fileB.text();
     addLog(`join: registering ${fileB.name} (${Math.max(1, Math.round(text.length / 1024))}KB) through the dispatcher…`);
@@ -1525,6 +1710,7 @@ export default function App() {
   const dragDepth = useRef(0);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const [lastBatch, setLastBatch] = useState<Array<{ id: string; title: string; kind: string }> | null>(null);
+  const lastFilesRef = useRef<Array<{ file: File; kind: string }>>([]);
   const [viewingId, setViewingId] = useState<string | null>(null);
 
   const collectFromEntry = (entry: FileSystemEntry | null, out: File[], depth = 0): Promise<void> =>
@@ -1608,6 +1794,7 @@ export default function App() {
     const images = ok.filter((d) => d.kind === 'image');
     const archives = ok.filter((d) => d.kind === 'zip' || d.kind === 'gz');
     const batch: Array<{ id: string; title: string; kind: string }> = [];
+    lastFilesRef.current = ok.map((d) => ({ file: d.file, kind: d.kind }));
     setBatchProgress({ done: 0, total: ok.length });
     const track = (sessionId: string | null | undefined, title: string, kind: string) => {
       if (sessionId) batch.push({ id: sessionId, title, kind });
@@ -1647,7 +1834,7 @@ export default function App() {
     }
     setBatchProgress(null);
     setDropBrief(null);
-  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable]);
+  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable, buildCombinedStudio]);
   routeDroppedRef.current = routeDropped;
 
   const onDrop = useCallback(async (e: React.DragEvent) => {
@@ -1752,8 +1939,9 @@ export default function App() {
     onExport: () => addLog('exported verified scenario'),
     selection,
     onSelect,
+    onCardAction: (actionType: ActionType, args: Record<string, unknown>) => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType, arguments: args }),
     });
-  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog, selection, onSelect]);
+  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog, selection, onSelect, dispatchAction]);
 
   const badge = verificationBadge(snapshot);
 
@@ -2156,6 +2344,12 @@ export default function App() {
                     </div>
                   </div>
                 )}
+                {lastBatch && lastBatch.length > 1 && (
+                  <div className="mb-3 flex items-center gap-2">
+                    <button onClick={() => void buildCombinedStudio(lastFilesRef.current)} disabled={!!batchProgress} className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs disabled:opacity-40" title="Merge this drop into one linked workstation">⎘ Combine into one workstation</button>
+                    <span className="text-[11px] text-muted">one plan · one snapshot · region-docked in Workstation mode</span>
+                  </div>
+                )}
                 {(plan?.workspaceId === 'audio-studio' || plan?.workspaceId === 'video-inspector') && mediaFile && (
                   <div className="eagle-card eagle-settle mb-3 p-4" style={{ background: 'var(--tint-media)' }}>
                     <div className="eagle-label">✦ What can I do with this {plan?.workspaceId === 'audio-studio' ? 'audio' : 'video'}?</div>
@@ -2310,7 +2504,32 @@ export default function App() {
               <div className="eagle-card sticky top-2 p-4">
                 <div className="flex items-center justify-between">
                   <div className="eagle-label">✦ Agent — copilot</div>
-                  <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${agentStream ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} title={agentStream ? 'working' : 'idle'} />
+                    <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
+                  </div>
+                </div>
+                {/* FLOW checklist — driven by real kernel events, never decorative */}
+                <div className="mt-2 space-y-1" data-testid="flow-checklist">
+                  {(() => {
+                    const types = new Set(eventList.map((e) => e.type));
+                    const steps: Array<{ label: string; state: 'done' | 'live' | 'idle' }> = [
+                      { label: 'Sources profiled', state: types.has('file.profiled') || types.has('dataset.loaded') ? 'done' : 'idle' },
+                      { label: 'Studio committed', state: types.has('workspace.committed') ? 'done' : 'idle' },
+                    ];
+                    if (agentStream) steps.push({ label: agentStream.phase === 'repairing' ? 'Repairing plan' : agentStream.phase === 'composing' ? 'Model upgrade' : 'Reasoning', state: 'live' });
+                    return steps.map((s) => (
+                      <div key={s.label} className="flex items-center gap-2 text-[11px]">
+                        <span className={s.state === 'done' ? 'text-emerald-500' : s.state === 'live' ? 'animate-pulse text-amber-500' : 'text-muted'}>{s.state === 'done' ? '✓' : s.state === 'live' ? '⟳' : '○'}</span>
+                        <span className={s.state === 'idle' ? 'text-muted' : 'text-ink-2'}>{s.label}</span>
+                      </div>
+                    ));
+                  })()}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  <span className="eagle-chip bg-[var(--chip)] text-muted">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? 'model connected' : 'deterministic')}</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-muted">{world.artifacts.length} sources</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-muted">{layoutMode}</span>
                 </div>
 
                 {agentStream ? (
@@ -2385,27 +2604,47 @@ export default function App() {
                 </div>
 
                 {agentMessages.length > 0 && (
-                  <div className="mt-3 space-y-1.5">
-                    {agentMessages.slice(-4).map((m, i) => (
-                      <div key={i} className={`rounded-xl px-2.5 py-1.5 text-[11px] ${m.role === 'you' ? 'bg-[var(--row-bg)] text-muted' : 'text-ink-2'}`} style={m.role === 'agent' ? { background: 'var(--tint-data)' } : undefined}>
-                        {m.role === 'you' ? 'you · ' : ''}{m.text}
-                      </div>
+                  <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1" data-testid="copilot-thread" aria-live="polite">
+                    {agentMessages.slice(-24).map((m) => (
+                      m.role === 'tool' ? (
+                        <div key={m.id} className="eagle-mono text-[10px] text-muted">{m.text}</div>
+                      ) : m.role === 'you' ? (
+                        <div key={m.id} className="flex justify-end">
+                          <span className="eagle-chip max-w-[85%] bg-[var(--row-bg)] px-2.5 py-1 text-[11px] text-ink-2">{m.text}</span>
+                        </div>
+                      ) : (
+                        <div key={m.id} className="max-w-[92%] rounded-2xl px-3 py-2 text-[11px] leading-relaxed text-ink" style={{ background: 'var(--tint-data)' }}>{m.text}</div>
+                      )
                     ))}
+                    <div ref={threadEndRef} />
+                  </div>
+                )}
+                {suggested.length > 0 && (
+                  <div className="mt-3" data-testid="suggested-actions">
+                    <div className="eagle-label">Suggested actions</div>
+                    <div className="mt-1.5 flex flex-col gap-1">
+                      {suggested.map((s) => (
+                        <button key={s.label} onClick={s.run} className="eagle-row w-full !px-2 !py-1 text-left text-[11px] text-ink-2 hover:text-ink">{s.label}</button>
+                      ))}
+                    </div>
                   </div>
                 )}
                 <form
-                  className="mt-2"
-                  onSubmit={(e) => { e.preventDefault(); const t = agentInput.trim(); setAgentInput(''); void agentAct(t); }}
+                  className="mt-2 flex items-end gap-1"
+                  onSubmit={(e) => { e.preventDefault(); const t = agentInput.trim(); if (!t) return; setAgentInput(''); void agentAct(t); }}
                 >
-                  <input
+                  <textarea
                     value={agentInput}
                     onChange={(e) => setAgentInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = agentInput.trim(); if (!t) return; setAgentInput(''); void agentAct(t); } }}
+                    rows={2}
                     placeholder={plan?.workspaceId === 'audio-studio' ? "ask about this audio — 'profile the voice'…"
                       : plan?.workspaceId === 'video-inspector' ? "ask about this video — 'contact sheet'…"
                       : plan?.workspaceId === 'document-studio' ? "ask about this document…"
                       : "Tell the agent — 'make it a pie'…"}
-                    className="eagle-row w-full bg-transparent !text-xs text-ink-2 outline-none placeholder:text-muted"
+                    className="eagle-row min-w-0 flex-1 resize-none bg-transparent !text-xs text-ink-2 outline-none placeholder:text-muted"
                   />
+                  <button type="submit" disabled={!agentInput.trim()} title="Send" className="eagle-btn eagle-btn-primary !px-2 !py-1 !text-[10px] disabled:opacity-40">↗</button>
                 </form>
 
                 {traceOpen && (

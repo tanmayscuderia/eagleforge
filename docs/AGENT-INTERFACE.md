@@ -1,0 +1,97 @@
+# EagleForge Agent Interface — the canonical contract for LLMs and agents
+
+Everything an LLM (in-browser copilot, MCP client, or external agent) needs to
+**see, act, and design** inside EagleForge. The kernel keeps authority at every
+step: agents propose, the kernel validates and executes.
+
+## 1. Component vocabulary (design the UI with these)
+
+`WORKSPACE_COMPONENT_TYPES` (packages/contracts) is the single source of truth —
+the renderer registry, validators, compose prompts and the MCP server all read
+the same array. Current set:
+
+`metric · trustgauge · slider · select · table · barchart · line · pie · rulecheck · badge · text · dagview · export · card · list · searchinput · evidence · waveform · videoinspector · image · audio · stattile · heatmap · timeline · progress · quote · medialist · perspective · spectrogram`
+
+Design hints per type (purpose · props · bindings) live in
+`apps/web/src/workspace/renderer.tsx → COMPONENT_DOCS` and are injected into
+the compose prompt verbatim — the model never designs from a stale list.
+
+### Flow dimensions (what makes the UI dynamic)
+
+| Dimension | Where | Effect |
+|---|---|---|
+| `props.region` (`main\|left\|right\|bottom`) | any component | Workstation mode docks the card into that region; Liquid keeps bento flow |
+| `props.linkedTo` `{componentId, keyField}` | table/list/barchart | The card **filters or highlights to the selection** published by that component (chart ↔ table, transcript ↔ rows) |
+| `buttons` `[{label, actionType, arguments}]` | any component | One-click kernel actions rendered on the card — dispatcher-gated |
+| `span` 1–12 | any component | Bento column width |
+| `prominence` (`hero\|compact`) | metric/stattile | Editorial hierarchy; focus mode picks the hero as primary |
+
+## 2. Acting: ActionRequest through the ONE dispatcher
+
+Every mutation — human or model — flows through `dispatchWorkspaceAction` /
+`dispatchAction` in `apps/web/src/App.tsx`:
+
+```json
+{ "actionId": "uuid", "workspaceId": "…", "baseRevision": 12,
+  "actionType": "compute|filter|open-panel|execute-tool|compose-workspace|request-approval|create-artifact",
+  "arguments": { "…": "…" } }
+```
+
+- `baseRevision` must equal the current workspace revision — **stale requests
+  are rejected**, never applied (UI-06 proves it).
+- `compute|filter` set a plan input (recompute follows via the DAG);
+  `create-artifact` writes from the committed snapshot only;
+  `compose-workspace` rebuilds; `execute-tool` runs a capability.
+- Reading state: `get_workspace_state` (MCP/copilot tool) returns title,
+  revision, inputs, node statuses, verification badge, last events, selection.
+
+## 3. Tool calling (the agentic copilot)
+
+`apps/web/src/lib/agentLoop.ts` runs a bounded (≤6 turn) tool loop over the
+same chat-completions lane. Tools:
+
+| Tool | Effect |
+|---|---|
+| `get_workspace_state` | read-only: committed snapshot, inputs, events, selection |
+| `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) |
+| `dispatch_action` | one ActionRequest through the dispatcher (stale-gated) |
+| `run_capability` | execute any registered capability, validated output returned |
+| `propose_actions` | render 1–4 one-click action buttons for the user |
+
+Mutations execute only through the dispatcher. Lanes without function-calling
+support fall back to the JSON compose protocol, labeled.
+
+## 4. Compose contract (designing a whole workspace)
+
+One JSON document: `{intent, plan: {nodes: [{id, capabilityId, input bindings,
+dependencies, validators, approvalRequired}]}, workspace: {components}}`.
+`validateComposition()` checks every id/field/ref/type against the registry —
+invalid → bounded repair (≤2 rounds, 8-turn budget, 20-node cap) → still
+invalid → **labeled deterministic fallback**. The executor runs validated nodes
+locally (DuckDB-WASM, WebAudio, canvas, tesseract) or via the Eagle gateway,
+then commits one CAS-guarded snapshot.
+
+## 5. Capability ids (executable today)
+
+Read them from `eagleforge_catalog` (MCP) or `registry.all()` — highlights:
+`eagle.data.compute.v1 · eagle.data.aggregate.v1 · eagle.data.join.v1 ·
+eagle.data.import_table.v1 · eagle.document.extract.v1 · eagle.search.query.v1 ·
+eagle.perspective.visualize.v1 · eagle.verify.satisfiability.v1 ·
+jellykit.audio.trim.v1 · jellykit.audio.analyze.v1 · eagle.media.video.inspect.v1 ·
+jellykit.image.compress.v1`. EagleKit's 845-tool catalog is **retrieval-only**
+(reasoning vocabulary), never plan-executable.
+
+## 6. Events (what the UI reacts to)
+
+Typed `EagleEvent`s (contracts): `file.profiled · dataset.loaded ·
+dataset.selected · ui.action.invoked · model.plan.proposed · model.plan.rejected ·
+workspace.committed · memory.retrieved · screen.capture.accepted · …` — each
+carries `correlationId, inputVersion, workspaceRevision, origin`. The copilot's
+progress checklist and the Events panel render this stream; nothing decorative.
+
+## 7. Honesty rules (non-negotiable)
+
+Deterministic fallback is labeled, never presented as model success · no
+arbitrary JS/HTML from models · build-time allowlisted imports only ·
+memory is inspectable and revocable · consent capture shows a visible
+indicator · queue dedup ≠ exactly-once (separate operation ledger).

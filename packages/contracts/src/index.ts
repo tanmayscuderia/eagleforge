@@ -173,36 +173,44 @@ export interface WorkspaceSpec {
   components: WorkspaceComponent[];
 }
 
-export type WorkspaceComponentType =
-  | 'metric'
-  | 'trustgauge'
-  | 'slider'
-  | 'select'
-  | 'table'
-  | 'barchart'
-  | 'line'
-  | 'pie'
-  | 'rulecheck'
-  | 'badge'
-  | 'text'
-  | 'dagview'
-  | 'export'
-  | 'card'
-  | 'list'
-  | 'searchinput'
-  | 'evidence'
-  | 'waveform'
-  | 'videoinspector'
-  | 'image'
-  | 'audio'
-  | 'stattile'
-  | 'heatmap'
-  | 'timeline'
-  | 'progress'
-  | 'quote'
-  | 'medialist'
-  | 'perspective'
-  | 'spectrogram';
+/**
+ * The single source of truth for the component vocabulary — the renderer
+ * registry, validators, compose prompts and the MCP server all read this
+ * array (a drift-guard unit test pins them together).
+ */
+export const WORKSPACE_COMPONENT_TYPES = [
+  'metric',
+  'trustgauge',
+  'slider',
+  'select',
+  'table',
+  'barchart',
+  'line',
+  'pie',
+  'rulecheck',
+  'badge',
+  'text',
+  'dagview',
+  'export',
+  'card',
+  'list',
+  'searchinput',
+  'evidence',
+  'waveform',
+  'videoinspector',
+  'image',
+  'audio',
+  'stattile',
+  'heatmap',
+  'timeline',
+  'progress',
+  'quote',
+  'medialist',
+  'perspective',
+  'spectrogram',
+] as const;
+
+export type WorkspaceComponentType = (typeof WORKSPACE_COMPONENT_TYPES)[number];
 
 export interface WorkspaceComponent {
   id: string;
@@ -212,6 +220,11 @@ export interface WorkspaceComponent {
   /** Bindings resolve against node outputs and user inputs. */
   bindings?: Record<string, { source: 'node' | 'input' | 'literal'; ref?: string; value?: unknown }>;
   actions?: { change?: string; click?: string };
+  /**
+   * Kernel-safe one-click actions rendered on the card (model-proposed,
+   * dispatcher-gated): { label, actionType, arguments }.
+   */
+  buttons?: Array<{ label: string; actionType: ActionType; arguments?: Record<string, unknown> }>;
 }
 
 // ─── World state / context fabric ────────────────────────────────────────────
@@ -298,6 +311,8 @@ export interface ModelOutcome<T = unknown> {
   servedProvider?: string;
   latencyMs: number;
   usage?: { inputTokens: number; outputTokens: number };
+  /** Normalized function/tool calls when the model chose to act (Phase: agentic loop). */
+  toolCalls?: Array<{ name: string; arguments: string }>;
 }
 
 
@@ -530,12 +545,7 @@ export function validateComponentSpec(
   allowedTypes?: Iterable<string>,
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
-  const ALLOWED = new Set(allowedTypes ?? [
-    'metric', 'slider', 'select', 'table', 'barchart', 'line', 'pie', 'rulecheck', 'badge',
-    'text', 'dagview', 'export', 'trustgauge', 'card', 'list', 'searchinput', 'evidence',
-    'waveform', 'audio', 'videoinspector', 'image', 'stattile', 'heatmap', 'timeline',
-    'progress', 'quote', 'medialist', 'perspective', 'spectrogram',
-  ]);
+  const ALLOWED = new Set<string>(allowedTypes ?? WORKSPACE_COMPONENT_TYPES);
   const nodeIds = new Set((plan?.nodes ?? []).map((n) => n.id));
   const inputKeys = new Set(Object.keys(plan?.inputs ?? {}));
   const ids = new Set<string>();

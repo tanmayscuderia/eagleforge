@@ -9,6 +9,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import { WORKSPACE_COMPONENT_TYPES } from '@eagle/contracts';
+
 // Node 24 type-strips these TS workspace packages (erasable syntax only).
 const { CapabilityRegistry } = await import('@eagle/capability-registry');
 
@@ -34,11 +36,31 @@ const TOOLS = [
     inputSchema: { type: 'object', required: [], properties: {} },
     run: () => ({
       capabilities: registry.all().map((c) => ({ id: c.id, description: c.description, inputs: Object.keys(c.inputSchema.properties ?? {}), produces: c.produces })),
-      components: ['metric', 'slider', 'select', 'table', 'barchart', 'line', 'pie', 'rulecheck', 'badge', 'text', 'dagview', 'export', 'card', 'list', 'searchinput', 'evidence', 'waveform', 'audio', 'videoinspector'],
-      note: 'Compose {plan, workspace} envelopes; validate refs against these ids only.',
+      components: [...WORKSPACE_COMPONENT_TYPES],
+      flow: 'props.region (main|left|right|bottom) docks a card in workstation mode; props.linkedTo {componentId, keyField} filters/highlights to another card’s selection; buttons [{label, actionType, arguments}] render kernel-gated card actions.',
+      note: 'Compose {plan, workspace} envelopes; validate refs against these ids only. To ACT, use eagleforge_design_actions.',
     }),
   },
-{
+  {
+    name: 'eagleforge_design_actions',
+    description: 'The ACTION contract: how an agent mutates a workspace — ActionRequest {actionId, workspaceId, baseRevision, actionType, arguments} through the ONE dispatcher (stale baseRevision is rejected). Returns the ActionRequest shape, actionTypes and examples.',
+    inputSchema: { type: 'object', required: [], properties: {} },
+    run: () => ({
+      actionRequest: { actionId: 'uuid', workspaceId: 'workspace-id', baseRevision: 'current workspace revision', actionType: 'compute|filter|open-panel|execute-tool|compose-workspace|request-approval|create-artifact', arguments: {} },
+      rules: ['baseRevision must equal the live revision — stale is rejected', 'compute/filter set a plan input (DAG recomputes)', 'create-artifact writes from the committed snapshot only', 'mutations never bypass the dispatcher'],
+      browserLoop: 'apps/web/src/lib/agentLoop.ts — tools: get_workspace_state, compose_workspace, dispatch_action, run_capability, propose_actions (≤6 turns)',
+    }),
+  },
+  {
+    name: 'eagleforge_events',
+    description: 'List the typed workspace event stream (EagleEvent) the UI reacts to — envelopes carry correlationId, inputVersion, workspaceRevision, origin.',
+    inputSchema: { type: 'object', required: [], properties: {} },
+    run: () => ({
+      events: ['file.added', 'file.profiled', 'file.extracted', 'dataset.loaded', 'dataset.selected', 'dataset.updated', 'media.playback.changed', 'media.segment.selected', 'voice.transcript.final', 'screen.capture.accepted', 'user.intent.submitted', 'ui.action.invoked', 'ui.selection.changed', 'model.plan.proposed', 'model.plan.rejected', 'tool.started', 'tool.completed', 'tool.failed', 'job.progress', 'job.completed', 'validation.completed', 'workspace.committed', 'memory.retrieved', 'integration.updated', 'artifact.created'],
+      envelope: { id: 'uuid', type, timestamp, workspaceId, sessionId, correlationId, inputVersion, workspaceRevision, origin: 'user|kernel|worker|connector', payload },
+    }),
+  },
+  {
     name: 'eagleforge_docs',
     description: 'Read EagleForge documentation: architecture | kernel | security | capabilities | roadmap | integrations.',
     inputSchema: { type: 'object', required: ['topic'], properties: { topic: { type: 'string' } } },

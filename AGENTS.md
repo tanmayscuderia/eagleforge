@@ -96,6 +96,8 @@ LIVE deployment and commits the ledger with `[skip ci]`.
 
 ## Docs to read before big changes
 
+`docs/AGENT-INTERFACE.md` (THE agent/tool contract — components, capabilities, ActionRequest, events) ·
+
 `docs/ARCHITECTURE.md` (snapshot protocol) · `docs/DAG-EXECUTION.md` ·
 `docs/QUALITY-LEDGER.md` (evidence system) · `docs/QUALITY-GATES.md` (what
 blocks a release) · `docs/SUPPORTED-FORMATS.md` (ingestion matrix) ·

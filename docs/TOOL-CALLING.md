@@ -84,10 +84,12 @@ product.
 
 - **Repair loop** — shipped: validation errors feed back to the model
   once; it fixes its own plan or we fall back.
-- **Agentic tool loop** — the model calls tools, observes results,
-  iterates. Already prototyped in the ecosystem
-  (`perspective-capability/packages/agent` — proposePlan + LlmPort +
-  bounded repair); lands in eagle-live with the JIT executor stage.
+- **Agentic tool loop** — SHIPPED (Dec 17): `apps/web/src/lib/agentLoop.ts`
+  runs a bounded (≤6 turn) function-calling loop with tools
+  `get_workspace_state · compose_workspace · dispatch_action · run_capability ·
+  propose_actions`; every mutation executes through the kernel dispatcher
+  (baseRevision-gated). Canonical contract: docs/AGENT-INTERFACE.md.
+  Lanes without function-calling fall back to the JSON protocol, labeled.
 - **JIT catalog execution** — EagleKit's per-category lazy hosts load
   tool modules by id at run time; the manifest schema is already
   JIT-shaped.

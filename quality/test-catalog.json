@@ -415,6 +415,67 @@
       "expected": {
         "shaMatch": true
       }
+    },
+    {
+      "id": "CHAT-01",
+      "title": "CHAT-01: copilot thread — bubbles, flow checklist, deterministic answers",
+      "priority": "P0",
+      "expected": {
+        "threadVisible": true,
+        "checklistFromEvents": true
+      }
+    },
+    {
+      "id": "CHAT-02",
+      "title": "CHAT-02: tool call — the copilot acts through the ONE dispatcher",
+      "priority": "P0",
+      "expected": {
+        "toolTraceShown": true,
+        "actionApplied": true
+      }
+    },
+    {
+      "id": "CHAT-03",
+      "title": "CHAT-03: propose_actions — one-click buttons render and act",
+      "priority": "P1",
+      "expected": {
+        "buttonsRendered": true,
+        "buttonActs": true
+      }
+    },
+    {
+      "id": "FLOW-01",
+      "title": "FLOW-01: linked views — a chart selection filters the linked table",
+      "priority": "P0",
+      "expected": {
+        "linkedFilter": true,
+        "singleRow": true
+      }
+    },
+    {
+      "id": "FLOW-02",
+      "title": "FLOW-02: mixed drop → combine into ONE linked workstation",
+      "priority": "P0",
+      "expected": {
+        "combinedSpec": true,
+        "allFamiliesLocal": true
+      }
+    },
+    {
+      "id": "UI-07",
+      "title": "UI-07: workstation docks cards by props.region",
+      "priority": "P1",
+      "expected": {
+        "regionDocking": true
+      }
+    },
+    {
+      "id": "DOC-04",
+      "title": "DOC-04: component vocabulary drift guard (contracts == registry == docs)",
+      "priority": "P0",
+      "expected": {
+        "unit": true
+      }
     }
   ],
   "smoke": [

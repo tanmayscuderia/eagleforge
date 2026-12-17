@@ -48,3 +48,21 @@ regress them. Motion rules live at the bottom (Layer 1 system).
 
 `--tint-data/--tint-money/--tint-ai/--tint-verify/--tint-media/--tint-slate`
 + `.eagle-tint` + `.eagle-row` primitives. Radius 22–24px on cards.
+
+
+## Workstation flow (Dec 17 — shipped)
+
+- `props.region` (`main|left|right|bottom`) — Workstation mode docks cards into
+  regions; Liquid keeps the bento; Focus keeps the hero. Contracts:
+  `WORKSPACE_COMPONENT_TYPES` is the one vocabulary (renderer registry,
+  validators, prompts and MCP read the same array — DOC-04 pins it).
+- `props.linkedTo` `{componentId, keyField}` — selection-driven filter/highlight
+  across cards (chart ↔ table, transcript ↔ rows). Selection publishes via
+  `dataset.selected` / `ui.selection.changed` on the event bus.
+- `comp.buttons` `[{label, actionType, arguments}]` — dispatcher-gated one-click
+  card actions (model may propose them in compositions).
+- Combined workstation — mixed drops merge into ONE plan + one CAS snapshot
+  (`buildCombinedStudio`): audio   video   image   document   sheet nodes in a
+  single region-docked spec; CSVs keep their SQL studio (labeled card).
+- Copilot — bounded tool loop (`lib/agentLoop.ts`) + event-driven checklist +
+  suggested actions; chat contract in `docs/AGENT-INTERFACE.md`.
