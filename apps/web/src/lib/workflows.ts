@@ -236,7 +236,9 @@ export function validateComposition(
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
   const ids = new Set<string>();
-  const ALLOWED_TYPES = new Set(['metric', 'slider', 'select', 'table', 'barchart', 'rulecheck', 'badge', 'text', 'dagview', 'export', 'trustgauge']);
+  // single source of truth: every renderer-registered type is valid — the
+  // stale hardcoded list was silently rejecting all new-widget compositions
+  const ALLOWED_TYPES = new Set([...registry.all().map((c) => c.id), 'metric', 'slider', 'select', 'table', 'barchart', 'line', 'pie', 'rulecheck', 'badge', 'text', 'dagview', 'export', 'trustgauge', 'card', 'list', 'searchinput', 'evidence', 'waveform', 'audio', 'videoinspector', 'image', 'stattile', 'heatmap', 'timeline', 'progress', 'quote', 'medialist', 'perspective']);
 
   for (const n of comp.plan.nodes) {
     if (ids.has(n.id)) errors.push(`duplicate node id: ${n.id}`);
@@ -426,15 +428,15 @@ export function genericWorkspaceSpec(
     components: layoutBento([
       { id: 'totalRows', type: 'stattile', span: 7, props: { label: 'Rows ingested', format: 'default', prominence: 'hero' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
       { id: 'groupCol', type: 'badge', span: 5, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
-      { id: 'valueCol', type: 'badge', span: 5, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
-      { id: 'breakdown', type: chart, span: 7, props: chart === 'pie'
+      { id: 'pivot', type: 'perspective', span: 7, props: { label: `Pivot — ${groupBy} × ${valueColumn}`, row: groupBy, value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'breakdown', type: chart, span: 5, props: chart === 'pie'
           ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias }
           : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias },
         bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'table', type: 'table', span: 5, props: { label: 'Breakdown', maxRows: 6 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'pivot', type: 'perspective', span: 12, props: { label: `Pivot — ${groupBy} x ${valueColumn}`, row: groupBy, value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'takeaway', type: 'quote', span: 7, props: { label: 'Read', text: asked ? `Asked: ${asked}` : `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} across ${groupBy}`, attribution: 'deterministic read of your data' }, bindings: {} },
-      { id: 'export', type: 'export', span: 5, props: { label: 'Export analysis (JSON)' } },
+      { id: 'valueCol', type: 'badge', span: 4, props: { label: 'Aggregated' }, bindings: { value: { source: 'literal', value: valueColumn } } },
+      { id: 'takeaway', type: 'quote', span: 4, props: { label: 'Read', text: asked ? `Asked: ${asked}` : `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} across ${groupBy}`, attribution: 'deterministic read of your data' }, bindings: {} },
+      { id: 'table', type: 'table', span: 4, props: { label: 'Breakdown', maxRows: 6 }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'export', type: 'export', span: 12, props: { label: 'Export analysis (JSON)' } },
     ]),
   };
 }

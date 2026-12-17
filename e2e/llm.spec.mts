@@ -55,7 +55,8 @@ test.describe('llm tier — real z.ai coding plan', () => {
     await pin(page, 'glm-5.3-flash');
     await page.getByRole('button', { name: 'Try sample data' }).click();
     await page.getByRole('button', { name: /Build workspace/ }).click();
-    await expect(page.getByText(/composed by glm-5\.3-flash/i)).toBeVisible({ timeout: 120_000 });
+    // z.ai coding-plan windows + the 16s keyed retry land at 110-140s under throttle
+    await expect(page.getByText(/composed by glm-5\.3-flash/i).first()).toBeVisible({ timeout: 180_000 });
   });
 
   test('L3: architect lane — pin GLM-5.4 → rebuild → served model switches', async ({ page }) => {
@@ -63,7 +64,7 @@ test.describe('llm tier — real z.ai coding plan', () => {
     await pin(page, 'glm-5.4');
     await page.getByRole('button', { name: 'Try sample data' }).click();
     await page.getByRole('button', { name: /Build workspace/ }).click();
-    await expect(page.getByText(/composed by glm-5\.4/i)).toBeVisible({ timeout: 165_000 });
+    await expect(page.getByText(/composed by glm-5\.4/i).first()).toBeVisible({ timeout: 165_000 });
   });
 
   test('L4: vision — floor plan PNG → Describe with AI → bullets from glm-5.4', async ({ page }) => {
