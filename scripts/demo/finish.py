@@ -33,7 +33,7 @@ def dur(f):
 
 def voice_for(text, wav):
     aiff = wav.with_suffix('.aiff')
-    run(['say', '-v', 'Ava', '-o', str(aiff), '--data-format=LEI16@24000', text])
+    run(['say', '-v', 'Samantha', '-o', str(aiff), text])
     run(['ffmpeg', '-y', '-i', str(aiff), '-ar', '48000', '-ac', '2', str(wav)])
     aiff.unlink()
     return dur(wav)
@@ -51,7 +51,8 @@ def card(text_lines, secs, name):
         esc = t.replace(':', '\\:').replace("'", "\\'")
         vf.append(f"drawtext=fontfile={FONT}:text='{esc}':fontcolor={color}:fontsize={size}:x=(w-text_w)/2:y=(h-text_h)/2+{dy}")
     run(['ffmpeg', '-y', '-f', 'lavfi', '-i', f'color=c=0x0b1220:s=1440x900:d={secs}:r={FPS}',
-         '-vf', ','.join(vf), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', str(WORK / name)])
+         '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+         '-vf', ','.join(vf), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', str(WORK / name)])
     return WORK / name
 
 def caption_filter(text):
@@ -72,8 +73,11 @@ def main():
 
     for item in timeline:
         n = item['n']
+        if not item.get('file'):
+            print(f'scene {n}: missing — skipped')
+            continue
         webm = SCENES / item['file']
-        if not item['file'] or not webm.exists():
+        if not webm.exists():
             print(f'scene {n}: missing — skipped')
             continue
         cap_dur = dur(webm)
@@ -87,9 +91,11 @@ def main():
         delay = int(LEAD * 1000)
         fades = f'fade=t=in:st=0:d=0.28,fade=t=out:st={max(0.0, target - 0.3):.2f}:d=0.3,'
         afades = f'afade=t=in:st=0:d=0.25,afade=t=out:st={max(0.0, target - 0.35):.2f}:d=0.35,'
-        run(['ffmpeg', '-y', '-i', str(webm), '-vf', vf + ',' + fades, '-t', f'{target:.3f}',
-             '-i', str(voice), '-af', f'adelay={delay}|{delay},apad,' + afades,
-             '-map', '0:v', '-map', '1:a', '-t', f'{target:.3f}',
+        fc = (f'[0:v]{vf},{fades.rstrip(',')}[v];'
+              f'[1:a]adelay={delay}|{delay},apad,{afades.rstrip(',')}[a]')
+        run(['ffmpeg', '-y', '-i', str(webm), '-i', str(voice),
+             '-filter_complex', fc,
+             '-map', '[v]', '-map', '[a]', '-t', f'{target:.3f}',
              '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p',
              '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', str(out)])
         parts.append(out)
@@ -107,7 +113,7 @@ def main():
     for p in parts:
         lines.append("file '" + str(p) + "'")
     lst.write_text('\n'.join(lines) + '\n')
-    run(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy', str(REEL / 'reel-voiceonly.mp4')])
+    run(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', str(REEL / 'reel-voiceonly.mp4')])
     total = sum(lens)
     score = WORK / 'score.wav'
     run(['ffmpeg', '-y', '-f', 'lavfi', '-i', f'sine=frequency=110:duration={total + 1:.2f}',
@@ -159,7 +165,7 @@ def dur(f):
 
 def voice_for(text, wav):
     aiff = wav.with_suffix('.aiff')
-    run(['say', '-v', 'Ava', '-o', str(aiff), '--data-format=LEI16@24000', text])
+    run(['say', '-v', 'Samantha', '-o', str(aiff), text])
     run(['ffmpeg', '-y', '-i', str(aiff), '-ar', '48000', '-ac', '2', str(wav)])
     aiff.unlink()
     return dur(wav)

@@ -1,9 +1,63 @@
 [
   {
+    "n": 1,
+    "caption": "EagleForge — the model-optional AI workspace",
+    "voice": "EagleForge. The model optional A I workspace.",
+    "file": "scene01.webm"
+  },
+  {
+    "n": 2,
+    "caption": "Real files — invoices, loan docs, GST filings",
+    "voice": "Real files. One ninety-seven invoices. Loan documents. Tax filings. Dropped straight into the browser.",
+    "file": "scene02.webm"
+  },
+  {
+    "n": 3,
+    "caption": "One sentence in — a verified pricing studio out",
+    "voice": "One sentence in. A verified pricing studio out. Computed locally, checked by independent validators.",
+    "file": "scene03.webm"
+  },
+  {
+    "n": 4,
+    "caption": "Sliders recompute instantly — zero model calls",
+    "voice": "Sliders recompute instantly. Zero model calls.",
+    "file": "scene04.webm"
+  },
+  {
+    "n": 5,
+    "caption": "Bring your own model — Z.ai Coding Plan, 13 GLM models live",
+    "voice": "Bring your own model. Paste a Z.ai coding plan key. It never leaves this browser. Thirteen G L M models, live.",
+    "file": "scene05.webm"
+  },
+  {
+    "n": 6,
+    "caption": "GLM-5.4 composes — the DAG executes — receipts record the model",
+    "voice": "Pin the architect. G L M five point four composes the workspace. The deterministic D A G executes it. Receipts record exactly who served.",
+    "file": "scene06.webm"
+  },
+  {
     "n": 7,
     "caption": "Vision reads your documents — downscaled locally, never stored",
     "voice": "Vision reads your floor plans. Downscaled locally. Never stored.",
     "file": null,
     "failed": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /Describe w"
+  },
+  {
+    "n": 8,
+    "caption": "Hands-free — speak, it recomputes",
+    "voice": "Hands free. Change the discount to eighteen percent.",
+    "file": "scene08.webm"
+  },
+  {
+    "n": 9,
+    "caption": "CI-tested: identity values never appear in model requests",
+    "voice": "Privacy, tested. Identity values never appear in model requests. A canary runs in continuous integration, every day.",
+    "file": "scene09.webm"
+  },
+  {
+    "n": 10,
+    "caption": "Measured, never claimed — the Quality Ledger",
+    "voice": "Measured. Never claimed. EagleForge.",
+    "file": "scene10.webm"
   }
 ]
