@@ -18,7 +18,7 @@ import { QualityLab } from './components/QualityLab';
 import { ModelAccessHub } from './components/ModelAccessHub';
 import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compilePacket, packetSystemText } from '@eagle/context-fabric';
-import { remember, memoryBlock } from './lib/memory';
+import { remember, memoryBlock, forget } from './lib/memory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
 import { jobs, useJobs } from './lib/jobs';
 import { events, useEvents } from './lib/events';
@@ -28,7 +28,7 @@ import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
 import { joinCap } from './lib/joinCapability';
-import { eaglekitImageCompressCap, mortarCapabilitiesCap } from './lib/eaglekitCaps';
+import { mortarCapabilitiesCap } from './lib/eaglekitCaps';
 import { documentExtractCap, tableImportCap } from './lib/documentCapabilities';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
@@ -127,6 +127,9 @@ export default function App() {
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   // cross-component selection (Phase 2) — table rows / chart bars publish here
   const [selection, setSelection] = useState<WorkspaceSelection | null>(null);
+  const [memoryTick, setMemoryTick] = useState(0); // MEMORY-01/02 — Vault rows re-read on revoke
+  const [captureStream, setCaptureStream] = useState<MediaStream | null>(null);
+  const [capturing, setCapturing] = useState(false);
   const onSelect = useCallback((componentId: string, key?: string, value?: unknown) => {
     const sel: WorkspaceSelection = { componentId, key, value, at: new Date().toISOString() };
     setSelection(sel);
@@ -182,7 +185,6 @@ export default function App() {
     registry.register(documentExtractCap);
     registry.register(tableImportCap);
     registry.register(joinCap);
-    registry.register(eaglekitImageCompressCap);
     registry.register(mortarCapabilitiesCap);
   }, [registry]);
 
@@ -701,12 +703,18 @@ export default function App() {
               columnStats[col] = { type: 'string', distinct, missing };
             }
           }
+          const mem = memoryBlock(sessionId, 6);
+          events.emit('memory.retrieved', evCtx(), { memories: mem.length }, 'kernel');
           const packet = compilePacket(st.world, {
             objective: objText,
             tools: toolInventory,
             dataProfile: { kind: 'table', rows: rows.length, columns, columnTypes, columnStats, ranges },
             families: dropBrief?.families.map((f) => f.family) ?? [],
-            memory: memoryBlock(sessionId, 6),
+            memory: mem,
+            // Phase 4 — packet += selection / artifacts / permissions
+            selection: selection ? { componentId: selection.componentId, key: selection.key ?? null } : null,
+            artifacts: st.world.artifacts.slice(-5).map((a) => ({ name: a.name, kind: a.kind })),
+            permissions: { provider: String(routerConfig.provider), byok: routerConfig.provider !== 'server' },
           });
           events.emit('dataset.loaded', evCtx(), { rows: rows.length, columns }, 'kernel');
           // the reasoner sees the EagleKit universe: retrieval-picked catalog tools, honestly marked non-executable
@@ -776,17 +784,25 @@ export default function App() {
           }
           events.emit('model.plan.proposed', evCtx(), { model: servedModel, nodes: composition.plan.nodes.length }, 'kernel');
           let v = validateComposition(composition, registry);
-          // ── bounded repair round: the model fixes its own validation errors ──
-          if (!v.ok) {
-            addLog('✦ repair round — feeding the exact validation errors back to the model…');
+          // ── bounded compose loop (Phase 4, LLM-01): ≤2 repairs inside an
+          // 8-turn budget; plans above 20 nodes are rejected outright ──
+          const NODE_CAP = 20;
+          const TURN_BUDGET = 8;
+          let turns = 2; // reason + compose spent
+          let repairs = 0;
+          if (composition.plan.nodes.length > NODE_CAP) v = { ok: false, errors: [`plan exceeds the ${NODE_CAP}-node cap`] };
+          while (!v.ok && repairs < 2 && turns < TURN_BUDGET) {
+            repairs += 1;
+            turns += 1;
+            addLog(`✦ repair round ${repairs}/2 — feeding the exact validation errors back…`);
             setAgentStream((prev) => (prev ? { ...prev, phase: 'repairing' } : prev));
-            const repaired = await modelComposition(objText, capLines, profileSummary, composeSystem + '\n\nREPAIR ROUND — your previous attempt failed validation with these exact errors:\n- ' + v.errors.slice(0, 4).join('\n- ') + '\nReturn the FULL corrected JSON. Fix ONLY these issues; keep everything that passed.');
+            const repaired = await modelComposition(objText, capLines, profileSummary, composeSystem + `\n\nREPAIR ROUND ${repairs} — your previous attempt failed validation with these exact errors:\n- ` + v.errors.slice(0, 4).join('\n- ') + '\nReturn the FULL corrected JSON. Fix ONLY these issues; keep everything that passed.');
             if (repaired.composition) {
               composition = repaired.composition;
               servedModel = repaired.servedModel ?? servedModel;
               modelLatencyMs = (modelLatencyMs ?? 0) + (repaired.modelLatencyMs ?? 0);
               v = validateComposition(composition, registry);
-              addLog(v.ok ? '✓ repair accepted — the model fixed its own plan' : '⚠ repair still invalid — deterministic fallback');
+              addLog(v.ok ? '✓ repair accepted — the model fixed its own plan' : `⚠ repair ${repairs} still invalid`);
             }
           }
           if (!v.ok) {
@@ -801,6 +817,7 @@ export default function App() {
           // supersede guard: user edits or a newer build wins over a late recompose
           if (buildEpochRef.current !== epoch || userTouchedRef.current) {
             addLog('ℹ recompose finished late — your adjustments kept (skipped)');
+            jobs.supersede(jobC, 'the user edit won — recompose dropped');
             setAgentStream(null);
             return;
           }
@@ -911,6 +928,119 @@ export default function App() {
       setMediaBusy(null);
     }
   }, [appendSpecCards, addLog]);
+
+  /** Phase 6 — spectrogram heatmap (local FFT). */
+  const runSpectrogram = useCallback(async (file: File) => {
+    setMediaBusy('spectrogram (local FFT)');
+    const jobS = jobs.begin('Spectrogram — local FFT', 'audio');
+    try {
+      const buf = await file.arrayBuffer();
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const actx = new AC();
+      const audio = await actx.decodeAudioData(buf.slice(0));
+      const { computeSpectrogram } = await import('./lib/spectrogram');
+      const spec = computeSpectrogram(audio);
+      actx.close();
+      appendSpecCards([{ id: 'spectrogram', type: 'spectrogram', span: 12, props: { label: `Spectrogram — ${spec.durationSec}s · ${spec.frames} frames (local FFT)` }, bindings: { value: { source: 'literal', value: spec } } }]);
+      remember(useEagle.getState().world.sessionId, 'compose', `spectrogram on ${file.name} — local FFT`);
+      jobs.done(jobS);
+      addLog('✓ spectrogram rendered locally — WebAudio FFT, nothing uploaded');
+    } catch (e) {
+      jobs.fail(jobS, (e as Error).message);
+      addLog(`⚠ spectrogram failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [appendSpecCards, addLog]);
+
+  /** Phase 6 — speech-to-text through the hardened proxy, honestly labeled. */
+  const runTranscribe = useCallback(async (file: File) => {
+    setMediaBusy('speech-to-text (gateway)');
+    const jobT = jobs.begin('Transcribe — gateway STT', 'audio');
+    try {
+      const { transcribeAudio } = await import('./lib/transcribe');
+      const t = await transcribeAudio(file, routerConfig.apiBase);
+      appendSpecCards([{ id: 'transcript', type: 'text', span: 12, props: { label: `Transcript — via ${t.servedBy}`, text: t.text || '(no speech detected)' } }]);
+      remember(useEagle.getState().world.sessionId, 'compose', `transcript on ${file.name} via ${t.servedBy}`);
+      jobs.done(jobT);
+      addLog(`✓ transcript served by ${t.servedBy}`);
+    } catch (e) {
+      jobs.fail(jobT, (e as Error).message);
+      // honesty: the unavailable path is labeled, never faked
+      appendSpecCards([{ id: 'transcript-unavailable', type: 'text', span: 12, props: { label: 'Transcript — unavailable (labeled)', text: `Speech-to-text is not available on this deployment: ${(e as Error).message}. Local analysis (waveform, loudness, spectrogram, clip) still works fully offline.` } }]);
+      addLog(`⚠ transcript unavailable — ${(e as Error).message} (labeled; local analysis remains)`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [appendSpecCards, addLog]);
+
+  /** Phase 6 — clip editor: trim bounds → local WAV (WebAudio DSP). */
+  const runClip = useCallback(async (file: File, startSec: number, endSec: number) => {
+    setMediaBusy('clip export (local DSP)');
+    const jobC = jobs.begin('Clip export — local WAV', 'audio');
+    try {
+      if (!(endSec > startSec)) throw new Error('clip end must be after start');
+      const { audioTrimCap } = await import('./lib/mediaCapabilities');
+      const out = await audioTrimCap.execute({ file, startSec, endSec, fadeSec: 0.02 }, {
+        workspaceId: useEagle.getState().world.workspaceId,
+        sessionId: useEagle.getState().world.sessionId,
+        runId: crypto.randomUUID(),
+        nodeId: 'clip',
+      }) as { wavUrl: string; bytes: number };
+      appendSpecCards([
+        { id: 'clip-audio', type: 'audio', span: 8, props: { label: `Clip ${startSec}–${endSec}s — ${Math.round(out.bytes / 1024)}KB` }, bindings: { value: { source: 'literal', value: out.wavUrl } } },
+        { id: 'clip-note', type: 'text', span: 4, props: { label: 'Clip editor', text: 'Trimmed locally with the WebAudio DSP chain — adjust the bounds and export again; the original file is untouched.' } },
+      ]);
+      remember(useEagle.getState().world.sessionId, 'compose', `clip ${startSec}–${endSec}s on ${file.name}`);
+      jobs.done(jobC);
+      addLog(`✓ clip ${startSec}–${endSec}s exported locally`);
+    } catch (e) {
+      jobs.fail(jobC, (e as Error).message);
+      addLog(`⚠ clip failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [appendSpecCards, addLog]);
+
+  /** Phase 6 — image compare: side-by-side cards, byte stats, local. */
+  const runImageCompare = useCallback(async (fileB: File) => {
+    const fileA = lastImageFile.current;
+    if (!fileA) { addLog('⚠ no first image to compare — ingest an image first'); return; }
+    const urlA = URL.createObjectURL(fileA);
+    const urlB = URL.createObjectURL(fileB);
+    appendSpecCards([
+      { id: 'cmp-a', type: 'image', span: 6, props: { label: `A · ${fileA.name} (${Math.round(fileA.size / 1024)}KB)` }, bindings: { value: { source: 'literal', value: urlA } } },
+      { id: 'cmp-b', type: 'image', span: 6, props: { label: `B · ${fileB.name} (${Math.round(fileB.size / 1024)}KB)` }, bindings: { value: { source: 'literal', value: urlB } } },
+      { id: 'cmp-note', type: 'text', span: 12, props: { label: 'Compare — observable properties only', text: `A is ${fileA.size >= fileB.size ? 'larger' : 'smaller'} by ${Math.abs(fileA.size - fileB.size)} bytes. Dimensions and content judgments are yours to make — EagleForge shows pixels and sizes, never verdicts about quality.` } },
+    ]);
+    remember(useEagle.getState().world.sessionId, 'compose', `image compare ${fileA.name} × ${fileB.name}`);
+    addLog('✓ side-by-side compare — local, nothing uploaded');
+  }, [appendSpecCards, addLog]);
+
+  /** Phase 6 — consent screen capture with a visible, honest indicator. */
+  const toggleCapture = useCallback(async () => {
+    if (captureStream) {
+      captureStream.getTracks().forEach((t) => t.stop());
+      setCaptureStream(null);
+      setCapturing(false);
+      addLog('screen capture stopped — nothing was recorded or uploaded');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      setCaptureStream(stream);
+      setCapturing(true);
+      events.emit('screen.capture.accepted', evCtx(), { tracks: stream.getTracks().length }, 'user');
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+        setCaptureStream(null);
+        setCapturing(false);
+        addLog('screen capture ended (browser stop)');
+      });
+      addLog('✓ screen capture consented — live indicator visible, no recording, no storage');
+    } catch (e) {
+      addLog(`⚠ capture declined or unavailable: ${(e as Error).message}`);
+    }
+  }, [captureStream, addLog]);
 
   /** Sample video frames to data URLs via canvas. */
   const sampleFrames = useCallback(async (file: File, n: number): Promise<string[]> => {
@@ -2034,6 +2164,8 @@ export default function App() {
                         ? [
                             { label: '🎙 Voice profile — pitch & delivery (local DSP)', run: () => void runVoiceProfile(mediaFile) },
                             { label: '📊 Loudness per second', run: () => void runLoudness(mediaFile) },
+                            { label: '🌈 Spectrogram (local FFT)', run: () => void runSpectrogram(mediaFile) },
+                            { label: '✦ Transcribe (gateway, labeled)', run: () => void runTranscribe(mediaFile) },
                           ]
                         : [
                             { label: '🖼 Contact sheet — sampled frames (local)', run: () => void runContactSheet(mediaFile) },
@@ -2042,6 +2174,20 @@ export default function App() {
                       ).map((c) => (
                         <button key={c.label} disabled={!!mediaBusy} onClick={c.run} className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40">{c.label}</button>
                       ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="eagle-label">Clip editor</span>
+                      <input id="clip-start" type="number" min={0} step={0.5} defaultValue={0} aria-label="clip start seconds" className="eagle-row w-16 bg-transparent !text-xs text-ink-2 outline-none px-2 py-1" />
+                      <input id="clip-end" type="number" min={0} step={0.5} defaultValue={2} aria-label="clip end seconds" className="eagle-row w-16 bg-transparent !text-xs text-ink-2 outline-none px-2 py-1" />
+                      <button
+                        disabled={!!mediaBusy}
+                        onClick={() => {
+                          const s = Number((document.getElementById('clip-start') as HTMLInputElement | null)?.value ?? 0);
+                          const en = Number((document.getElementById('clip-end') as HTMLInputElement | null)?.value ?? 2);
+                          void runClip(mediaFile, s, en);
+                        }}
+                        className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40"
+                      >✂ Export clip (WAV)</button>
                     </div>
                     {mediaBusy && <div className="mt-2 text-xs text-muted">running {mediaBusy}…</div>}
                     <div className="mt-2 text-[11px] text-muted">Every option runs locally in this browser — results land as cards in the workspace.</div>
@@ -2139,6 +2285,21 @@ export default function App() {
                       : <span className="text-xs text-muted">vision unavailable for this image</span>)}
                   </div>
                 )}
+                {plan?.workspaceId === 'image-studio' && (
+                  <div className="eagle-card mb-3 flex flex-wrap items-center gap-3 px-4 py-2">
+                    <label className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs cursor-pointer">
+                      ⚖ Compare with another image
+                      <input
+                        id="compare-input"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) void runImageCompare(f); e.target.value = ''; }}
+                      />
+                    </label>
+                    <span className="text-[11px] text-muted">side-by-side + byte stats, fully local — observable properties only</span>
+                  </div>
+                )}
                 <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} mode={layoutMode} />
               </>
               ) : (
@@ -2189,9 +2350,9 @@ export default function App() {
                       <div className="text-[11px] text-muted">nothing running — every pipeline reports here</div>
                     ) : jobsList.slice(0, 5).map((j) => (
                       <div key={j.id} className="eagle-row !px-2 !py-1">
-                        <span className={`shrink-0 ${j.status === 'done' ? 'text-emerald-500' : j.status === 'failed' ? 'text-red-500' : 'animate-pulse text-amber-500'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : '◉'}</span>
-                        <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}</span>
-                        <span className="shrink-0 text-muted eagle-mono">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : 'running'}</span>
+                        <span className={`shrink-0 ${j.status === 'done' ? 'text-emerald-500' : j.status === 'failed' ? 'text-red-500' : j.status === 'superseded' || j.status === 'cancelled' ? 'text-muted' : 'animate-pulse text-amber-500'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : j.status === 'superseded' ? '⦸' : j.status === 'cancelled' ? '⊘' : '◉'}</span>
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}{j.status === 'superseded' ? ' — superseded' : ''}</span>
+                        <span className="shrink-0 text-muted eagle-mono">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : j.status === 'superseded' ? 'superseded' : j.status === 'cancelled' ? 'cancelled' : 'running'}</span>
                       </div>
                     ))}
                   </div>
@@ -2293,7 +2454,18 @@ export default function App() {
             </div>
           )}
 
-          {area === 'lens' && <LensPanel />}
+          {area === 'lens' && (
+            <>
+              <div className={`eagle-card mb-3 flex items-center gap-3 px-4 py-2 ${capturing ? '!border-red-500/60' : ''}`}>
+                <button onClick={() => void toggleCapture()} className={`eagle-btn ${capturing ? 'eagle-btn-primary' : 'eagle-btn-ghost'} !px-3 !py-1 !text-xs`}>
+                  {capturing ? '⏺ Stop screen capture' : '⏺ Capture screen (consent)'}
+                </button>
+                {capturing && <span className="eagle-chip animate-pulse bg-red-500/15 text-red-500">● screen capture LIVE — visible indicator · no recording · no storage</span>}
+                {!capturing && <span className="text-[11px] text-muted">consent-based capture — the indicator stays visible for the entire session</span>}
+              </div>
+              <LensPanel />
+            </>
+          )}
 
           {area === 'control' && (
             <div className="eagle-card mt-4 p-6">
@@ -2340,16 +2512,27 @@ export default function App() {
               <div className="eagle-panel mt-4 p-4" style={{ background: 'var(--tint-ai)' }}>
                 <div className="eagle-label">What this workspace remembers — session memory</div>
                 <div className="mt-2 space-y-1.5">
-                  {memoryBlock(world.sessionId, 8).length === 0 ? (
+                  {memoryTick >= 0 && memoryBlock(world.sessionId, 8).length === 0 ? (
                     <div className="text-xs text-muted">nothing yet — compositions, adjustments and fallbacks are remembered here</div>
-                  ) : memoryBlock(world.sessionId, 8).map((m, i) => (
-                    <div key={i} className="eagle-row">
+                  ) : memoryTick >= 0 && memoryBlock(world.sessionId, 8).map((m) => (
+                    <div key={m.at} className="eagle-row">
                       <span className="eagle-row-icon" aria-hidden>{m.kind === 'compose' ? '✦' : m.kind === 'fallback' ? '⚠' : m.kind === 'vision' ? '◉' : '·'}</span>
                       <span className="min-w-0 flex-1 truncate text-xs text-ink-2">{m.text}</span>
                       <span className="eagle-row-value eagle-mono">{new Date(m.at).toLocaleTimeString()}</span>
+                      <button
+                        title="Forget this memory (MEMORY-02 — revocable)"
+                        className="shrink-0 text-[10px] text-muted hover:text-red-400"
+                        onClick={() => { forget(world.sessionId, m.at); setMemoryTick((t) => t + 1); }}
+                      >✕</button>
                     </div>
                   ))}
                 </div>
+                {memoryTick >= 0 && memoryBlock(world.sessionId, 8).length > 0 && (
+                  <button
+                    className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px] mt-2"
+                    onClick={() => { for (const m of memoryBlock(world.sessionId, 99)) forget(world.sessionId, m.at); setMemoryTick((t) => t + 1); }}
+                  >Forget all — revoke this session's memory</button>
+                )}
                 </div>
             </div>
           )}

@@ -268,6 +268,154 @@
         "artifactDownloaded": true
       }
     }
+    {
+      "id": "DATA-02",
+      "title": "DATA-02: artifact v2 — committed outputs ride in the export",
+      "priority": "P1",
+      "expected": {
+        "outputsInArtifact": true
+      }
+    },
+    {
+      "id": "DAG-01",
+      "title": "DAG-01: content-addressed cache — identical recompute hits the cache",
+      "priority": "P1",
+      "expected": {
+        "cachedMarker": true
+      }
+    },
+    {
+      "id": "DOC-01",
+      "title": "DOC-01: plain TXT → document studio extracts text locally",
+      "priority": "P1",
+      "expected": {
+        "extracted": true
+      }
+    },
+    {
+      "id": "LLM-01",
+      "title": "LLM-01: bounded repair — persistently invalid plans fall back honestly",
+      "priority": "P0",
+      "expected": {
+        "repairsBounded": 2,
+        "fallbackLabeled": true
+      }
+    },
+    {
+      "id": "LLM-02",
+      "title": "LLM-02: served-model telemetry — proposal event + honest recompose swap",
+      "priority": "P1",
+      "expected": {
+        "proposalEvent": true,
+        "recomposed": true
+      }
+    },
+    {
+      "id": "SEC-01",
+      "title": "SEC-01: failed model compose never presents as model success",
+      "priority": "P0",
+      "expected": {
+        "noFalseSuccess": true
+      }
+    },
+    {
+      "id": "SEC-02",
+      "title": "SEC-02: consent screen capture shows a visible live indicator",
+      "priority": "P1",
+      "expected": {
+        "visibleIndicator": true,
+        "stopWorks": true
+      }
+    },
+    {
+      "id": "MEMORY-01",
+      "title": "MEMORY-01: session memory is inspectable in the Vault",
+      "priority": "P1",
+      "expected": {
+        "inspectable": true
+      }
+    },
+    {
+      "id": "MEMORY-02",
+      "title": "MEMORY-02: a memory can be revoked and stays revoked",
+      "priority": "P1",
+      "expected": {
+        "revocable": true
+      }
+    },
+    {
+      "id": "QUEUE-01",
+      "title": "QUEUE-01: job state machine — legal transitions only (unit)",
+      "priority": "P1",
+      "expected": {
+        "unit": true
+      }
+    },
+    {
+      "id": "QUEUE-02",
+      "title": "QUEUE-02: operation ledger — terminal ops absorb late events (unit)",
+      "priority": "P1",
+      "expected": {
+        "idempotent": true
+      }
+    },
+    {
+      "id": "QUEUE-03",
+      "title": "QUEUE-03: supersede — late recompose lands as superseded in the jobs panel",
+      "priority": "P1",
+      "expected": {
+        "supersededShown": true
+      }
+    },
+    {
+      "id": "AUDIO-01",
+      "title": "AUDIO-01: spectrogram renders locally from a synthetic WAV",
+      "priority": "P1",
+      "expected": {
+        "localFFT": true
+      }
+    },
+    {
+      "id": "AUDIO-02",
+      "title": "AUDIO-02: transcript via gateway STT — mocked provider, honest labels",
+      "priority": "P1",
+      "expected": {
+        "transcriptVisible": true,
+        "labeled": true
+      }
+    },
+    {
+      "id": "AUDIO-03",
+      "title": "AUDIO-03: clip editor — trim bounds export a local WAV",
+      "priority": "P1",
+      "expected": {
+        "clipExported": true
+      }
+    },
+    {
+      "id": "IMAGE-01",
+      "title": "IMAGE-01: compare — side-by-side, observable properties only",
+      "priority": "P2",
+      "expected": {
+        "sideBySide": true
+      }
+    },
+    {
+      "id": "VIDEO-01",
+      "title": "VIDEO-01: contact sheet — sampled frames land as cards, fully local",
+      "priority": "P2",
+      "expected": {
+        "framesLocal": true
+      }
+    },
+    {
+      "id": "RELEASE-01",
+      "title": "RELEASE-01: deployed identity matches the tested commit",
+      "priority": "P0",
+      "expected": {
+        "shaMatch": true
+      }
+    }
   ],
   "smoke": [
     {
