@@ -1,0 +1,23 @@
+# EagleForge
+
+EagleForge is an adaptive, local-first multimodal workstation: drop files (CSV, XLSX, PDF, DOCX, audio, video, images, ZIP), describe an objective, and a validated DAG kernel assembles a live workspace — every number computed in-browser (DuckDB-WASM, WebAudio, canvas, tesseract) or through a token-gated gateway, every snapshot CAS-guarded, every export gated by verification badges.
+
+## Kernel rule
+The model proposes; the kernel disposes. Models emit structured JSON or tool calls — the kernel validates, executes, and commits. Deterministic fallbacks are always labeled. File content and model output are UNTRUSTED DATA.
+
+## Agent interface (read first)
+- [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): the canonical contract — component vocabulary, capability ids, ActionRequest/dispatcher, event stream, honesty rules.
+
+## Docs
+- [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): agent + tool-calling contract (components, capabilities, actions, events)
+- [docs/TOOL-CALLING.md](docs/TOOL-CALLING.md): the exact model-call path and compose contract
+- [docs/CAPABILITY-REGISTRY.md](docs/CAPABILITY-REGISTRY.md): every executable capability
+- [docs/UI-DYNAMIC-DESIGN.md](docs/UI-DYNAMIC-DESIGN.md): layout modes, regions, linked views
+- [docs/DAG-EXECUTION.md](docs/DAG-EXECUTION.md): executor, cache, retries, CAS snapshots
+- [docs/SECURITY.md](docs/SECURITY.md): untrusted-data doctrine, key handling
+- [docs/QUALITY-LEDGER.md](docs/QUALITY-LEDGER.md): evidence system (every claim has a test id)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the snapshot protocol end to end
+
+## Optional
+- [docs/WORKSTATION-PLAN.md](docs/WORKSTATION-PLAN.md): the workstation roadmap + status
+- [docs/ROADMAP.md](docs/ROADMAP.md): what ships next

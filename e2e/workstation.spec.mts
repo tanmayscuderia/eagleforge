@@ -364,7 +364,8 @@ test('AUDIO-01: spectrogram renders locally from a synthetic WAV', async ({ page
   await page.goto('./');
   await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
   await expect(page.getByText(/audio studio/i).first()).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: /Spectrogram/ }).click();
+  const mediaCard = page.locator('.eagle-card', { hasText: 'What can I do with this audio' });
+  await mediaCard.getByRole('button', { name: /Spectrogram/ }).click();
   await expect(page.getByText(/Spectrogram — 5s/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('img[alt="spectrogram heatmap"]').first()).toBeVisible();
 });
@@ -376,7 +377,8 @@ test('AUDIO-02: transcript via gateway STT — mocked provider, honest labels', 
   await page.goto('./');
   await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
   await expect(page.getByText(/audio studio/i).first()).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: /Transcribe/ }).click();
+  const mediaCard = page.locator('.eagle-card', { hasText: 'What can I do with this audio' });
+  await mediaCard.getByRole('button', { name: /Transcribe/ }).click();
   await expect(page.getByText('Can we go eighteen percent discount on the enterprise tier?').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Transcript — via whisper-v3/).first()).toBeVisible();
 });
@@ -410,7 +412,8 @@ test('VIDEO-01: contact sheet — sampled frames land as cards, fully local', as
   await page.goto('./');
   await page.locator('#file-input').setInputFiles([{ name: 'clip-10s.webm', mimeType: 'video/webm', buffer: webm }]);
   await expect(page.getByText(/video inspector/i).first()).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: /Contact sheet/ }).click();
+  const videoCard = page.locator('.eagle-card', { hasText: 'What can I do with this video' });
+  await videoCard.getByRole('button', { name: /Contact sheet/ }).click();
   await expect(page.getByText(/contact sheet/i).first()).toBeVisible({ timeout: 30_000 });
 });
 
@@ -427,6 +430,102 @@ test('SEC-02: consent screen capture shows a visible live indicator', async ({ p
   await expect(page.getByText('screen capture LIVE').first()).toBeVisible();
   await page.getByRole('button', { name: /Stop screen capture/ }).click();
   await expect(page.getByText('screen capture LIVE')).toHaveCount(0);
+});
+
+test('CHAT-01: copilot thread — bubbles, flow checklist, deterministic answers', async ({ page }) => {
+  await buildPricing(page);
+  await expect(page.getByTestId('flow-checklist').getByText('Studio committed')).toBeVisible();
+  await page.getByPlaceholder(/Tell the agent/).fill('make it a pie');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('copilot-thread')).toBeVisible();
+  await expect(page.getByText(/Recomposing with a pie/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-testid="copilot-thread"] .eagle-chip', { hasText: 'make it a pie' })).toBeVisible();
+});
+
+test('CHAT-02: tool call — the copilot acts through the ONE dispatcher', async ({ page }) => {
+  let copilotCalls = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (body.includes('EagleForge copilot')) {
+      copilotCalls += 1;
+      const message = copilotCalls === 1
+        ? { tool_calls: [{ id: 'c1', function: { name: 'dispatch_action', arguments: JSON.stringify({ actionType: 'compute', baseRevision: 1, arguments: { key: 'discount', value: 16 } }) } }] }
+        : { content: 'Discount set to 16 — applied through the kernel dispatcher.' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message }] }) });
+      return;
+    }
+    if (body.includes('"max_tokens":1')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: 'ok' } }] }) });
+      return;
+    }
+    await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"message":"stage-b down"}}' });
+  });
+  await buildPricing(page);
+  await page.getByPlaceholder(/Tell the agent/).fill('set the discount to 16');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('✓ dispatch_action').first()).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator('input[type=range]').first()).toHaveValue('16', { timeout: 25_000 });
+  await expect(page.getByText('Discount set to 16 — applied through the kernel dispatcher.').first()).toBeVisible({ timeout: 25_000 });
+});
+
+test('CHAT-03: propose_actions — one-click buttons render and act', async ({ page }) => {
+  let copilotCalls = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (body.includes('EagleForge copilot')) {
+      copilotCalls += 1;
+      const message = copilotCalls === 1
+        ? { tool_calls: [{ id: 'c1', function: { name: 'propose_actions', arguments: JSON.stringify({ actions: [{ label: '⎘ Artifact from snapshot', actionType: 'create-artifact', arguments: {} }] }) } }] }
+        : { content: 'I suggested an artifact export — one click away.' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message }] }) });
+      return;
+    }
+    if (body.includes('"max_tokens":1')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: 'ok' } }] }) });
+      return;
+    }
+    await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"message":"stage-b down"}}' });
+  });
+  await buildPricing(page);
+  await page.getByPlaceholder(/Tell the agent/).fill('give me an artifact');
+  await page.keyboard.press('Enter');
+  const btn = page.locator('[data-testid="suggested-actions"] button', { hasText: 'Artifact from snapshot' });
+  await expect(btn).toBeVisible({ timeout: 25_000 });
+  const dl = page.waitForEvent('download');
+  await btn.click();
+  const download = await dl;
+  expect(download.suggestedFilename()).toContain('eagle-artifact');
+});
+
+test('FLOW-01: linked views — a chart selection filters the linked table', async ({ page }) => {
+  await buildPricing(page);
+  await expect(page.locator('.eagle-panel', { hasText: '· linked to selection' })).toHaveCount(0);
+  await page.locator('div[title^="Select"]').first().click(); // a barchart bar publishes its selection
+  await expect(page.locator('.eagle-panel', { hasText: '· linked to selection' }).first()).toBeVisible();
+  const linkedRows = page.locator('.eagle-panel', { hasText: '· linked to selection' }).locator('tbody tr');
+  await expect(linkedRows).toHaveCount(1); // exactly the selected category flows through
+});
+
+test('FLOW-02: mixed drop → combine into ONE linked workstation', async ({ page }) => {
+  const wav = fs.readFileSync(FIX('generated/tone-5s.wav'));
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([
+    { name: 'tone.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) },
+    { name: 'policy.txt', mimeType: 'text/plain', buffer: Buffer.from('Policy: minimum margin 25 percent on enterprise deals.') },
+  ]);
+  await expect(page.locator('.eagle-batchbar')).toBeVisible({ timeout: 60_000 }); // 2 studios from the mixed drop
+  await page.getByRole('button', { name: /Combine into one workstation/ }).click();
+  await expect(page.getByRole('heading', { name: /Combined Workstation — 2 sources/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Waveform — tone\.wav/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/policy\.txt/i).first()).toBeVisible();
+});
+
+test('UI-07: workstation docks cards by props.region', async ({ page }) => {
+  await buildPricing(page);
+  await page.locator('[data-testid="mode-switcher"] button', { hasText: 'workstation' }).click();
+  await expect(page.locator('div[data-region="main"]')).toBeVisible();
+  await expect(page.locator('div[data-region="right"]').getByText('Customer discount').first()).toBeVisible();
+  await expect(page.locator('div[data-region="bottom"]').getByText('Export verified scenario').first()).toBeVisible();
 });
 
 

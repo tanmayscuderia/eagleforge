@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **104 unit · 47 browser** (fail: 0) |
-| Tested commit | 0c5553a · deployed 0c5553a ✅ |
+| Automated tests | **106 unit · 53 browser** (fail: 0) |
+| Tested commit | a16e602 · deployed 0c5553a ⚠️ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-17T16:52:48.256Z |
+| Generated | 2026-12-17T18:45:11.560Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->

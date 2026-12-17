@@ -6,7 +6,7 @@
  * verified states are explicit — never confuse mock with success.
  */
 import React from 'react';
-import type { ExecutionResult, WorkspaceComponent, WorkspaceSelection, WorkspaceSpec } from '@eagle/contracts';
+import type { ActionType, ExecutionResult, WorkspaceComponent, WorkspaceSelection, WorkspaceSpec } from '@eagle/contracts';
 import { IconCheck, IconWarn, IconExport } from '../ui/icons';
 
 export interface RenderContext {
@@ -25,12 +25,23 @@ export interface RenderContext {
   /** Cross-component selection (Phase 2) — table rows / chart bars publish here. */
   selection: WorkspaceSelection | null;
   onSelect: (componentId: string, key?: string, value?: unknown) => void;
+  /** Card button → the ONE dispatcher (kernel-gated). */
+  onCardAction: (actionType: ActionType, args: Record<string, unknown>) => void;
 }
 
 /** Delta between the previous and current value of the same binding. */
 export function deltaInfo(prev: unknown, cur: unknown): { dir: 'up' | 'down'; amount: number } | null {
   if (typeof prev !== 'number' || typeof cur !== 'number' || prev === cur) return null;
   return { dir: cur > prev ? 'up' : 'down', amount: Math.abs(cur - prev) };
+}
+
+/** Linked view (FLOW): rows narrowed to another card's published selection. */
+function linkedRows(comp: WorkspaceComponent, ctx: RenderContext, data: Array<Record<string, unknown>>): { rows: Array<Record<string, unknown>>; filtered: boolean } {
+  const link = comp.props.linkedTo as { componentId?: string; keyField?: string } | undefined;
+  if (!link?.componentId || !ctx.selection || ctx.selection.componentId !== link.componentId || !ctx.selection.key || !data.length) return { rows: data, filtered: false };
+  const keyField = String(link.keyField ?? Object.keys(data[0])[0] ?? '');
+  const rows = data.filter((r) => String(r[keyField]) === ctx.selection!.key);
+  return { rows: rows.length ? rows : data, filtered: rows.length > 0 };
 }
 
 /** Resolve the same binding path against a plain outputs record. */
@@ -205,12 +216,14 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const labelKey = String(comp.props.labelKey ?? 'label');
   const valueKey = String(comp.props.valueKey ?? 'value');
   const max = Math.max(1, ...data.map((d) => Number(d[valueKey]) || 0));
+  const link = comp.props.linkedTo as { componentId?: string } | undefined;
+  const linkedActive = !!link?.componentId && ctx.selection?.componentId === link.componentId && !!ctx.selection?.key;
   return (
-    <Card comp={comp} label={String(comp.props.label ?? 'Chart')} prominence={comp.props.prominence as string}>
+    <Card comp={comp} label={String(comp.props.label ?? 'Chart') + (linkedActive ? ' · linked' : '')} prominence={comp.props.prominence as string}>
       <div className="mt-3 space-y-2">
         {data.slice(0, 10).map((d, i) => {
           const label = String(d[labelKey]);
-          const selected = ctx.selection?.componentId === comp.id && ctx.selection?.key === label;
+          const selected = (ctx.selection?.componentId === comp.id && ctx.selection?.key === label) || (linkedActive && label === ctx.selection?.key);
           return (
             <div
               key={i}
@@ -238,13 +251,14 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
   const maxRows = Number(comp.props.maxRows ?? 10);
   const cols = data[0] ? Object.keys(data[0]) : [];
   const keyCol = cols[0];
+  const { rows: viewRows, filtered } = linkedRows(comp, ctx, data);
   return (
-    <Card comp={comp} label={String(comp.props.label ?? 'Table')} prominence={comp.props.prominence as string}>
+    <Card comp={comp} label={String(comp.props.label ?? 'Table') + (filtered ? ' · linked to selection' : '')} prominence={comp.props.prominence as string}>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>)}</tr></thead>
           <tbody>
-            {data.slice(0, maxRows).map((row, i) => {
+            {viewRows.slice(0, maxRows).map((row, i) => {
               const rowKey = String(row[keyCol] ?? i);
               const selected = ctx.selection?.componentId === comp.id && ctx.selection?.key === rowKey;
               return (
@@ -426,11 +440,12 @@ const ListView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const data = (resolveBinding(ctx, comp.bindings?.value) as Array<Record<string, unknown>>) ?? [];
   const titleKey = String(comp.props.titleKey ?? 'title');
   const bodyKey = String(comp.props.bodyKey ?? 'body');
+  const { rows: viewRows, filtered } = linkedRows(comp, ctx, data);
   return (
     <div className="eagle-panel p-4">
-      <div className="eagle-label">{String(comp.props.label ?? 'List')}</div>
+      <div className="eagle-label">{String(comp.props.label ?? 'List') + (filtered ? ' · linked to selection' : '')}</div>
       <div className="mt-2 space-y-2">
-        {data.slice(0, 12).map((row, i) => (
+        {viewRows.slice(0, 12).map((row, i) => (
           <div key={i} className="rounded-lg border border-slate-200/70 bg-[var(--chip)] p-2.5">
             <div className="text-sm font-medium text-ink-2">{String(row[titleKey] ?? '—')}</div>
             <div className="mt-0.5 text-xs text-muted">{String(row[bodyKey] ?? '')}</div>
@@ -822,6 +837,49 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
 export const COMPONENT_TYPES: string[] = Object.keys(REGISTRY);
 
 /**
+ * The model-facing design vocabulary — generated next to the registry it
+ * describes, injected into the compose prompt, mirrored in the MCP server
+ * and docs/AGENT-INTERFACE.md. One sentence per type keeps the prompt bounded.
+ */
+export interface ComponentDoc {
+  description: string;
+  props: string;
+  bindings: string;
+}
+
+export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
+  metric: { description: 'key number with a delta chip vs the previous snapshot', props: 'label, format(currency-inr|percent|default), prominence(hero|compact)', bindings: 'value:number' },
+  stattile: { description: 'editorial hero number + delta + sparkline', props: 'label, format, prominence:hero, history:number[]', bindings: 'value:number' },
+  slider: { description: 'numeric input that recomputes the DAG', props: 'label, min, max, suffix, region', bindings: 'value:plan-input', },
+  select: { description: 'dropdown that sets a plan input', props: 'label, options:string[]', bindings: 'value:plan-input' },
+  table: { description: 'grouped rows; selectable; supports props.linkedTo {componentId, keyField} to filter by another card’s selection', props: 'label, maxRows, region, linkedTo', bindings: 'value:rows' },
+  barchart: { description: 'bars over {label,value}; selectable', props: 'labelKey, valueKey, region, linkedTo', bindings: 'value:rows' },
+  line: { description: 'trend line over {label,value}', props: 'labelKey, valueKey, region', bindings: 'value:rows' },
+  pie: { description: 'share rings over {label,value}', props: 'labelKey, valueKey', bindings: 'value:rows' },
+  heatmap: { description: 'activity grid over {label,value}', props: 'label, data', bindings: 'value:rows' },
+  timeline: { description: 'run history rail over {label,at,detail}', props: 'label, items', bindings: 'items:rows' },
+  progress: { description: 'target-vs-actual bar', props: 'label, target, format', bindings: 'value:number' },
+  rulecheck: { description: 'pass/fail rule a ≥ b — the constraint card', props: 'label', bindings: 'a:number, b:number' },
+  badge: { description: 'status chip from a bound value', props: 'label', bindings: 'value' },
+  text: { description: 'paragraph or transcript block', props: 'label, text, region', bindings: 'text' },
+  quote: { description: 'the takeaway, set in display serif', props: 'label, text, attribution', bindings: 'text' },
+  list: { description: 'rows of {title,body}; supports linkedTo', props: 'label, titleKey, bodyKey, linkedTo', bindings: 'value:rows' },
+  card: { description: 'title/body/tag box', props: 'title, body, tag', bindings: '—' },
+  searchinput: { description: 'search box → workspace search', props: 'label, placeholder', bindings: '—' },
+  evidence: { description: 'retrieved snippets [{source,snippet,score}]', props: 'label', bindings: 'value:rows' },
+  dagview: { description: 'node status list from the committed run', props: 'label', bindings: '—' },
+  trustgauge: { description: 'four verification rings — computed from the snapshot, never claimed', props: 'label', bindings: '—' },
+  export: { description: 'download the verified scenario/artifact (badge-gated)', props: 'label, region', bindings: '—' },
+  waveform: { description: 'audio peak envelope bars', props: 'label', bindings: 'value:number[]' },
+  spectrogram: { description: 'FFT heatmap {dataUrl,frames,durationSec} — local DSP', props: 'label', bindings: 'value:spectrogram' },
+  audio: { description: 'playable audio for a processed clip URL', props: 'label', bindings: 'value:url' },
+  videoinspector: { description: 'contact sheet + dimensions {thumbnails,durationSec,width,height}', props: 'label', bindings: 'value:inspection' },
+  image: { description: 'preview for a URL/dataUrl; compare pairs', props: 'label', bindings: 'value:url' },
+  medialist: { description: 'thumbnail grid [{label,src,detail}]', props: 'label, items', bindings: 'items:rows' },
+  perspective: { description: 'drag-dimension pivot over the raw rows (WASM)', props: 'label, row, value, agg', bindings: 'value:rows' },
+};
+
+/**
  * One workspace spec, three presentations (UI-01/02): liquid bento,
  * workstation (dense pro surface), focus (one primary card + promote rail).
  * Same REGISTRY, same RenderContext — the renderer reads only committed
@@ -840,6 +898,15 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     return (
       <div key={comp.id} className={spanClass ?? ''}>
         {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-muted">unknown component: {comp.type}</div>}
+        {comp.buttons?.length ? (
+          <div className="mt-1 flex flex-wrap gap-1">
+            {comp.buttons.map((b) => (
+              <button key={b.label} onClick={() => ctx.onCardAction(b.actionType, b.arguments ?? {})} className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]">
+                {b.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -849,15 +916,46 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
       ?? [...spec.components].sort((a, b) => (b.span ?? 12) - (a.span ?? 12))[0]
     : null;
   const focused = mode === 'focus' ? (spec.components.find((c) => c.id === focusId) ?? primary) : null;
+  const gridCls = (comp: WorkspaceComponent) => `col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`;
+  const header = (
+    <div className="mb-4 flex items-center gap-3">
+      <h2 className="text-lg font-semibold">{spec.title}</h2>
+      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
+        {ctx.badge.label}
+      </span>
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
+    </div>
+  );
+  if (mode === 'workstation') {
+    // region-docked pro surface (UI-07): props.region left|right|bottom, main default
+    const byRegion = (r: string) => spec.components.filter((c) => String((c.props as Record<string, unknown>).region ?? 'main') === r);
+    const left = byRegion('left');
+    const right = byRegion('right');
+    const bottom = byRegion('bottom');
+    const main = byRegion('main');
+    return (
+      <div data-mode={mode}>
+        {header}
+        <div className="flex items-start gap-2">
+          {left.length > 0 && <div data-region="left" className="w-56 shrink-0 space-y-2">{left.map((c) => renderComp(c))}</div>}
+          <div data-region="main" className="min-w-0 flex-1">
+            <div className="eagle-stagger grid grid-cols-12 gap-2">
+              {main.map((comp) => renderComp(comp, gridCls(comp)))}
+            </div>
+          </div>
+          {right.length > 0 && <div data-region="right" className="w-72 shrink-0 space-y-2">{right.map((c) => renderComp(c))}</div>}
+        </div>
+        {bottom.length > 0 && (
+          <div data-region="bottom" className="mt-2 grid grid-cols-12 gap-2">
+            {bottom.map((comp) => renderComp(comp, 'col-span-12'))}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div data-mode={mode}>
-      <div className="mb-4 flex items-center gap-3">
-        <h2 className="text-lg font-semibold">{spec.title}</h2>
-        <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
-          {ctx.badge.label}
-        </span>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
-      </div>
+      {header}
       {focused ? (
         <>
           <div className="eagle-stagger">{renderComp(focused)}</div>
@@ -872,8 +970,8 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
           </div>
         </>
       ) : (
-        <div className={`eagle-stagger grid grid-cols-12 ${mode === 'workstation' ? 'gap-2' : 'gap-3'}`}>
-          {spec.components.map((comp) => renderComp(comp, `col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`))}
+        <div className={`eagle-stagger grid grid-cols-12 gap-3`}>
+          {spec.components.map((comp) => renderComp(comp, gridCls(comp)))}
         </div>
       )}
     </div>

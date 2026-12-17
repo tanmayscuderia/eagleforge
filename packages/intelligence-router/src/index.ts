@@ -50,9 +50,11 @@ export function decide(req: ModelRequest, pinnedModel?: string, provider?: Route
 }
 
 interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: 'system' | 'user' | 'assistant' | 'tool';
   /** String for plain turns; OpenAI-style content parts for vision turns. */
   content: string | Array<Record<string, unknown>>;
+  /** Set on 'tool' turns — must match the tool_call id of the request. */
+  tool_call_id?: string;
 }
 
 /** One model call through apps/api (or direct from the server). */
@@ -60,7 +62,7 @@ export async function chat<T = { text: string }>(
   cfg: RouterConfig,
   decision: RouteDecision,
   messages: ChatMessage[],
-  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string } = {},
+  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none' } = {},
 ): Promise<ModelOutcome<T>> {
   const started = performance.now();
   const provider = cfg.provider ?? 'fireworks';
@@ -79,6 +81,7 @@ export async function chat<T = { text: string }>(
     messages,
     temperature: opts.temperature ?? 0.2,
     ...(opts.jsonSchemaHint ? { response_format: { type: 'json_object' } } : {}),
+    ...(opts.tools?.length ? { tools: opts.tools, tool_choice: opts.toolChoice ?? 'auto' } : {}),
     // GLM-5.x are reasoning models: hidden thinking burned 6k+ tokens and
     // 80s per compose. Structured JSON tasks run with thinking disabled.
     ...(provider.startsWith('zai') ? { thinking: { type: 'disabled' } } : {}),
@@ -101,7 +104,7 @@ export async function chat<T = { text: string }>(
   }
   const json = (await res.json()) as {
     model?: string;
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{ message?: { content?: string; tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }> } }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
   const content = json.choices?.[0]?.message?.content ?? '';
@@ -113,6 +116,9 @@ export async function chat<T = { text: string }>(
       // keep raw string — the caller's validator decides
     }
   }
+  const toolCalls = (json.choices?.[0]?.message?.tool_calls ?? [])
+    .map((tc) => ({ name: tc.function?.name ?? '', arguments: tc.function?.arguments ?? '{}' }))
+    .filter((tc) => tc.name);
   return {
     data: data as T,
     servedModel: json.model ?? decision.model,
@@ -121,6 +127,7 @@ export async function chat<T = { text: string }>(
     usage: json.usage
       ? { inputTokens: json.usage.prompt_tokens ?? 0, outputTokens: json.usage.completion_tokens ?? 0 }
       : undefined,
+    toolCalls: toolCalls.length ? toolCalls : undefined,
   };
 }
 
@@ -129,9 +136,11 @@ export async function routed<T = { text: string }>(
   cfg: RouterConfig,
   req: ModelRequest,
   messages: ChatMessage[],
-  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string } = {},
+  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none' } = {},
 ): Promise<ModelOutcome<T> & { decision: RouteDecision }> {
   const decision = decide(req, cfg.modelOverride, cfg.provider);
   const outcome = await chat<T>(cfg, decision, messages, opts);
   return { ...outcome, decision };
 }
+
+export type { ChatMessage };
