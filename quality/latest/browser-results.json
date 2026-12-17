@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+  "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
   "environment": "live-deployment",
   "records": [
     {
@@ -12,17 +12,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 6475
+        "durationMs": 3383
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 6475,
+      "durationMs": 3383,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:16.189Z",
-      "completedAt": "2026-12-17T18:41:22.664Z"
+      "startedAt": "2026-12-17T18:48:31.639Z",
+      "completedAt": "2026-12-17T18:48:35.022Z"
     },
     {
       "testId": "PRICING-E2E-001",
@@ -37,17 +37,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2073
+        "durationMs": 4987
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2073,
+      "durationMs": 4987,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:24.379Z",
-      "completedAt": "2026-12-17T18:41:26.452Z"
+      "startedAt": "2026-12-17T18:48:44.106Z",
+      "completedAt": "2026-12-17T18:48:49.093Z"
     },
     {
       "testId": "PRICING-E2E-002",
@@ -62,17 +62,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2684
+        "durationMs": 11678
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2684,
+      "durationMs": 11678,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:26.460Z",
-      "completedAt": "2026-12-17T18:41:29.144Z"
+      "startedAt": "2026-12-17T18:48:49.098Z",
+      "completedAt": "2026-12-17T18:49:00.776Z"
     },
     {
       "testId": "PRICING-E2E-003",
@@ -85,17 +85,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 3834
+        "durationMs": 4983
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 3834,
+      "durationMs": 4983,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:29.151Z",
-      "completedAt": "2026-12-17T18:41:32.985Z"
+      "startedAt": "2026-12-17T18:49:00.798Z",
+      "completedAt": "2026-12-17T18:49:05.781Z"
     },
     {
       "testId": "INGEST-E2E-001",
@@ -106,17 +106,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 1562
+        "durationMs": 1919
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1562,
+      "durationMs": 1919,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:32.989Z",
-      "completedAt": "2026-12-17T18:41:34.551Z"
+      "startedAt": "2026-12-17T18:49:05.801Z",
+      "completedAt": "2026-12-17T18:49:07.720Z"
     },
     {
       "testId": "INGEST-E2E-002",
@@ -127,17 +127,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 1101
+        "durationMs": 4953
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1101,
+      "durationMs": 4953,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:34.560Z",
-      "completedAt": "2026-12-17T18:41:35.661Z"
+      "startedAt": "2026-12-17T18:49:07.756Z",
+      "completedAt": "2026-12-17T18:49:12.709Z"
     },
     {
       "testId": "INGEST-E2E-003",
@@ -148,17 +148,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 2011
+        "durationMs": 2294
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2011,
+      "durationMs": 2294,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:35.667Z",
-      "completedAt": "2026-12-17T18:41:37.678Z"
+      "startedAt": "2026-12-17T18:49:12.713Z",
+      "completedAt": "2026-12-17T18:49:15.007Z"
     },
     {
       "testId": "INGEST-E2E-004",
@@ -169,17 +169,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 1896
+        "durationMs": 2118
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1896,
+      "durationMs": 2118,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:37.681Z",
-      "completedAt": "2026-12-17T18:41:39.577Z"
+      "startedAt": "2026-12-17T18:49:15.012Z",
+      "completedAt": "2026-12-17T18:49:17.130Z"
     },
     {
       "testId": "INGEST-E2E-005",
@@ -190,17 +190,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 2987
+        "durationMs": 2414
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2987,
+      "durationMs": 2414,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:39.581Z",
-      "completedAt": "2026-12-17T18:41:42.568Z"
+      "startedAt": "2026-12-17T18:49:17.135Z",
+      "completedAt": "2026-12-17T18:49:19.549Z"
     },
     {
       "testId": "INGEST-E2E-006",
@@ -211,17 +211,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 2992
+        "durationMs": 794
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2992,
+      "durationMs": 794,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:42.572Z",
-      "completedAt": "2026-12-17T18:41:45.564Z"
+      "startedAt": "2026-12-17T18:49:19.552Z",
+      "completedAt": "2026-12-17T18:49:20.346Z"
     },
     {
       "testId": "INGEST-E2E-007",
@@ -232,17 +232,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 6849
+        "durationMs": 2036
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 6849,
+      "durationMs": 2036,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:45.581Z",
-      "completedAt": "2026-12-17T18:41:52.430Z"
+      "startedAt": "2026-12-17T18:49:20.349Z",
+      "completedAt": "2026-12-17T18:49:22.385Z"
     },
     {
       "testId": "INGEST-E2E-008",
@@ -255,17 +255,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 5660
+        "durationMs": 1468
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 5660,
+      "durationMs": 1468,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:52.452Z",
-      "completedAt": "2026-12-17T18:41:58.112Z"
+      "startedAt": "2026-12-17T18:49:22.391Z",
+      "completedAt": "2026-12-17T18:49:23.859Z"
     },
     {
       "testId": "INGEST-E2E-009",
@@ -276,17 +276,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 8750
+        "durationMs": 2080
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 8750,
+      "durationMs": 2080,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:58.141Z",
-      "completedAt": "2026-12-17T18:42:06.891Z"
+      "startedAt": "2026-12-17T18:49:23.863Z",
+      "completedAt": "2026-12-17T18:49:25.943Z"
     },
     {
       "testId": "INGEST-E2E-010",
@@ -299,17 +299,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 6651
+        "durationMs": 3977
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 6651,
+      "durationMs": 3977,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:06.938Z",
-      "completedAt": "2026-12-17T18:42:13.589Z"
+      "startedAt": "2026-12-17T18:49:25.954Z",
+      "completedAt": "2026-12-17T18:49:29.931Z"
     },
     {
       "testId": "UI-E2E-001",
@@ -320,17 +320,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 2329
+        "durationMs": 3165
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2329,
+      "durationMs": 3165,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:13.630Z",
-      "completedAt": "2026-12-17T18:42:15.959Z"
+      "startedAt": "2026-12-17T18:49:29.935Z",
+      "completedAt": "2026-12-17T18:49:33.100Z"
     },
     {
       "testId": "PRICING-E2E-004",
@@ -346,17 +346,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1983
+        "durationMs": 3717
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1983,
+      "durationMs": 3717,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:15.962Z",
-      "completedAt": "2026-12-17T18:42:17.945Z"
+      "startedAt": "2026-12-17T18:49:33.112Z",
+      "completedAt": "2026-12-17T18:49:36.829Z"
     },
     {
       "testId": "ISOLATION-E2E-001",
@@ -369,17 +369,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2253
+        "durationMs": 3499
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2253,
+      "durationMs": 3499,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:17.954Z",
-      "completedAt": "2026-12-17T18:42:20.207Z"
+      "startedAt": "2026-12-17T18:49:36.959Z",
+      "completedAt": "2026-12-17T18:49:40.458Z"
     },
     {
       "testId": "STRESS-E2E-001",
@@ -393,17 +393,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2755
+        "durationMs": 4999
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2755,
+      "durationMs": 4999,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:20.209Z",
-      "completedAt": "2026-12-17T18:42:22.964Z"
+      "startedAt": "2026-12-17T18:49:40.479Z",
+      "completedAt": "2026-12-17T18:49:45.478Z"
     },
     {
       "testId": "AUDIO-E2E-001",
@@ -416,17 +416,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1522
+        "durationMs": 14783
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1522,
+      "durationMs": 14783,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:22.972Z",
-      "completedAt": "2026-12-17T18:42:24.494Z"
+      "startedAt": "2026-12-17T18:49:45.483Z",
+      "completedAt": "2026-12-17T18:50:00.266Z"
     },
     {
       "testId": "VIDEO-E2E-001",
@@ -440,17 +440,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2242
+        "durationMs": 9184
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2242,
+      "durationMs": 9184,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:24.496Z",
-      "completedAt": "2026-12-17T18:42:26.738Z"
+      "startedAt": "2026-12-17T18:50:00.288Z",
+      "completedAt": "2026-12-17T18:50:09.472Z"
     },
     {
       "testId": "MULTI-DROP-E2E-001",
@@ -464,17 +464,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 5538
+        "durationMs": 6438
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 5538,
+      "durationMs": 6438,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:26.740Z",
-      "completedAt": "2026-12-17T18:42:32.278Z"
+      "startedAt": "2026-12-17T18:50:09.592Z",
+      "completedAt": "2026-12-17T18:50:16.030Z"
     },
     {
       "testId": "PASTE-E2E-001",
@@ -485,17 +485,17 @@
       "expected": null,
       "actual": {
         "outcome": "expected",
-        "durationMs": 253
+        "durationMs": 1840
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 253,
+      "durationMs": 1840,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:32.289Z",
-      "completedAt": "2026-12-17T18:42:32.542Z"
+      "startedAt": "2026-12-17T18:50:16.055Z",
+      "completedAt": "2026-12-17T18:50:17.895Z"
     },
     {
       "testId": "OBJECTIVE-E2E-001",
@@ -509,17 +509,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 591
+        "durationMs": 1265
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 591,
+      "durationMs": 1265,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:32.544Z",
-      "completedAt": "2026-12-17T18:42:33.135Z"
+      "startedAt": "2026-12-17T18:50:17.920Z",
+      "completedAt": "2026-12-17T18:50:19.185Z"
     },
     {
       "testId": "BYOK-E2E-001",
@@ -533,17 +533,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 3434
+        "durationMs": 3283
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 3434,
+      "durationMs": 3283,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:33.141Z",
-      "completedAt": "2026-12-17T18:42:36.575Z"
+      "startedAt": "2026-12-17T18:50:19.187Z",
+      "completedAt": "2026-12-17T18:50:22.470Z"
     },
     {
       "testId": "BYOK-HUB-E2E-001",
@@ -558,17 +558,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1784
+        "durationMs": 3182
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1784,
+      "durationMs": 3182,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:36.580Z",
-      "completedAt": "2026-12-17T18:42:38.364Z"
+      "startedAt": "2026-12-17T18:50:22.471Z",
+      "completedAt": "2026-12-17T18:50:25.653Z"
     },
     {
       "testId": "UI-01",
@@ -582,17 +582,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 8652
+        "durationMs": 8263
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 8652,
+      "durationMs": 8263,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:16.159Z",
-      "completedAt": "2026-12-17T18:41:24.811Z"
+      "startedAt": "2026-12-17T18:48:31.638Z",
+      "completedAt": "2026-12-17T18:48:39.901Z"
     },
     {
       "testId": "UI-02",
@@ -605,17 +605,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2742
+        "durationMs": 12099
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2742,
+      "durationMs": 12099,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:26.558Z",
-      "completedAt": "2026-12-17T18:41:29.300Z"
+      "startedAt": "2026-12-17T18:48:48.992Z",
+      "completedAt": "2026-12-17T18:49:01.091Z"
     },
     {
       "testId": "UI-03",
@@ -629,17 +629,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2326
+        "durationMs": 4332
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2326,
+      "durationMs": 4332,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:29.305Z",
-      "completedAt": "2026-12-17T18:41:31.631Z"
+      "startedAt": "2026-12-17T18:49:01.109Z",
+      "completedAt": "2026-12-17T18:49:05.441Z"
     },
     {
       "testId": "UI-04",
@@ -652,17 +652,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2915
+        "durationMs": 2971
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2915,
+      "durationMs": 2971,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:31.668Z",
-      "completedAt": "2026-12-17T18:41:34.583Z"
+      "startedAt": "2026-12-17T18:49:05.468Z",
+      "completedAt": "2026-12-17T18:49:08.439Z"
     },
     {
       "testId": "DAG-03",
@@ -676,17 +676,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 5615
+        "durationMs": 8627
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 5615,
+      "durationMs": 8627,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:34.601Z",
-      "completedAt": "2026-12-17T18:41:40.216Z"
+      "startedAt": "2026-12-17T18:49:08.458Z",
+      "completedAt": "2026-12-17T18:49:17.085Z"
     },
     {
       "testId": "DAG-01",
@@ -699,17 +699,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2239
+        "durationMs": 2095
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2239,
+      "durationMs": 2095,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:40.222Z",
-      "completedAt": "2026-12-17T18:41:42.461Z"
+      "startedAt": "2026-12-17T18:49:17.090Z",
+      "completedAt": "2026-12-17T18:49:19.185Z"
     },
     {
       "testId": "UI-05",
@@ -723,17 +723,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 9988
+        "durationMs": 1765
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 9988,
+      "durationMs": 1765,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:42.478Z",
-      "completedAt": "2026-12-17T18:41:52.466Z"
+      "startedAt": "2026-12-17T18:49:19.187Z",
+      "completedAt": "2026-12-17T18:49:20.952Z"
     },
     {
       "testId": "UI-06",
@@ -747,17 +747,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 8356
+        "durationMs": 2896
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 8356,
+      "durationMs": 2896,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:41:52.496Z",
-      "completedAt": "2026-12-17T18:42:00.852Z"
+      "startedAt": "2026-12-17T18:49:20.954Z",
+      "completedAt": "2026-12-17T18:49:23.850Z"
     },
     {
       "testId": "DAG-02",
@@ -770,17 +770,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 10766
+        "durationMs": 2246
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 10766,
+      "durationMs": 2246,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:00.877Z",
-      "completedAt": "2026-12-17T18:42:11.643Z"
+      "startedAt": "2026-12-17T18:49:23.860Z",
+      "completedAt": "2026-12-17T18:49:26.106Z"
     },
     {
       "testId": "DATA-01",
@@ -794,17 +794,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 4149
+        "durationMs": 2525
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 4149,
+      "durationMs": 2525,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:11.670Z",
-      "completedAt": "2026-12-17T18:42:15.819Z"
+      "startedAt": "2026-12-17T18:49:26.126Z",
+      "completedAt": "2026-12-17T18:49:28.651Z"
     },
     {
       "testId": "DOC-02",
@@ -817,17 +817,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2061
+        "durationMs": 2068
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2061,
+      "durationMs": 2068,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:15.826Z",
-      "completedAt": "2026-12-17T18:42:17.887Z"
+      "startedAt": "2026-12-17T18:49:28.656Z",
+      "completedAt": "2026-12-17T18:49:30.724Z"
     },
     {
       "testId": "DOC-01",
@@ -840,17 +840,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2018
+        "durationMs": 2847
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2018,
+      "durationMs": 2847,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:17.905Z",
-      "completedAt": "2026-12-17T18:42:19.923Z"
+      "startedAt": "2026-12-17T18:49:30.727Z",
+      "completedAt": "2026-12-17T18:49:33.574Z"
     },
     {
       "testId": "DATA-02",
@@ -863,17 +863,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1761
+        "durationMs": 2734
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1761,
+      "durationMs": 2734,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:19.928Z",
-      "completedAt": "2026-12-17T18:42:21.689Z"
+      "startedAt": "2026-12-17T18:49:33.578Z",
+      "completedAt": "2026-12-17T18:49:36.312Z"
     },
     {
       "testId": "LLM-01",
@@ -887,17 +887,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 5045
+        "durationMs": 5362
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 5045,
+      "durationMs": 5362,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:21.701Z",
-      "completedAt": "2026-12-17T18:42:26.746Z"
+      "startedAt": "2026-12-17T18:49:36.318Z",
+      "completedAt": "2026-12-17T18:49:41.680Z"
     },
     {
       "testId": "LLM-02",
@@ -911,17 +911,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 4623
+        "durationMs": 3226
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 4623,
+      "durationMs": 3226,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:26.751Z",
-      "completedAt": "2026-12-17T18:42:31.374Z"
+      "startedAt": "2026-12-17T18:49:41.685Z",
+      "completedAt": "2026-12-17T18:49:44.911Z"
     },
     {
       "testId": "SEC-01",
@@ -934,17 +934,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 3930
+        "durationMs": 12851
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 3930,
+      "durationMs": 12851,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:31.377Z",
-      "completedAt": "2026-12-17T18:42:35.307Z"
+      "startedAt": "2026-12-17T18:49:44.927Z",
+      "completedAt": "2026-12-17T18:49:57.778Z"
     },
     {
       "testId": "MEMORY-01",
@@ -957,17 +957,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2626
+        "durationMs": 11713
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2626,
+      "durationMs": 11713,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:35.310Z",
-      "completedAt": "2026-12-17T18:42:37.936Z"
+      "startedAt": "2026-12-17T18:49:57.802Z",
+      "completedAt": "2026-12-17T18:50:09.515Z"
     },
     {
       "testId": "AUDIO-01",
@@ -980,17 +980,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2001
+        "durationMs": 7660
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2001,
+      "durationMs": 7660,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:37.938Z",
-      "completedAt": "2026-12-17T18:42:39.939Z"
+      "startedAt": "2026-12-17T18:50:09.592Z",
+      "completedAt": "2026-12-17T18:50:17.252Z"
     },
     {
       "testId": "AUDIO-02",
@@ -1004,17 +1004,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1541
+        "durationMs": 2440
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1541,
+      "durationMs": 2440,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:39.940Z",
-      "completedAt": "2026-12-17T18:42:41.481Z"
+      "startedAt": "2026-12-17T18:50:17.270Z",
+      "completedAt": "2026-12-17T18:50:19.710Z"
     },
     {
       "testId": "AUDIO-03",
@@ -1027,17 +1027,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1516
+        "durationMs": 2471
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1516,
+      "durationMs": 2471,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:41.483Z",
-      "completedAt": "2026-12-17T18:42:42.999Z"
+      "startedAt": "2026-12-17T18:50:19.714Z",
+      "completedAt": "2026-12-17T18:50:22.185Z"
     },
     {
       "testId": "IMAGE-01",
@@ -1050,17 +1050,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 393
+        "durationMs": 2443
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 393,
+      "durationMs": 2443,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:43.002Z",
-      "completedAt": "2026-12-17T18:42:43.395Z"
+      "startedAt": "2026-12-17T18:50:22.187Z",
+      "completedAt": "2026-12-17T18:50:24.630Z"
     },
     {
       "testId": "VIDEO-01",
@@ -1073,17 +1073,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1230
+        "durationMs": 2088
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1230,
+      "durationMs": 2088,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:43.396Z",
-      "completedAt": "2026-12-17T18:42:44.626Z"
+      "startedAt": "2026-12-17T18:50:24.632Z",
+      "completedAt": "2026-12-17T18:50:26.720Z"
     },
     {
       "testId": "SEC-02",
@@ -1097,17 +1097,17 @@
       },
       "actual": {
         "outcome": "skipped",
-        "durationMs": 4698
+        "durationMs": 4936
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 4698,
+      "durationMs": 4936,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:44.628Z",
-      "completedAt": "2026-12-17T18:42:49.326Z"
+      "startedAt": "2026-12-17T18:50:26.722Z",
+      "completedAt": "2026-12-17T18:50:31.658Z"
     },
     {
       "testId": "CHAT-01",
@@ -1121,17 +1121,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 6915
+        "durationMs": 3471
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 6915,
+      "durationMs": 3471,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:49.348Z",
-      "completedAt": "2026-12-17T18:42:56.263Z"
+      "startedAt": "2026-12-17T18:50:31.661Z",
+      "completedAt": "2026-12-17T18:50:35.132Z"
     },
     {
       "testId": "CHAT-02",
@@ -1145,17 +1145,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 2677
+        "durationMs": 1792
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 2677,
+      "durationMs": 1792,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:56.289Z",
-      "completedAt": "2026-12-17T18:42:58.966Z"
+      "startedAt": "2026-12-17T18:50:35.135Z",
+      "completedAt": "2026-12-17T18:50:36.927Z"
     },
     {
       "testId": "CHAT-03",
@@ -1169,17 +1169,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 3412
+        "durationMs": 1609
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 3412,
+      "durationMs": 1609,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:42:58.970Z",
-      "completedAt": "2026-12-17T18:43:02.382Z"
+      "startedAt": "2026-12-17T18:50:36.929Z",
+      "completedAt": "2026-12-17T18:50:38.538Z"
     },
     {
       "testId": "FLOW-01",
@@ -1193,17 +1193,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 1895
+        "durationMs": 1641
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 1895,
+      "durationMs": 1641,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:43:02.384Z",
-      "completedAt": "2026-12-17T18:43:04.279Z"
+      "startedAt": "2026-12-17T18:50:38.540Z",
+      "completedAt": "2026-12-17T18:50:40.181Z"
     },
     {
       "testId": "FLOW-02",
@@ -1217,17 +1217,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 5965
+        "durationMs": 2185
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 5965,
+      "durationMs": 2185,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:43:04.281Z",
-      "completedAt": "2026-12-17T18:43:10.246Z"
+      "startedAt": "2026-12-17T18:50:40.183Z",
+      "completedAt": "2026-12-17T18:50:42.368Z"
     },
     {
       "testId": "UI-07",
@@ -1240,17 +1240,17 @@
       },
       "actual": {
         "outcome": "expected",
-        "durationMs": 3808
+        "durationMs": 1797
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "live-deployment",
-      "durationMs": 3808,
+      "durationMs": 1797,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "startedAt": "2026-12-17T18:43:10.255Z",
-      "completedAt": "2026-12-17T18:43:14.063Z"
+      "startedAt": "2026-12-17T18:50:42.371Z",
+      "completedAt": "2026-12-17T18:50:44.168Z"
     }
   ]
 }
