@@ -238,7 +238,7 @@ await scene(9, 'CI-tested: identity values never appear in model requests', 'Pri
 });
 
 // 10 — close
-await scene(10, 'Measured, never claimed — the Quality Ledger', 'Measured. Never claimed. EagleForge.', async ({ click }) => {
+await scene(10, 'Measured, never claimed — the Quality Ledger', 'Measured. Never claimed. EagleForge.', async ({ page, click }) => {
   await click(page.getByRole('button', { name: 'Vault' }));
   await click(page.getByRole('button', { name: 'Quality Lab' }));
   await page.waitForTimeout(2600);
