@@ -8,7 +8,7 @@ import { useEagle, routerConfig, setByokKey } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
   pricingInputs, modelComposition, validateComposition, describeImage, fileToDownscaledDataUrl,
-  genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective,
+  genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective, understandDocument,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
 import { WorkspaceRenderer } from './workspace/renderer';
@@ -29,7 +29,7 @@ import { filesFromZip, fileFromGz } from './lib/archives';
 import { listTables, registerDataset } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
-import { verificationBadge } from '@eagle/contracts';
+import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
 import { classifyDrop, type DropBrief } from './lib/classifyDrop';
 import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
 import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec } from '@eagle/contracts';
@@ -103,6 +103,7 @@ export default function App() {
   const [visionBusy, setVisionBusy] = useState(false);
   const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
   const [theater, setTheater] = useState<{ model: string; caps: string[]; reasoning?: { intent: string; dataFit: string; tools: string[]; sketch: string } } | null>(null);
+  const [lastReasoning, setLastReasoning] = useState<{ model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
@@ -386,7 +387,7 @@ export default function App() {
       },
     });
     // register the extracted pages as a DuckDB dataset — full-text SQL over `t`
-    const extractOut = lastNodeOutputs.current.get('extract') as { pages?: Array<{ page: number; text: string }> } | undefined;
+    const extractOut = lastNodeOutputs.current.get('extract') as { pages?: Array<{ page: number; text: string }>; meta?: { pages?: number; words?: number; chars?: number } } | undefined;
     const pages = extractOut?.pages ?? [];
     if (pages.length) {
       try {
@@ -396,6 +397,58 @@ export default function App() {
         addLog(`⚠ SQL registration skipped: ${(e as Error).message}`);
       }
     }
+    // ── liquid: the model reads a bounded excerpt and understands the document ──
+    const meta = extractOut?.meta ?? {};
+    const docPages = meta.pages ?? pages.length;
+    const docWords = meta.words ?? pages.reduce((n, p) => n + (p.text ?? '').split(/\s+/).length, 0);
+    if ((modelStatus === 'available' || !!routerConfig.fireworksKey) && pages.length) {
+      setTheater({
+        model: routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model'),
+        caps: ['eagle.document.extract.v1', 'eagle.documents.understand.v1'],
+        reasoning: {
+          intent: `Understand “${file.name}”`,
+          dataFit: `${docPages} pages · ~${docWords} words extracted locally — a bounded excerpt goes to the model, never the full file`,
+          tools: ['eagle.document.extract.v1', 'eagle.documents.understand.v1'],
+          sketch: 'Extract locally → model reads a bounded excerpt → summary, takeaways, entities land in the studio.',
+        },
+      });
+      addLog('✦ the model is reading a bounded excerpt of the document…');
+      const ai = await understandDocument({
+        name: file.name,
+        pages: docPages,
+        words: docWords,
+        excerpt: pages.slice(0, 3).map((p) => p.text ?? '').join('\n\n'),
+      });
+      setTheater(null);
+      if (ai.summary) {
+        {
+          const base = spec;
+          setWorkspaceSpec({
+            ...base,
+            components: [
+              { id: 'ai-summary', type: 'quote', span: 7, props: { label: '✦ AI read', text: ai.summary, attribution: ai.servedModel ? `understood by ${ai.servedModel}` : 'model' }, bindings: {} },
+              { id: 'ai-takeaways', type: 'list', span: 5, props: { label: 'Takeaways', items: ai.takeaways }, bindings: {} },
+              ...base.components.filter((c) => c.id !== 'export'),
+              ...(ai.entities.length ? [{ id: 'ai-entities', type: 'badge', span: 4, props: { label: 'Entities' }, bindings: { value: { source: 'literal', value: ai.entities.join(' · ') } } } as WorkspaceComponent] : []),
+              { id: 'export', type: 'export', span: 8, props: { label: 'Export extracted text (JSON)' } },
+            ],
+          });
+        }
+        lastModelCall.current = [{ purpose: 'doc_understand', model: ai.servedModel ?? 'unknown', latencyMs: ai.modelLatencyMs }];
+        setLastReasoning({
+          model: ai.servedModel ?? 'model',
+          intent: `Understand “${file.name}”`,
+          dataFit: `${docPages} pages · ~${docWords} words — bounded excerpt only`,
+          tools: ['eagle.document.extract.v1', 'eagle.documents.understand.v1'],
+          sketch: ai.summary,
+        });
+        remember(useEagle.getState().world.sessionId, 'compose', `understood ${file.name} — summary + ${ai.takeaways.length} takeaways via ${ai.servedModel ?? 'model'}`);
+        addLog(`✓ document understood (served by ${ai.servedModel ?? 'model'}) — summary, takeaways${ai.entities.length ? `, ${ai.entities.length} entities` : ''}`);
+      } else {
+        addLog('⚠ document understanding unavailable — the extracted text and SQL search remain fully usable');
+      }
+    }
+
     const docSnap: ExecutionSnapshot = {
       workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
       status: receipt.verified ? 'completed' : 'failed',
@@ -579,7 +632,10 @@ export default function App() {
         ).catch((e: unknown) => { reasonError = e instanceof Error ? e.message : String(e); return null; });
         const reason = reasoning?.data;
         setTheater({ model: theaterModel, caps: reason?.tools?.length ? reason.tools : caps.map((c) => c.id), reasoning: reason });
-        if (reason?.intent) addLog(`✓ reasoned: ${reason.dataFit.slice(0, 140)}`);
+        if (reason?.intent) {
+          addLog(`✓ reasoned: ${reason.dataFit.slice(0, 140)}`);
+          setLastReasoning({ model: theaterModel, intent: reason.intent, dataFit: reason.dataFit, tools: reason.tools ?? [], sketch: reason.sketch });
+        }
       }
 
       const shape = detectShape(profileTable(rows));
@@ -1556,6 +1612,19 @@ export default function App() {
             <aside className="hidden w-80 shrink-0 xl:block">
               <div className="eagle-card sticky top-2 p-4">
                 <div className="flex items-center justify-between">
+                  {lastReasoning && (
+                    <div className="mb-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
+                      <div className="eagle-label">✦ Reasoning — {lastReasoning.model}</div>
+                      <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{lastReasoning.intent}</div>
+                      <div className="mt-1 text-[11px] text-muted">{lastReasoning.dataFit}</div>
+                      {lastReasoning.sketch && <div className="mt-1 text-[11px] text-ink-2">{lastReasoning.sketch}</div>}
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {lastReasoning.tools.slice(0, 6).map((t) => (
+                          <span key={t} className="eagle-chip !text-[9px]">{t}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="eagle-label">Execution trace</div>
                   <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide' : 'show'}</button>
                 </div>
