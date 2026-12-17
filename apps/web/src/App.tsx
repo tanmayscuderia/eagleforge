@@ -734,7 +734,7 @@ export default function App() {
           const capLines = chosen.map((id) => { const c = registry.get(id)!; return `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`; });
           const profileSummary = `table with ${rows.length} rows; columns: ${columns.join(', ')}`;
           const composeSystem = packetSystemText(packet, chosen);
-          const { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
+          let { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
 
           if (!composition) {
             jobs.fail(jobC, 'model unreachable');
@@ -744,7 +744,20 @@ export default function App() {
             addLog('⚠ model compose unavailable — deterministic base stands (labeled)');
             return;
           }
-          const v = validateComposition(composition, registry);
+          let v = validateComposition(composition, registry);
+          // ── bounded repair round: the model fixes its own validation errors ──
+          if (!v.ok) {
+            addLog('✦ repair round — feeding the exact validation errors back to the model…');
+            setAgentStream((prev) => (prev ? { ...prev, phase: 'repairing' } : prev));
+            const repaired = await modelComposition(objText, capLines, profileSummary, composeSystem + '\n\nREPAIR ROUND — your previous attempt failed validation with these exact errors:\n- ' + v.errors.slice(0, 4).join('\n- ') + '\nReturn the FULL corrected JSON. Fix ONLY these issues; keep everything that passed.');
+            if (repaired.composition) {
+              composition = repaired.composition;
+              servedModel = repaired.servedModel ?? servedModel;
+              modelLatencyMs = (modelLatencyMs ?? 0) + (repaired.modelLatencyMs ?? 0);
+              v = validateComposition(composition, registry);
+              addLog(v.ok ? '✓ repair accepted — the model fixed its own plan' : '⚠ repair still invalid — deterministic fallback');
+            }
+          }
           if (!v.ok) {
             jobs.fail(jobC, 'composition rejected');
             remember(sessionId, 'fallback', `composition rejected: ${v.errors.slice(0, 1).join('; ')}`);
@@ -1968,7 +1981,7 @@ export default function App() {
                   <div className="eagle-settle mt-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
                     <div className="flex items-center gap-2">
                       <span className="inline-block h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--accent)' }} />
-                      <span className="eagle-label">{agentStream.phase === 'thinking' ? 'thinking…' : agentStream.phase === 'composing' ? 'composing…' : 'recomposed ✓'}</span>
+                      <span className="eagle-label">{agentStream.phase === 'thinking' ? 'thinking…' : agentStream.phase === 'composing' ? 'composing…' : agentStream.phase === 'repairing' ? 'repairing…' : 'recomposed ✓'}</span>
                       <span className="text-[10px] text-muted">{agentStream.model}</span>
                     </div>
                     {agentStream.intent && <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{agentStream.intent}</div>}
