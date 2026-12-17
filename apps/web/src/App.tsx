@@ -21,6 +21,7 @@ import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock } from './lib/memory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
 import { jobs, useJobs } from './lib/jobs';
+import { events, useEvents } from './lib/events';
 
 const PSP_URL = '/eagleforge/psp/standalone.js';
 import { profileTable } from '@eagle/capability-registry';
@@ -111,6 +112,9 @@ export default function App() {
   const [agentMessages, setAgentMessages] = useState<Array<{ role: 'you' | 'agent'; text: string }>>([]);
   const [agentInput, setAgentInput] = useState('');
   const jobsList = useJobs();
+  const eventList = useEvents();
+  const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
+  const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
   const buildEpochRef = useRef(0);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
@@ -149,6 +153,11 @@ export default function App() {
   addLogRef.current = addLog;
   const lastNodeOutputs = useRef(new Map<string, unknown>()); // staging only — renderer reads the snapshot
   const revisionRef = useRef(0);
+  /** Live event envelope — reads the kernel store at emit time, never stale. */
+  const evCtx = () => {
+    const s = useEagle.getState();
+    return { workspaceId: s.world.workspaceId, sessionId: s.world.sessionId, inputVersion: s.inputVersion, workspaceRevision: revisionRef.current };
+  };
 
   useMemo(() => {
     registry.registerBuiltins();
@@ -602,6 +611,7 @@ export default function App() {
       const t0 = performance.now();
       buildEpochRef.current += 1;
       const epoch = buildEpochRef.current;
+      events.newCorrelation();
 
       // ════ Stage A — INSTANT deterministic studio (<1s, blocking) ════
       addLog('stage A — instant studio (deterministic kernel)…');
@@ -634,6 +644,7 @@ export default function App() {
       const committedA = await runAndCommit(planA, useEagle.getState().inputs);
       const stageAMs = Math.round(performance.now() - t0);
       jobs.done(jobA, `${stageAMs}ms`);
+      events.emit('workspace.committed', evCtx(), { ms: stageAMs, shape }, 'kernel');
       addLog(`✓ live in ${stageAMs}ms — deterministic base committed`);
       void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800)))(() => {
         void import(/* @vite-ignore */ (PSP_URL as string)).catch(() => undefined); // pre-warm the pivot module
@@ -683,6 +694,7 @@ export default function App() {
             families: dropBrief?.families.map((f) => f.family) ?? [],
             memory: memoryBlock(sessionId, 6),
           });
+          events.emit('dataset.loaded', evCtx(), { rows: rows.length, columns }, 'kernel');
           // the reasoner sees the EagleKit universe: retrieval-picked catalog tools, honestly marked non-executable
           try {
             const catalogEntries = await loadCatalog();
@@ -748,6 +760,7 @@ export default function App() {
             addLog('⚠ model compose unavailable — deterministic base stands (labeled)');
             return;
           }
+          events.emit('model.plan.proposed', evCtx(), { model: servedModel, nodes: composition.plan.nodes.length }, 'kernel');
           let v = validateComposition(composition, registry);
           // ── bounded repair round: the model fixes its own validation errors ──
           if (!v.ok) {
@@ -763,6 +776,7 @@ export default function App() {
             }
           }
           if (!v.ok) {
+            events.emit('model.plan.rejected', evCtx(), { errors: v.errors.slice(0, 3) }, 'kernel');
             jobs.fail(jobC, 'composition rejected');
             remember(sessionId, 'fallback', `composition rejected: ${v.errors.slice(0, 1).join('; ')}`);
             setAgentStream(null);
@@ -1064,6 +1078,7 @@ export default function App() {
   const dispatchWorkspaceAction = useCallback(async (action: WorkspaceAction) => {
     if (action.type === 'input.update') userTouchedRef.current = true;
     const st = useEagle.getState();
+    events.emit('ui.action.invoked', evCtx(), { type: action.type }, 'user');
     switch (action.type) {
       case 'input.update': {
         if (!st.plan) { addLog('⚠ build a workspace first — nothing to update'); return; }
@@ -1841,6 +1856,20 @@ export default function App() {
             <div className="min-w-0 flex-1">
             {workspaceSpec ? (
               <>
+                {/* layout modes — one spec, three presentations; state survives switches (UI-01/02) */}
+                <div className="mb-3 flex items-center gap-2" data-testid="mode-switcher">
+                  <span className="eagle-label">Layout</span>
+                  <div className="flex gap-1">
+                    {(['liquid', 'workstation', 'focus'] as const).map((m) => (
+                      <button
+                        key={m}
+                        onClick={() => setLayoutMode(m)}
+                        title={`${m} layout — same workspace, state preserved`}
+                        className={`eagle-chip capitalize ${layoutMode === m ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
+                      >{m}</button>
+                    ))}
+                  </div>
+                </div>
                 {batchProgress && (
                   <div className="eagle-card mb-3 flex items-center gap-3 px-4 py-2">
                     <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent)]" />
@@ -1968,13 +1997,13 @@ export default function App() {
                       : <span className="text-xs text-muted">vision unavailable for this image</span>)}
                   </div>
                 )}
-                <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} />
+                <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} mode={layoutMode} />
               </>
               ) : (
               <div className="eagle-card eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
               )}
             </div>
-            <aside className="hidden w-80 shrink-0 xl:block">
+            <aside className={layoutMode === 'liquid' ? 'hidden w-80 shrink-0 xl:block' : layoutMode === 'workstation' ? 'w-80 shrink-0' : 'hidden w-80 shrink-0'}>
               <div className="eagle-card sticky top-2 p-4">
                 <div className="flex items-center justify-between">
                   <div className="eagle-label">✦ Agent — copilot</div>
@@ -2021,6 +2050,21 @@ export default function App() {
                         <span className={`shrink-0 ${j.status === 'done' ? 'text-emerald-500' : j.status === 'failed' ? 'text-red-500' : 'animate-pulse text-amber-500'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : '◉'}</span>
                         <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}</span>
                         <span className="shrink-0 text-muted eagle-mono">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : 'running'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="eagle-label">Events</div>
+                  <div className="mt-1.5 space-y-1">
+                    {eventList.length === 0 ? (
+                      <div className="text-[11px] text-muted">no events yet — builds and actions report here</div>
+                    ) : eventList.slice(0, 6).map((e) => (
+                      <div key={e.id} className="eagle-row !px-2 !py-1" title={`${e.type} · corr ${e.correlationId.slice(0, 8)} · inputVersion ${e.inputVersion} · rev ${e.workspaceRevision}`}>
+                        <span className={`shrink-0 ${e.origin === 'user' ? 'text-sky-500' : 'text-emerald-500'}`}>{e.origin === 'user' ? '◇' : '◆'}</span>
+                        <span className="eagle-mono min-w-0 flex-1 truncate text-[11px] text-ink-2">{e.type}</span>
+                        <span className="eagle-mono shrink-0 text-muted">{new Date(e.timestamp).toLocaleTimeString()}</span>
                       </div>
                     ))}
                   </div>

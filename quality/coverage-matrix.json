@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-17T05:21:33.259Z",
-  "commitSha": "2b41a645abf016942fadf4846b9d8f6d8396e312",
+  "generatedAt": "2026-12-17T14:56:56.726Z",
+  "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
   "capabilities": [
     {
       "capabilityId": "eagle.data.import.v1",
@@ -8,12 +8,12 @@
       "registered": true,
       "unitTested": "pass",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "pass",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "2b41a645abf016942fadf4846b9d8f6d8396e312"
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.data.import_table.v1",
@@ -21,12 +21,12 @@
       "registered": true,
       "unitTested": "pass",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "2b41a645abf016942fadf4846b9d8f6d8396e312"
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.document.extract.v1",
@@ -34,7 +34,7 @@
       "registered": true,
       "unitTested": "pass",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
@@ -42,7 +42,7 @@
         "OCR English-only, <=10 pages",
         "EML base64 bodies skipped"
       ],
-      "latestSuccessfulCommit": "2b41a645abf016942fadf4846b9d8f6d8396e312"
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.data.sql.v1",
@@ -50,11 +50,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
-      "securityTested": "not-run",
+      "securityTested": "pass",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.data.compute.v1",
@@ -62,11 +63,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.data.aggregate.v1",
@@ -74,11 +76,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.data.table.create.v1",
@@ -86,11 +89,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.data.tables.list.v1",
@@ -98,11 +102,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "jellykit.audio.trim.v1",
@@ -115,7 +120,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "2b41a645abf016942fadf4846b9d8f6d8396e312"
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "jellykit.audio.analyze.v1",
@@ -123,11 +128,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "eagle.media.video.inspect.v1",
@@ -135,11 +141,12 @@
       "registered": true,
       "unitTested": "not-run",
       "integrationTested": "not-run",
-      "browserTested": "not-run",
+      "browserTested": "pass",
       "persistenceTested": "not-run",
       "securityTested": "not-run",
       "performanceTested": "not-run",
-      "knownLimitations": []
+      "knownLimitations": [],
+      "latestSuccessfulCommit": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09"
     },
     {
       "capabilityId": "jellykit.image.compress.v1",

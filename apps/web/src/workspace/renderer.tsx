@@ -774,29 +774,61 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   perspective: PerspectivePivot,
 };
 
-export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext }> = ({ spec, ctx }) => (
-  <div>
-    <div className="mb-4 flex items-center gap-3">
-      <h2 className="text-lg font-semibold">{spec.title}</h2>
-      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
-        {ctx.badge.label}
-      </span>
-      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
-    </div>
-    <div className="eagle-stagger grid grid-cols-12 gap-3">
-      {spec.components.map((comp) => {
-        const Cmp = REGISTRY[comp.type];
-        const SPAN_CLASS: Record<number, string> = {
-          1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4',
-          5: 'md:col-span-5', 6: 'md:col-span-6', 7: 'md:col-span-7', 8: 'md:col-span-8',
-          9: 'md:col-span-9', 10: 'md:col-span-10', 11: 'md:col-span-11', 12: 'md:col-span-12',
-        };
-        return (
-          <div key={comp.id} className={`col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`}>
-            {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-muted">unknown component: {comp.type}</div>}
+/**
+ * One workspace spec, three presentations (UI-01/02): liquid bento,
+ * workstation (dense pro surface), focus (one primary card + promote rail).
+ * Same REGISTRY, same RenderContext — the renderer reads only committed
+ * snapshots, so switching modes never disturbs kernel state.
+ */
+export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext; mode?: 'liquid' | 'workstation' | 'focus' }> = ({ spec, ctx, mode = 'liquid' }) => {
+  const [focusId, setFocusId] = React.useState<string | null>(null);
+  const SPAN_CLASS: Record<number, string> = {
+    1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4',
+    5: 'md:col-span-5', 6: 'md:col-span-6', 7: 'md:col-span-7', 8: 'md:col-span-8',
+    9: 'md:col-span-9', 10: 'md:col-span-10', 11: 'md:col-span-11', 12: 'md:col-span-12',
+  };
+  const labelOf = (comp: WorkspaceComponent) => String((comp.props as Record<string, unknown>).label ?? comp.id);
+  const renderComp = (comp: WorkspaceComponent, spanClass?: string) => {
+    const Cmp = REGISTRY[comp.type];
+    return (
+      <div key={comp.id} className={spanClass ?? ''}>
+        {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-muted">unknown component: {comp.type}</div>}
+      </div>
+    );
+  };
+  // focus: the hero-prominence card is primary, else the widest span
+  const primary = mode === 'focus'
+    ? spec.components.find((c) => String((c.props as Record<string, unknown>).prominence) === 'hero')
+      ?? [...spec.components].sort((a, b) => (b.span ?? 12) - (a.span ?? 12))[0]
+    : null;
+  const focused = mode === 'focus' ? (spec.components.find((c) => c.id === focusId) ?? primary) : null;
+  return (
+    <div data-mode={mode}>
+      <div className="mb-4 flex items-center gap-3">
+        <h2 className="text-lg font-semibold">{spec.title}</h2>
+        <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
+          {ctx.badge.label}
+        </span>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
+      </div>
+      {focused ? (
+        <>
+          <div className="eagle-stagger">{renderComp(focused)}</div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="eagle-label mr-1">Focus</span>
+            {spec.components.map((c) => (
+              <button key={c.id} onClick={() => setFocusId(c.id)} title={`Focus ${labelOf(c)}`}
+                className={`eagle-chip ${c.id === focused.id ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>
+                {labelOf(c)}
+              </button>
+            ))}
           </div>
-        );
-      })}
+        </>
+      ) : (
+        <div className={`eagle-stagger grid grid-cols-12 ${mode === 'workstation' ? 'gap-2' : 'gap-3'}`}>
+          {spec.components.map((comp) => renderComp(comp, `col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`))}
+        </div>
+      )}
     </div>
-  </div>
-);
+  );
+};

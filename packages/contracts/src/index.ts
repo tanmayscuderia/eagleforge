@@ -400,3 +400,108 @@ export function validateAgainstSchema(value: unknown, schema: Record<string, unk
   }
   return { valid: ok, validator, details };
 }
+
+// ─── DARK EAGLE: typed events, actions, component specs ─────────────────────
+
+export type EagleEventType =
+  | 'file.added'
+  | 'file.profiled'
+  | 'file.extracted'
+  | 'dataset.loaded'
+  | 'dataset.selected'
+  | 'dataset.updated'
+  | 'media.playback.changed'
+  | 'media.segment.selected'
+  | 'voice.transcript.final'
+  | 'screen.capture.accepted'
+  | 'user.intent.submitted'
+  | 'ui.action.invoked'
+  | 'ui.selection.changed'
+  | 'model.plan.proposed'
+  | 'model.plan.rejected'
+  | 'tool.started'
+  | 'tool.completed'
+  | 'tool.failed'
+  | 'job.progress'
+  | 'job.completed'
+  | 'validation.completed'
+  | 'workspace.committed'
+  | 'memory.retrieved'
+  | 'integration.updated'
+  | 'artifact.created';
+
+export type EventOrigin = 'user' | 'kernel' | 'worker' | 'connector';
+
+export interface EagleEvent {
+  id: string;
+  type: EagleEventType;
+  timestamp: string;
+  workspaceId: string;
+  sessionId: string;
+  correlationId: string;
+  inputVersion: number;
+  workspaceRevision: number;
+  origin: EventOrigin;
+  payload?: Record<string, unknown>;
+  parentEventId?: string;
+}
+
+export type ActionType =
+  | 'compute'
+  | 'filter'
+  | 'open-panel'
+  | 'execute-tool'
+  | 'compose-workspace'
+  | 'request-approval'
+  | 'create-artifact';
+
+export interface ActionRequest {
+  actionId: string;
+  workspaceId: string;
+  sourceComponentId?: string;
+  baseRevision: number;
+  actionType: ActionType;
+  arguments: Record<string, unknown>;
+}
+
+export type LayoutRegion = 'main' | 'left' | 'right' | 'bottom';
+export type PreferredSize = 'compact' | 'medium' | 'hero';
+
+export interface ComponentLayoutSpec {
+  region: LayoutRegion;
+  priority: number;
+  minWidth: number;
+  preferredSize: PreferredSize;
+  dockable: boolean;
+  resizable: boolean;
+}
+
+export interface ComponentActionSpec {
+  actionType: ActionType;
+  label: string;
+  args?: Record<string, unknown>;
+}
+
+export interface ComponentVisibility {
+  when: string;
+  operator: 'exists' | 'equals';
+  value?: unknown;
+}
+
+/**
+ * The declarative component contract: the model composes these; the
+ * registry decides which renderer serves them. No arbitrary JS, no unsafe
+ * HTML, no unvalidated expressions.
+ */
+export interface LiquidComponentSpec {
+  id: string;
+  type: string;
+  schemaVersion: string;
+  title: string;
+  layout: ComponentLayoutSpec;
+  props: Record<string, unknown>;
+  bindings: Record<string, { source: 'node' | 'input' | 'literal'; ref?: string; value?: unknown }>;
+  actions: ComponentActionSpec[];
+  visibility?: ComponentVisibility;
+  evidenceRefs?: string[];
+}

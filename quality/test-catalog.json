@@ -181,6 +181,49 @@
         "catalogLive": true,
         "pinUpdatesChip": true
       }
+    },
+    {
+      "id": "UI-01",
+      "title": "UI-01: layout mode switcher renders workstation over the same spec",
+      "priority": "P0",
+      "expected": {
+        "workstationVisible": true,
+        "modePersisted": true
+      }
+    },
+    {
+      "id": "UI-02",
+      "title": "UI-02: workspace state survives liquid → workstation → focus round-trip",
+      "priority": "P0",
+      "expected": {
+        "sliderValuePreserved": true
+      }
+    },
+    {
+      "id": "UI-03",
+      "title": "UI-03: build emits correlated kernel events into the copilot panel",
+      "priority": "P0",
+      "expected": {
+        "workspaceCommittedEvent": true,
+        "datasetLoadedEvent": true
+      }
+    },
+    {
+      "id": "UI-04",
+      "title": "UI-04: slider action emits ui.action.invoked through the one dispatcher",
+      "priority": "P1",
+      "expected": {
+        "actionEventEmitted": true
+      }
+    },
+    {
+      "id": "DAG-03",
+      "title": "DAG-03: late model recompose is superseded by a user edit (epoch guard)",
+      "priority": "P1",
+      "expected": {
+        "superseded": true,
+        "userValueKept": true
+      }
     }
   ],
   "smoke": [
