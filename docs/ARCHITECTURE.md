@@ -1,8 +1,14 @@
-# EagleForge — Architecture (v2)
+# EagleForge — Architecture (v3, liquid)
 
-**One-line principle:** the model never executes anything. It composes typed
-plans and workspace specs; deterministic tools execute locally; independent
-validators verify; every run commits an atomic, authoritative snapshot.
+**One-line principle:** workspaces form like a liquid — stage A commits a
+deterministic studio in ~150-260ms, stage B lets the model recompose it in
+the background. The model never executes anything: it reads a ground-truth
+packet (full tool inventory, aggregate-only data profile, session memory,
+EagleKit catalog), composes typed plans + workspace specs, and a bounded
+repair round fixes its own validation errors. Deterministic tools execute
+locally; independent validators verify; every run commits an atomic
+snapshot. See [TOOL-CALLING.md](TOOL-CALLING.md) and
+[LIQUID-ARCHITECTURE.md](LIQUID-ARCHITECTURE.md).
 
 ## Data flow (v2)
 
@@ -11,7 +17,10 @@ Intent · files · voice · screen        ← untrusted DATA, never instructions
         │
         ▼
 CONTEXT FABRIC (packages/context-fabric)
-  WorldState → context compiler → bounded model request
+  WorldState → ContextPacket v2: full tool inventory (26 executors + 845
+  EagleKit catalog entries, retrieval-picked + honestly marked), aggregate-
+  only data profile (k-anonymity ≥5 rows, zero sample values), session
+  memory, families → bounded model request
         │
         ▼
 INTELLIGENCE ROUTER (packages/intelligence-router → apps/api proxy)
@@ -21,7 +30,7 @@ INTELLIGENCE ROUTER (packages/intelligence-router → apps/api proxy)
         │  validated composition {plan, workspace}
         ▼
 CAPABILITY REGISTRY (packages/capability-registry)
-  16 capabilities · retrieval · schema-checked invocation · format detection
+  26 capabilities · retrieval · schema-checked invocation · format detection
         │
         ▼
 EAGLE DAG (packages/dag-adapter)
@@ -34,8 +43,11 @@ EXECUTION SNAPSHOT (atomic commit)  ← single authoritative state
   CAS-gated on inputVersion: stale runs can never publish
         │
         ▼
-WORKSPACE RENDERER (apps/web) — 21 components bound to committed outputs
-        │  trust rings · hero metrics · delta chips (dynamic UI)
+WORKSPACE RENDERER (apps/web) — 27 components bound to committed outputs
+        │  trust rings · serif stattile hero (delta + sparkline) · pivot
+        │  (Eagle perspective module) · heatmap/timeline/progress/quote
+        │  · agent copilot panel: reasoning stream + memory + area-aware
+        │  chat + jobs queue (every pipeline reports live status)
         │
         ▼
 RECEIPT — executionVerified ⊕ businessVerification ⊕ per-node validation

@@ -18,10 +18,21 @@
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
 
-**Software that adapts to you — and proves it.** A real-time, context-aware,
-executable AI workspace: open-weight Fireworks models compose typed plans,
-deterministic tools execute locally in your browser, independent validators
-verify every number — and sessions persist on your device.
+**Software that forms like a liquid — and proves it.** Drop anything (28
+formats): a deterministic studio lands in ~150–260 ms, then the model — if
+you connected one — reasons about your data and recomposes the workspace
+live. An agent copilot panel streams its thinking, remembers what happened,
+and takes your chat. 26 executable tools + an 845-tool catalog it designs
+with; every number kernel-verified with receipts. Works fully offline.
+
+- **Liquid two-stage build** — instant deterministic base, background model
+  recompose, supersede-guarded ([architecture](docs/LIQUID-ARCHITECTURE.md))
+- **How the LLM gets tools + context** — the packet, the compose contract,
+  where it connects ([tool calling](docs/TOOL-CALLING.md))
+- **Agent copilot panel** — reasoning stream, memory, area-aware chat, live jobs
+- **Perspective pivot** — the Eagle module's verified standalone, beside the
+  analysis, for every spreadsheet
+- **EagleKit catalog** — 845 in-browser tools the reasoner designs with
 
 Built on the pre-existing Eagle ecosystem (Eagle engine, Mortar, EagleKit,
 Perspective) — see [PRIOR_WORK.md](PRIOR_WORK.md).

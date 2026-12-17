@@ -10,6 +10,21 @@ the semantic work; deterministic tools do the executable work.
 | GLM 5.3 Flash (`glm-5p3-flash`) | fast classification, tool selection, progress streaming |
 | DeepSeek V4.1 Flash (`deepseek-v4p1-flash-1214`) | main orchestration, UI composition, SQL, repair |
 | GLM 5.3 (`glm-5p3`) / Nexus `auto` | complex planning + escalated reasoning |
+
+## The two-phase liquid compose (v2)
+
+Stage B runs two calls when a model is reachable and no model is pinned:
+
+1. **Reason** — flash lane, ~400 tokens, JSON: intent / data-fit / tool
+   selection / sketch. Streamed live into the agent panel. Pinned models
+   skip this (your choice already decided).
+2. **Compose** — the full packet system message + ONLY the selected
+   tools' schemas. On validation failure, ONE bounded repair round feeds
+   the exact errors back to the model.
+
+Throttle behavior: one 16s keyed backoff on 429; keyless builds fail fast
+into the labeled deterministic path; pins skip the reason phase (your
+quota, your call).
 | Kimi K3.1 Pro | justified difficult fallback |
 | Open-weight Whisper | speech recognition (Lens, in flight) |
 | Local OCR / embeddings | extraction + optional semantic retrieval |
