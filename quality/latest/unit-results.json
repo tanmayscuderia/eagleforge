@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+  "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
   "suites": [
     {
       "file": "apps/web/src/componentDocs.test.ts",
@@ -74,7 +74,7 @@
       "actual": {
         "file": "apps/web/src/componentDocs.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.133958000000007,
       "modelCalls": 0,
@@ -94,7 +94,7 @@
       "actual": {
         "file": "apps/web/src/componentDocs.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.9711250000000007,
       "modelCalls": 0,
@@ -114,7 +114,7 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.9774999999999636,
       "modelCalls": 0,
@@ -134,7 +134,7 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3844579999999951,
       "modelCalls": 0,
@@ -154,7 +154,7 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.069833000000017,
       "modelCalls": 0,
@@ -174,7 +174,7 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 20.574499999999944,
       "modelCalls": 0,
@@ -194,7 +194,7 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.15724999999997635,
       "modelCalls": 0,
@@ -214,7 +214,7 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.10170800000003055,
       "modelCalls": 0,
@@ -234,7 +234,7 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.11462500000004638,
       "modelCalls": 0,
@@ -254,7 +254,7 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.08304099999998016,
       "modelCalls": 0,
@@ -274,7 +274,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 4.404124999999908,
       "modelCalls": 0,
@@ -294,7 +294,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.4389579999999569,
       "modelCalls": 0,
@@ -314,7 +314,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 3.847458000000074,
       "modelCalls": 0,
@@ -334,7 +334,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.8079169999999749,
       "modelCalls": 0,
@@ -354,7 +354,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 3.4831249999999727,
       "modelCalls": 0,
@@ -374,7 +374,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 121.59575000000007,
       "modelCalls": 0,
@@ -394,7 +394,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3869999999999436,
       "modelCalls": 0,
@@ -414,7 +414,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.09670799999992141,
       "modelCalls": 0,
@@ -434,7 +434,7 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.44524999999998727,
       "modelCalls": 0,
@@ -454,7 +454,7 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.2131250000000193,
       "modelCalls": 0,
@@ -474,7 +474,7 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.17420799999999304,
       "modelCalls": 0,
@@ -494,7 +494,7 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.07654199999998923,
       "modelCalls": 0,
@@ -514,7 +514,7 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.157291999999984,
       "modelCalls": 0,
@@ -534,7 +534,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 3.744957999999997,
       "modelCalls": 0,
@@ -554,7 +554,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.282457999999906,
       "modelCalls": 0,
@@ -574,7 +574,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.7345830000000433,
       "modelCalls": 0,
@@ -594,7 +594,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.2105830000000424,
       "modelCalls": 0,
@@ -614,7 +614,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 10.819083000000091,
       "modelCalls": 0,
@@ -634,7 +634,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 4.298874999999953,
       "modelCalls": 0,
@@ -654,7 +654,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 61.59883400000001,
       "modelCalls": 0,
@@ -674,7 +674,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 48.629792000000066,
       "modelCalls": 0,
@@ -694,7 +694,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 35.009667000000036,
       "modelCalls": 0,
@@ -714,7 +714,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 8.288416999999981,
       "modelCalls": 0,
@@ -734,7 +734,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1919.6039580000001,
       "modelCalls": 0,
@@ -754,7 +754,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 33.2690419999999,
       "modelCalls": 0,
@@ -774,7 +774,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 3.7312080000001515,
       "modelCalls": 0,
@@ -794,7 +794,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.648457999999664,
       "modelCalls": 0,
@@ -814,7 +814,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.15433400000029,
       "modelCalls": 0,
@@ -834,7 +834,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.9542920000003505,
       "modelCalls": 0,
@@ -854,7 +854,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 3.470082999999704,
       "modelCalls": 0,
@@ -874,7 +874,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.5052080000000387,
       "modelCalls": 0,
@@ -894,7 +894,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.09345899999971152,
       "modelCalls": 0,
@@ -914,7 +914,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.1198340000000826,
       "modelCalls": 0,
@@ -934,7 +934,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.07020799999963856,
       "modelCalls": 0,
@@ -954,7 +954,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.7709159999999429,
       "modelCalls": 0,
@@ -974,7 +974,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3296669999999722,
       "modelCalls": 0,
@@ -994,7 +994,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.19125000000030923,
       "modelCalls": 0,
@@ -1014,7 +1014,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.10324999999966167,
       "modelCalls": 0,
@@ -1034,7 +1034,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.07837500000005093,
       "modelCalls": 0,
@@ -1054,7 +1054,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.7960840000000644,
       "modelCalls": 0,
@@ -1074,7 +1074,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.9702920000000859,
       "modelCalls": 0,
@@ -1094,7 +1094,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.149084000000016,
       "modelCalls": 0,
@@ -1114,7 +1114,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.6488329999999678,
       "modelCalls": 0,
@@ -1134,7 +1134,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.1100000000000136,
       "modelCalls": 0,
@@ -1154,7 +1154,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.9996249999999236,
       "modelCalls": 0,
@@ -1174,7 +1174,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.12879199999997581,
       "modelCalls": 0,
@@ -1194,7 +1194,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 42.763374999999996,
       "modelCalls": 0,
@@ -1214,7 +1214,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 142.83345900000006,
       "modelCalls": 0,
@@ -1234,7 +1234,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 40.812832999999955,
       "modelCalls": 0,
@@ -1254,7 +1254,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.7330839999999625,
       "modelCalls": 0,
@@ -1274,7 +1274,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.7761659999999893,
       "modelCalls": 0,
@@ -1294,7 +1294,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.1109169999999722,
       "modelCalls": 0,
@@ -1314,7 +1314,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.40999999999996817,
       "modelCalls": 0,
@@ -1334,7 +1334,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.23120800000003783,
       "modelCalls": 0,
@@ -1354,7 +1354,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3567920000000413,
       "modelCalls": 0,
@@ -1374,7 +1374,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.43641700000000583,
       "modelCalls": 0,
@@ -1394,7 +1394,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3999579999999696,
       "modelCalls": 0,
@@ -1414,7 +1414,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.0991669999999658,
       "modelCalls": 0,
@@ -1434,7 +1434,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.8958749999999327,
       "modelCalls": 0,
@@ -1454,7 +1454,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 6.198167000000012,
       "modelCalls": 0,
@@ -1474,7 +1474,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.11054100000001199,
       "modelCalls": 0,
@@ -1494,7 +1494,7 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 92.15491700000007,
       "modelCalls": 0,
@@ -1514,7 +1514,7 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.0607909999999947,
       "modelCalls": 0,
@@ -1534,7 +1534,7 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.22133400000001302,
       "modelCalls": 0,
@@ -1554,7 +1554,7 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.7148750000000064,
       "modelCalls": 0,
@@ -1574,7 +1574,7 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.24279100000001108,
       "modelCalls": 0,
@@ -1594,7 +1594,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 4.566291999999976,
       "modelCalls": 0,
@@ -1614,7 +1614,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 1.0449169999999413,
       "modelCalls": 0,
@@ -1634,7 +1634,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.8885840000000371,
       "modelCalls": 0,
@@ -1654,7 +1654,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.29254200000002584,
       "modelCalls": 0,
@@ -1674,7 +1674,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.4108330000000251,
       "modelCalls": 0,
@@ -1694,7 +1694,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.15808300000003328,
       "modelCalls": 0,
@@ -1714,7 +1714,7 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.1956670000000713,
       "modelCalls": 0,
@@ -1734,7 +1734,7 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.920125000000013,
       "modelCalls": 0,
@@ -1754,7 +1754,7 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.6621670000000108,
       "modelCalls": 0,
@@ -1774,7 +1774,7 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.26404099999999175,
       "modelCalls": 0,
@@ -1794,7 +1794,7 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.05766700000000924,
       "modelCalls": 0,
@@ -1814,7 +1814,7 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 2.9329589999999826,
       "modelCalls": 0,
@@ -1834,7 +1834,7 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3359580000000051,
       "modelCalls": 0,
@@ -1854,7 +1854,7 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.19258300000001327,
       "modelCalls": 0,
@@ -1874,7 +1874,7 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.4702079999999853,
       "modelCalls": 0,
@@ -1894,7 +1894,7 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3885829999999828,
       "modelCalls": 0,
@@ -1914,7 +1914,7 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.2533329999999978,
       "modelCalls": 0,
@@ -1934,7 +1934,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.8564170000000786,
       "modelCalls": 0,
@@ -1954,7 +1954,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.4024579999999105,
       "modelCalls": 0,
@@ -1974,7 +1974,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.3690840000000435,
       "modelCalls": 0,
@@ -1994,7 +1994,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.16437500000006366,
       "modelCalls": 0,
@@ -2014,7 +2014,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.8167079999999487,
       "modelCalls": 0,
@@ -2034,7 +2034,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.12258400000007441,
       "modelCalls": 0,
@@ -2054,7 +2054,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.09929199999999128,
       "modelCalls": 0,
@@ -2074,7 +2074,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.05670799999995779,
       "modelCalls": 0,
@@ -2094,7 +2094,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.04783399999996618,
       "modelCalls": 0,
@@ -2114,7 +2114,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.053458999999975276,
       "modelCalls": 0,
@@ -2134,7 +2134,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.03704199999992852,
       "modelCalls": 0,
@@ -2154,7 +2154,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.04283300000008694,
       "modelCalls": 0,
@@ -2174,7 +2174,7 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "a16e6027ecd407e7cad6ebb6c968a81264d5a5c3",
+      "commitSha": "f962136f8e4b22f2daa3757505a78f8c524459e4",
       "environment": "node",
       "durationMs": 0.269457999999986,
       "modelCalls": 0,
