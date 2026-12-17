@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** 780c9ee4bc1b8a220e7067a16bcb6e9c2b308758
-- **Deployed commit:** 780c9ee4bc1b8a220e7067a16bcb6e9c2b308758
-- **Generated:** 2026-12-17T16:34:37.529Z
+- **Tested commit:** add613ff1dc832332f4eada9a466d025e1a0f275
+- **Deployed commit:** 780c9ee4bc1b8a220e7067a16bcb6e9c2b308758 ⚠️ MISMATCH
+- **Generated:** 2026-12-17T16:51:56.998Z
 - **Overall:** ✅ pass
 
 | Suite | Passed | Failed | Skipped/Blocked |

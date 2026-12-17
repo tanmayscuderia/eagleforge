@@ -6,14 +6,14 @@
 | | |
 |---|---|
 | Automated tests | **104 unit · 47 browser** (fail: 0) |
-| Tested commit | 780c9ee · deployed 780c9ee ✅ |
+| Tested commit | add613f · deployed 780c9ee ⚠️ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-17T16:34:37.529Z |
+| Generated | 2026-12-17T16:51:56.998Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->

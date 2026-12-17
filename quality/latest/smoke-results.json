@@ -17,7 +17,7 @@
         "deployed": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
         "tested": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758"
       },
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -32,7 +32,7 @@
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -52,7 +52,7 @@
         "heroSeen": true
       },
       "durationMs": 433,
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -67,7 +67,7 @@
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -85,7 +85,7 @@
       "actual": {
         "pill": "✦ AI · off — add a key"
       },
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -104,7 +104,7 @@
         "ms": 291
       },
       "durationMs": 291,
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -126,7 +126,7 @@
           true
         ]
       },
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -141,7 +141,7 @@
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     },
     {
@@ -161,7 +161,7 @@
         "budgetMs": 1000
       },
       "durationMs": 8,
-      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+      "commitSha": "add613ff1dc832332f4eada9a466d025e1a0f275",
       "environment": "live-deployment"
     }
   ]
