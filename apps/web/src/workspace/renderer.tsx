@@ -706,7 +706,7 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   const [failReason, setFailReason] = React.useState('');
   React.useEffect(() => {
     let cancelled = false;
-    const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 25s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 25_000);
+    const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 45s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 25_000);
     const timer = window.setTimeout(() => { void boot(); }, 400); // debounce rapid dataset switches
     async function boot() {
       if (cancelled) return;

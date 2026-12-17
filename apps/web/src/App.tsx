@@ -164,7 +164,11 @@ export default function App() {
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
-    void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1200)))(() => warmDuckDB());
+    void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800)))(() => {
+      warmDuckDB();
+      void loadCatalog();
+      void import(/* @vite-ignore */ (PSP_URL as string)).catch(() => undefined); // pre-warm the pivot module at boot
+    });
   useEffect(() => {
     void (async () => {
       const keys = await loadProviderKeys();
