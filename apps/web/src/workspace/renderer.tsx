@@ -671,20 +671,23 @@ const MediaList: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 
 
 /** perspective — FINOS Perspective WASM pivot: drag dimensions over the real rows. Local, lazy, honest fallback. */
+const PSP_URL = '/eagleforge/psp/standalone.js';
 let pspBooted: Promise<boolean> | null = null;
 let activeViewerHost: HTMLElement | null = null;
 let pspBootFail = "";
+let pspViewer: { dispose?(): void } | null = null;
+let pspModule: { createStandaloneViewer(o: { host: HTMLElement; rows: unknown; config?: Record<string, unknown>; name?: string }): Promise<{ viewer: unknown; dispose(): void }> } | null = null;
+
+/** Load the Eagle perspective module's standalone build — static files, wasm via relative URLs, zero bundler rewriting. */
 async function ensurePerspective(): Promise<boolean> {
   if (!pspBooted) {
     pspBooted = (async () => {
       try {
-        await import('@finos/perspective-viewer/dist/cdn/perspective-viewer.js' as string);
-        await import('@finos/perspective-viewer-datagrid/dist/cdn/perspective-viewer-datagrid.js' as string);
-        await customElements.whenDefined('perspective-viewer');
-        return true;
+        pspModule = (await import(/* @vite-ignore */ (PSP_URL as string))) as typeof pspModule;
+        return !!pspModule?.createStandaloneViewer;
       } catch (e) {
         pspBootFail = String(e).slice(0, 140);
-        console.warn('[psp] boot failed:', pspBootFail);
+        console.warn('[psp] standalone load failed:', pspBootFail);
         return false;
       }
     })();
@@ -704,37 +707,21 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   React.useEffect(() => {
     let cancelled = false;
     const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 25s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 25_000);
-    const timer = window.setTimeout(() => { void boot(); }, 600); // debounce rapid dataset switches
+    const timer = window.setTimeout(() => { void boot(); }, 400); // debounce rapid dataset switches
     async function boot() {
       if (cancelled) return;
       if (!data.length) return; // rows arrive when the node completes — stay loading
       setState('loading');
       // one wasm viewer alive at a time — concurrent workers crash the tab
-      if (activeViewerHost && activeViewerHost !== hostRef.current) activeViewerHost.innerHTML = '';
+      if (activeViewerHost && activeViewerHost !== hostRef.current) { activeViewerHost.innerHTML = ''; pspViewer?.dispose?.(); pspViewer = null; }
       activeViewerHost = hostRef.current;
       const ok = await ensurePerspective();
-      if (cancelled || !ok || !hostRef.current) { if (!cancelled) setState('fallback'); return; }
+      if (cancelled || !ok || !hostRef.current || !pspModule) { if (!cancelled) { setFailReason(pspBootFail || 'standalone module unavailable'); setState('fallback'); } return; }
       try {
-        const el = document.createElement('perspective-viewer');
-        el.setAttribute('row-pivots', JSON.stringify(row ? [row] : []));
-        if (value) el.setAttribute('aggregates', JSON.stringify({ [value]: agg === 'count' ? 'count' : agg }));
-        el.setAttribute('selectable', 'true');
-        el.style.width = '100%';
-        el.style.height = '100%';
-        const host = hostRef.current;
-        host.innerHTML = '';
-        host.appendChild(el);
-        const cols = data.length ? Object.keys(data[0]) : [];
-        const csvRows = [cols.join(',')];
-        for (const r of data.slice(0, 5000)) csvRows.push(cols.map((c) => { const v = (r as Record<string, unknown>)[c]; const sv = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(sv) ? '"' + sv.replace(/"/g, '""') + '"' : sv; }).join(','));
-        const { default: perspective } = await import('@finos/perspective');
-        const clientWasm = (await import('@finos/perspective/dist/wasm/perspective-js.wasm?url')).default;
-        const serverWasm = (await import('@finos/perspective/dist/wasm/perspective-server.wasm?url')).default;
-        await (perspective as unknown as { init_client(f: Promise<Response>): Promise<void> }).init_client(fetch(clientWasm));
-        await (perspective as unknown as { init_server(f: Promise<Response>): Promise<void> }).init_server(fetch(serverWasm));
-        const worker = await (perspective as unknown as { worker(): Promise<{ table(d: unknown): Promise<unknown> }> }).worker();
-        const table = await worker.table(csvRows.join('\n'));
-        await (el as unknown as { load(d: unknown): Promise<void> }).load(table);
+        // the standalone defaults its upsert index to `id` — seed a stable one
+        const rowsWithId = data.map((r, i) => ({ id: `${i + 1}`, ...(r as Record<string, unknown>) }));
+        const built = await pspModule.createStandaloneViewer({ host: hostRef.current, rows: rowsWithId, name: `pivot-${Date.now()}` });
+        pspViewer = built;
         if (!cancelled) { window.clearTimeout(watchdog); setState('live'); }
       } catch (e) {
         const reason = String(e).slice(0, 140);
@@ -748,7 +735,7 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Pivot')} prominence={comp.props.prominence as string}>
       {state === 'fallback' ? (
-        <div className="text-xs text-muted">Perspective viewer didn't boot here — {failReason || pspBootFail || 'cold load too slow'} — the breakdown table carries the same data.</div>
+        <div className="text-xs text-muted">Perspective couldn't boot here — {failReason || pspBootFail || 'cold load too slow'} — the breakdown table carries the same data.</div>
       ) : (
         <div ref={hostRef} className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }} />
       )}
