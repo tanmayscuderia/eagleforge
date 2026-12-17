@@ -87,6 +87,8 @@ export interface ToolLine {
   description: string;
   inputs: string;
   remote: boolean;
+  /** catalog-only: visible to the reasoner, NOT executable in this build */
+  catalogOnly?: boolean;
 }
 
 export interface DataProfile {

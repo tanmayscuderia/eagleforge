@@ -19,6 +19,10 @@ import { ModelAccessHub } from './components/ModelAccessHub';
 import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock } from './lib/memory';
+import { loadCatalog, retrieveCatalog } from './lib/catalog';
+import { jobs, useJobs } from './lib/jobs';
+
+const PSP_URL = '/eagleforge/psp/standalone.js';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
@@ -106,6 +110,7 @@ export default function App() {
   const [agentStream, setAgentStream] = useState<{ phase: string; model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [agentMessages, setAgentMessages] = useState<Array<{ role: 'you' | 'agent'; text: string }>>([]);
   const [agentInput, setAgentInput] = useState('');
+  const jobsList = useJobs();
   const buildEpochRef = useRef(0);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
@@ -433,6 +438,7 @@ export default function App() {
         sketch: 'Extract locally → model reads a bounded excerpt → summary, takeaways, entities land in the studio.',
       });
       addLog('✦ the model is reading a bounded excerpt of the document…');
+      const jobDoc = jobs.begin('Understand document', 'model');
       const ai = await understandDocument({
         name: file.name,
         pages: docPages,
@@ -454,6 +460,7 @@ export default function App() {
             ],
           });
         }
+        jobs.done(jobDoc, `${ai.servedModel ?? 'unknown'} · ${ai.modelLatencyMs ?? '?'}ms`);
         lastModelCall.current = [{ purpose: 'doc_understand', model: ai.servedModel ?? 'unknown', latencyMs: ai.modelLatencyMs }];
         setLastReasoning({
           model: ai.servedModel ?? 'model',
@@ -465,6 +472,7 @@ export default function App() {
         remember(useEagle.getState().world.sessionId, 'compose', `understood ${file.name} — summary + ${ai.takeaways.length} takeaways via ${ai.servedModel ?? 'model'}`);
         addLog(`✓ document understood (served by ${ai.servedModel ?? 'model'}) — summary, takeaways${ai.entities.length ? `, ${ai.entities.length} entities` : ''}`);
       } else {
+        jobs.fail(jobDoc, 'understanding unavailable');
         addLog('⚠ document understanding unavailable — the extracted text and SQL search remain fully usable');
       }
     }
@@ -593,6 +601,7 @@ export default function App() {
 
       // ════ Stage A — INSTANT deterministic studio (<1s, blocking) ════
       addLog('stage A — instant studio (deterministic kernel)…');
+      const jobA = jobs.begin('Stage A — deterministic commit', 'kernel');
       revisionRef.current += 1;
       let planA: ExecutionPlan;
       let specA: WorkspaceSpec;
@@ -620,9 +629,10 @@ export default function App() {
       setArea('canvas');
       const committedA = await runAndCommit(planA, useEagle.getState().inputs);
       const stageAMs = Math.round(performance.now() - t0);
+      jobs.done(jobA, `${stageAMs}ms`);
       addLog(`✓ live in ${stageAMs}ms — deterministic base committed`);
       void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800)))(() => {
-        void import('@finos/perspective-viewer').catch(() => undefined); // pre-warm the pivot wasm
+        void import(/* @vite-ignore */ (PSP_URL as string)).catch(() => undefined); // pre-warm the pivot module
       });
 
       // ════ Stage B — the model recomposes in the background (async) ════
@@ -669,6 +679,15 @@ export default function App() {
             families: dropBrief?.families.map((f) => f.family) ?? [],
             memory: memoryBlock(sessionId, 6),
           });
+          // the reasoner sees the EagleKit universe: retrieval-picked catalog tools, honestly marked non-executable
+          try {
+            const catalogEntries = await loadCatalog();
+            const matches = retrieveCatalog(objText, catalogEntries, 8);
+            if (matches.length) {
+              packet.tools = [...packet.tools, ...matches.map((e: { id: string; title: string; description: string }) => ({ id: e.id, description: `${e.title} — ${e.description}`, inputs: '', remote: false, catalogOnly: true }))];
+              addLog(`catalog: ${matches.length} EagleKit tools matched the objective (${catalogEntries.length} available)`);
+            }
+          } catch { /* catalog is additive — never block a build */ }
 
           const { routed } = await import('@eagle/intelligence-router');
           const theaterModel = routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model');
@@ -678,6 +697,7 @@ export default function App() {
           let reasonError: string | undefined;
           if (!routerConfig.modelOverride) {
             addLog('stage B — the reasoner is thinking…');
+            const jobR = jobs.begin('Reason — flash lane', 'model');
             setAgentStream({ phase: 'thinking', model: theaterModel, intent: '', dataFit: '', tools: [], sketch: '' });
             const reasoning = await routed<{ intent: string; dataFit: string; tools: string[]; sketch: string }>(
               { ...routerConfig, modelOverride: undefined },
@@ -689,6 +709,7 @@ export default function App() {
               { jsonSchemaHint: true, purpose: 'reason', signal: AbortSignal.timeout(30_000) },
             ).catch((e: unknown) => { reasonError = e instanceof Error ? e.message : String(e); return null; });
             reason = reasoning?.data;
+            if (!reason) jobs.fail(jobR, reasonError ?? 'no response');
             if (reason?.intent) {
               addLog(`✓ reasoned: ${reason.dataFit.slice(0, 140)}`);
               setLastReasoning({ model: theaterModel, intent: reason.intent, dataFit: reason.dataFit, tools: reason.tools ?? [], sketch: reason.sketch });
@@ -706,6 +727,7 @@ export default function App() {
 
           // phase 2 — compose with ONLY the selected tools' schemas
           addLog('stage B — composing with selected tools…');
+          const jobC = jobs.begin(`Compose — ${theaterModel}`, 'model');
           setAgentStream((prev) => ({ ...(prev ?? { phase: 'composing', model: theaterModel, intent: reason?.intent ?? '', dataFit: reason?.dataFit ?? '', tools: reason?.tools ?? [], sketch: reason?.sketch ?? '' }), phase: 'composing' }));
           const selectedIds = ((canReason && !routerConfig.modelOverride ? reason?.tools : undefined) ?? []).filter((t: string) => registry.get(t));
           const chosen = selectedIds.length >= 3 ? selectedIds : caps.map((c) => c.id);
@@ -715,6 +737,7 @@ export default function App() {
           const { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
 
           if (!composition) {
+            jobs.fail(jobC, 'model unreachable');
             setModelStatus('unavailable');
             remember(sessionId, 'fallback', `model unreachable — deterministic base stands`);
             setAgentStream(null);
@@ -723,6 +746,7 @@ export default function App() {
           }
           const v = validateComposition(composition, registry);
           if (!v.ok) {
+            jobs.fail(jobC, 'composition rejected');
             remember(sessionId, 'fallback', `composition rejected: ${v.errors.slice(0, 1).join('; ')}`);
             setAgentStream(null);
             addLog(`⚠ model composition rejected (${v.errors.slice(0, 2).join('; ')}) — deterministic base stands`);
@@ -742,6 +766,7 @@ export default function App() {
           setModelStatus('available');
           lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
           remember(sessionId, 'compose', `${objText} → recomposed by ${servedModel}`);
+          jobs.done(jobC, `${servedModel} · ${modelLatencyMs ?? '?'}ms`);
           addLog(`✓ recomposed by ${servedModel} (${composition.plan.nodes.length} nodes) — swapping in…`);
           setPlan(planB);
           setInputs({ ...pricingInputs(rows, planB), totalRows: rows.length });
@@ -771,6 +796,7 @@ export default function App() {
   /** Local WebAudio DSP — energy windows, speech ratio, ZCR pitch estimate. Honest, estimated, nothing uploaded. */
   const runVoiceProfile = useCallback(async (file: File) => {
     setMediaBusy('voice profile (local DSP)');
+    const jobVp = jobs.begin('Voice profile — local DSP', 'audio');
     try {
       const buf = await file.arrayBuffer();
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -800,8 +826,10 @@ export default function App() {
         { id: 'voice-energy', type: 'barchart', span: 5, props: { label: 'Energy by second (RMS)', labelKey: 'category', valueKey: 'rms' }, bindings: { value: { source: 'literal', value: rms.slice(0, 24).map((r, i) => ({ category: `${i}s`, rms: Math.round(r * 1000) / 1000 })) } } },
       ]);
       remember(useEagle.getState().world.sessionId, 'compose', `voice profile on ${file.name} — local DSP`);
+      jobs.done(jobVp);
       addLog('✓ voice profile computed locally — WebAudio DSP, nothing uploaded');
     } catch (e) {
+      jobs.fail(jobVp, (e as Error).message);
       addLog(`⚠ voice profile failed: ${(e as Error).message}`);
     } finally {
       setMediaBusy(null);
@@ -811,6 +839,7 @@ export default function App() {
   /** Loudness/energy bars per second. */
   const runLoudness = useCallback(async (file: File) => {
     setMediaBusy('loudness profile');
+    const jobL = jobs.begin('Loudness profile', 'audio');
     try {
       const buf = await file.arrayBuffer();
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -828,8 +857,10 @@ export default function App() {
       actx.close();
       appendSpecCards([{ id: 'loudness', type: 'barchart', span: 12, props: { label: 'Loudness per second', labelKey: 'category', valueKey: 'rms' }, bindings: { value: { source: 'literal', value: segs } } }]);
       remember(useEagle.getState().world.sessionId, 'compose', `loudness profile on ${file.name}`);
+      jobs.done(jobL);
       addLog('✓ loudness profile computed locally');
     } catch (e) {
+      jobs.fail(jobL, (e as Error).message);
       addLog(`⚠ loudness profile failed: ${(e as Error).message}`);
     } finally {
       setMediaBusy(null);
@@ -859,12 +890,15 @@ export default function App() {
   /** Contact sheet — frame thumbnails, fully local. */
   const runContactSheet = useCallback(async (file: File) => {
     setMediaBusy('contact sheet');
+    const jobCs = jobs.begin('Contact sheet — frame sampling', 'video');
     try {
       const frames = await sampleFrames(file, 6);
       appendSpecCards([{ id: 'contact', type: 'medialist', span: 12, props: { label: 'Contact sheet — sampled frames', items: frames.map((src, i) => ({ label: `frame ${i + 1}`, src, detail: `t+${Math.round(((i + 0.5) / frames.length) * 100)}%` })) }, bindings: {} }]);
       remember(useEagle.getState().world.sessionId, 'compose', `contact sheet on ${file.name} — 6 frames local`);
+      jobs.done(jobCs);
       addLog('✓ contact sheet sampled locally — canvas, nothing uploaded');
     } catch (e) {
+      jobs.fail(jobCs, (e as Error).message);
       addLog(`⚠ contact sheet failed: ${(e as Error).message}`);
     } finally {
       setMediaBusy(null);
@@ -874,6 +908,7 @@ export default function App() {
   /** Describe key frames — vision model over sampled stills. */
   const runDescribeFrames = useCallback(async (file: File) => {
     setMediaBusy('describing key frames (vision)');
+    const jobDf = jobs.begin('Describe key frames', 'vision');
     try {
       const frames = await sampleFrames(file, 2);
       const { describeImage } = await import('./lib/workflows');
@@ -887,12 +922,15 @@ export default function App() {
       if (bullets.length) {
         appendSpecCards([{ id: 'ai-frames', type: 'quote', span: 12, props: { label: '✦ AI frame read', text: bullets.join(' · '), attribution: served ? `vision by ${served}` : 'vision' }, bindings: {} }]);
         remember(useEagle.getState().world.sessionId, 'vision', `key frames of ${file.name} described via ${served ?? 'model'}`);
+        jobs.done(jobDf, served ?? undefined);
         addLog(`✓ key frames described (served by ${served ?? 'model'})`);
       } else {
+        jobs.fail(jobDf, 'vision unavailable');
         addLog('⚠ vision unavailable — the contact sheet remains fully local');
         appendSpecCards([{ id: 'contact', type: 'medialist', span: 12, props: { label: 'Contact sheet — sampled frames', items: frames.map((src, i) => ({ label: `frame ${i + 1}`, src })) }, bindings: {} }]);
       }
     } catch (e) {
+      jobs.fail(jobDf, (e as Error).message);
       addLog(`⚠ frame describe failed: ${(e as Error).message}`);
     } finally {
       setMediaBusy(null);
@@ -902,6 +940,7 @@ export default function App() {
   /** Table suggestion chips — real SQL on the local engine, results as cards. */
   const runTableSuggestion = useCallback(async (label: string, tc: { csvText: string; groupBy: string; valueColumn: string }) => {
     setMediaBusy(label);
+    const jobS = jobs.begin(label, 'sql');
     try {
       let sql = '';
       let title = label;
@@ -915,8 +954,10 @@ export default function App() {
         : [{ id: `sugg-${Date.now()}`, type: 'barchart', span: 12, props: { label: title, labelKey: 'category', valueKey: 'value' }, bindings: { value: { source: 'literal', value: rows } } }];
       appendSpecCards(cards);
       remember(useEagle.getState().world.sessionId, 'compose', `${label} — local SQL`);
+      jobs.done(jobS, `${rows.length} rows`);
       addLog(`✓ ${label.toLowerCase()} — computed on the local DuckDB engine`);
     } catch (e) {
+      jobs.fail(jobS, (e as Error).message);
       addLog(`⚠ suggestion failed: ${(e as Error).message}`);
     } finally {
       setMediaBusy(null);
@@ -1952,6 +1993,21 @@ export default function App() {
                     </div>
                   </div>
                 ) : null}
+
+                <div className="mt-3">
+                  <div className="eagle-label">Jobs</div>
+                  <div className="mt-1.5 space-y-1">
+                    {jobsList.length === 0 ? (
+                      <div className="text-[11px] text-muted">nothing running — every pipeline reports here</div>
+                    ) : jobsList.slice(0, 5).map((j) => (
+                      <div key={j.id} className="eagle-row !px-2 !py-1">
+                        <span className={`shrink-0 ${j.status === 'done' ? 'text-emerald-500' : j.status === 'failed' ? 'text-red-500' : 'animate-pulse text-amber-500'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : '◉'}</span>
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}</span>
+                        <span className="shrink-0 text-muted eagle-mono">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : 'running'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
                 <div className="mt-3">
                   <div className="eagle-label">Memory — this session</div>
