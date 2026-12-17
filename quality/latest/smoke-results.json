@@ -7,17 +7,17 @@
       "title": "deployment version.json matches tested commit",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T14:59:57.301Z",
-      "completedAt": "2026-12-17T14:59:57.302Z",
+      "startedAt": "2026-12-17T16:31:33.776Z",
+      "completedAt": "2026-12-17T16:31:33.776Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "deployed": "68b69d94a29d663231e94d1118f39f03b5aa8728",
-        "tested": "68b69d94a29d663231e94d1118f39f03b5aa8728"
+        "deployed": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
+        "tested": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758"
       },
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -26,13 +26,13 @@
       "title": "pitch home is live (outcome hero, proof montage)",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T14:59:57.408Z",
-      "completedAt": "2026-12-17T14:59:57.408Z",
+      "startedAt": "2026-12-17T16:31:33.806Z",
+      "completedAt": "2026-12-17T16:31:33.806Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -41,18 +41,18 @@
       "title": "homepage usable < 2s (warm)",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T14:59:57.408Z",
-      "completedAt": "2026-12-17T14:59:57.408Z",
+      "startedAt": "2026-12-17T16:31:33.806Z",
+      "completedAt": "2026-12-17T16:31:33.806Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 499,
+        "ms": 433,
         "heroSeen": true
       },
-      "durationMs": 499,
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "durationMs": 433,
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -61,13 +61,13 @@
       "title": "AI pill present + nav is the 4-area journey",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T14:59:57.425Z",
-      "completedAt": "2026-12-17T14:59:57.425Z",
+      "startedAt": "2026-12-17T16:31:33.818Z",
+      "completedAt": "2026-12-17T16:31:33.818Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -76,8 +76,8 @@
       "title": "model hub rejects a fake key honestly (proxy → provider)",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T15:00:03.757Z",
-      "completedAt": "2026-12-17T15:00:03.757Z",
+      "startedAt": "2026-12-17T16:31:40.078Z",
+      "completedAt": "2026-12-17T16:31:40.081Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -85,7 +85,7 @@
       "actual": {
         "pill": "✦ AI · off — add a key"
       },
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -94,17 +94,17 @@
       "title": "live pricing flow reaches VERIFIED",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T15:00:04.373Z",
-      "completedAt": "2026-12-17T15:00:04.373Z",
+      "startedAt": "2026-12-17T16:31:40.430Z",
+      "completedAt": "2026-12-17T16:31:40.430Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 500
+        "ms": 291
       },
-      "durationMs": 500,
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "durationMs": 291,
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -113,8 +113,8 @@
       "title": "design markers: trust rings · dark hero · trace rail",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T15:00:04.389Z",
-      "completedAt": "2026-12-17T15:00:04.389Z",
+      "startedAt": "2026-12-17T16:31:40.433Z",
+      "completedAt": "2026-12-17T16:31:40.433Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -126,7 +126,7 @@
           true
         ]
       },
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -135,13 +135,13 @@
       "title": "journey surfaces: vault lab tab + lens",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T15:00:04.530Z",
-      "completedAt": "2026-12-17T15:00:04.530Z",
+      "startedAt": "2026-12-17T16:31:40.585Z",
+      "completedAt": "2026-12-17T16:31:40.585Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     },
     {
@@ -150,18 +150,18 @@
       "title": "slider→delta latency measured",
       "priority": "P0",
       "status": "passed",
-      "startedAt": "2026-12-17T15:00:04.593Z",
-      "completedAt": "2026-12-17T15:00:04.593Z",
+      "startedAt": "2026-12-17T16:31:40.634Z",
+      "completedAt": "2026-12-17T16:31:40.634Z",
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
       "errors": [],
       "actual": {
-        "ms": 28,
+        "ms": 8,
         "budgetMs": 1000
       },
-      "durationMs": 28,
-      "commitSha": "54f6b3ccd61529476beba8f0ab3298e965b3605c",
+      "durationMs": 8,
+      "commitSha": "780c9ee4bc1b8a220e7067a16bcb6e9c2b308758",
       "environment": "live-deployment"
     }
   ]
