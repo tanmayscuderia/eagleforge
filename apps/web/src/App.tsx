@@ -108,6 +108,7 @@ export default function App() {
   const [agentInput, setAgentInput] = useState('');
   const buildEpochRef = useRef(0);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const userTouchedRef = useRef(false);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
@@ -606,6 +607,12 @@ export default function App() {
         planA = genericAnalysisPlan(revisionRef.current, profileTable(rows), csvText, { groupBy, op });
         specA = genericWorkspaceSpec(revisionRef.current, groupBy, picks.valueColumn, op, sh.chart, objText);
       }
+      if (shape === 'pricing') setTableCtx(null);
+      else {
+        const picks = pickColumns(profileTable(rows));
+        const sh = shapeFromObjective(objText, profileTable(rows));
+        setTableCtx({ csvText, groupBy: sh.groupBy ?? picks.groupBy, valueColumn: picks.valueColumn });
+      }
       setPlan(planA);
       setWorkspaceSpec(specA);
       setInputs({ ...pricingInputs(rows, planA), totalRows: rows.length });
@@ -614,6 +621,9 @@ export default function App() {
       const committedA = await runAndCommit(planA, useEagle.getState().inputs);
       const stageAMs = Math.round(performance.now() - t0);
       addLog(`✓ live in ${stageAMs}ms — deterministic base committed`);
+      void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800)))(() => {
+        void import('@finos/perspective-viewer').catch(() => undefined); // pre-warm the pivot wasm
+      });
 
       // ════ Stage B — the model recomposes in the background (async) ════
       // stage B fires for EVERY build: with a key it recomposes, keyless it still
@@ -889,30 +899,105 @@ export default function App() {
     }
   }, [sampleFrames, appendSpecCards, addLog]);
 
-  /** Agent chat — rule-routed: chart words → deterministic recompose, explain → model reads the snapshot, else recompose. */
+  /** Table suggestion chips — real SQL on the local engine, results as cards. */
+  const runTableSuggestion = useCallback(async (label: string, tc: { csvText: string; groupBy: string; valueColumn: string }) => {
+    setMediaBusy(label);
+    try {
+      let sql = '';
+      let title = label;
+      if (/^Top 10/i.test(label)) sql = `SELECT ${tc.groupBy} AS category, SUM(${tc.valueColumn}) AS value FROM t GROUP BY ${tc.groupBy} ORDER BY value DESC LIMIT 10`;
+      else if (/^Count/i.test(label)) sql = `SELECT ${tc.groupBy} AS category, COUNT(*) AS value FROM t GROUP BY ${tc.groupBy} ORDER BY value DESC`;
+      else sql = `SELECT ${tc.groupBy} AS category, MIN(${tc.valueColumn}) AS min_v, MAX(${tc.valueColumn}) AS max_v FROM t GROUP BY ${tc.groupBy} ORDER BY max_v DESC`;
+      const { runSqlOnCsv } = await import('./lib/duckdb');
+      const rows = await runSqlOnCsv(tc.csvText, sql);
+      const cards: WorkspaceComponent[] = /Min and max/i.test(label)
+        ? [{ id: `sugg-${Date.now()}`, type: 'table', span: 12, props: { label: title, maxRows: 10 }, bindings: { value: { source: 'literal', value: rows } } }]
+        : [{ id: `sugg-${Date.now()}`, type: 'barchart', span: 12, props: { label: title, labelKey: 'category', valueKey: 'value' }, bindings: { value: { source: 'literal', value: rows } } }];
+      appendSpecCards(cards);
+      remember(useEagle.getState().world.sessionId, 'compose', `${label} — local SQL`);
+      addLog(`✓ ${label.toLowerCase()} — computed on the local DuckDB engine`);
+    } catch (e) {
+      addLog(`⚠ suggestion failed: ${(e as Error).message}`);
+    } finally {
+      setMediaBusy(null);
+    }
+  }, [appendSpecCards, addLog]);
+
+  /** Agent chat — area-aware: it knows which studio it is standing in. */
   const agentAct = useCallback(async (text: string) => {
     const t = text.trim();
     if (!t) return;
     setAgentMessages((prev) => [...prev.slice(-5), { role: 'you', text: t }]);
+    const ws = plan?.workspaceId ?? '';
+    const reply = (m: string) => setAgentMessages((prev) => [...prev, { role: 'agent', text: m }]);
+
+    // ── AUDIO studio: audio-scoped actions, answers from the audio snapshot ──
+    if (ws === 'audio-studio' && mediaFile) {
+      if (/profile|pitch|delivery|voice|psychometric|analyse|analyze/i.test(t)) {
+        reply('Running the voice profile — local WebAudio DSP, nothing uploaded.');
+        await runVoiceProfile(mediaFile);
+        return;
+      }
+      if (/loud|energy|volume|bars/i.test(t)) {
+        reply('Computing the loudness profile per second.');
+        await runLoudness(mediaFile);
+        return;
+      }
+      reply('Reading this audio\'s analysis…');
+      await agentExplain(t, ws);
+      return;
+    }
+
+    // ── VIDEO studio ──
+    if (ws === 'video-inspector' && mediaFile) {
+      if (/sheet|thumbnail|frames/i.test(t)) {
+        reply('Sampling frames for the contact sheet.');
+        await runContactSheet(mediaFile);
+        return;
+      }
+      if (/describe|vision|see|ai/i.test(t)) {
+        reply('Describing key frames with the vision model.');
+        await runDescribeFrames(mediaFile);
+        return;
+      }
+      reply('Reading this video\'s inspection…');
+      await agentExplain(t, ws);
+      return;
+    }
+
+    // ── DOCUMENT studio: answers from the extracted text ──
+    if (ws === 'document-studio') {
+      reply('Reading the extracted document…');
+      await agentExplain(t, ws);
+      return;
+    }
+
+    // ── TABLE (analytics/pricing): chart words, explain, recompose ──
     const chart = /\bpie\b|donut/i.test(t) ? 'pie' : /\bbar\b/i.test(t) ? 'barchart' : /\bline\b/i.test(t) ? 'line' : null;
     if (chart && /chart|plot|graph|make|show|use|as a/i.test(t)) {
-      setAgentMessages((prev) => [...prev, { role: 'agent', text: `Recomposing with a ${chart} — the deterministic kernel executes it.` }]);
+      reply(`Recomposing with a ${chart} — the deterministic kernel executes it.`);
       await buildWorkspace(`${objective}, as a ${chart}`);
       return;
     }
-    if (/^explain|^why|^what does|^read the/i.test(t)) {
-      setAgentMessages((prev) => [...prev, { role: 'agent', text: 'Reading the committed snapshot…' }]);
-      const st = useEagle.getState();
-      const outputs = JSON.stringify(st.snapshot?.outputs ?? {}).slice(0, 1200);
-      const { understandDocument } = await import('./lib/workflows');
-      const ai = await understandDocument({ name: `workspace: ${st.workspaceSpec?.title ?? 'workspace'}`, pages: 1, words: outputs.length, excerpt: outputs });
-      remember(useEagle.getState().world.sessionId, 'compose', `agent explained the snapshot via ${ai.servedModel ?? 'model'}`);
-      setAgentMessages((prev) => [...prev, { role: 'agent', text: ai.summary || 'could not read the snapshot right now' }]);
+    if (/^explain|^why|^what does|^read the/i.test(t) || ws === 'document-studio') {
+      reply('Reading the committed snapshot…');
+      await agentExplain(t, ws);
       return;
     }
-    setAgentMessages((prev) => [...prev, { role: 'agent', text: 'Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.' }]);
+    reply('Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.');
     await buildWorkspace(t);
-  }, [objective, buildWorkspace]);
+  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames]);
+
+  /** The agent reads the CURRENT studio's committed outputs and answers. */
+  const agentExplain = useCallback(async (question: string, ws: string) => {
+    const st = useEagle.getState();
+    const outputs = JSON.stringify(st.snapshot?.outputs ?? {}).slice(0, 1200);
+    const meta = ws === 'audio-studio' ? 'This is an AUDIO workspace — answer about the audio analysis.' : ws === 'video-inspector' ? 'This is a VIDEO workspace — answer about the video inspection.' : ws === 'document-studio' ? 'This is a DOCUMENT workspace — answer from the extracted text.' : 'This is a TABLE workspace — answer from the aggregated rows.';
+    const { understandDocument } = await import('./lib/workflows');
+    const ai = await understandDocument({ name: `${st.workspaceSpec?.title ?? 'workspace'} — ${ws}`, pages: 1, words: outputs.length, excerpt: `${meta}\nCommitted outputs: ${outputs}\nQuestion: ${question}` });
+    remember(useEagle.getState().world.sessionId, 'compose', `agent answered about ${ws} via ${ai.servedModel ?? 'model'}`);
+    setAgentMessages((prev) => [...prev, { role: 'agent', text: ai.summary || 'could not read the snapshot right now' }]);
+  }, []);
 
   /**
    * Central dispatch — the ONLY mutation path for workspace actions
@@ -1743,6 +1828,28 @@ export default function App() {
                     <div className="mt-2 text-[11px] text-muted">Every option runs locally in this browser — results land as cards in the workspace.</div>
                   </div>
                 )}
+                {plan?.workspaceId === 'analytics-studio' && tableCtx && (
+                  <div className="eagle-card eagle-settle mb-3 p-4" style={{ background: 'var(--tint-data)' }}>
+                    <div className="eagle-label">✦ What can I do with this data? — {tableCtx.groupBy} × {tableCtx.valueColumn}</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {[
+                        `Top 10 ${tableCtx.valueColumn} by ${tableCtx.groupBy}`,
+                        `Count records per ${tableCtx.groupBy}`,
+                        `Min and max ${tableCtx.valueColumn} by ${tableCtx.groupBy}`,
+                      ].map((label) => (
+                        <button
+                          key={label}
+                          disabled={!!mediaBusy}
+                          onClick={() => void runTableSuggestion(label, tableCtx)}
+                          className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 text-[11px] text-muted">Chips run real SQL on the local DuckDB engine — results land as cards.</div>
+                  </div>
+                )}
                 {dropBrief && (
                   <div className="eagle-card eagle-settle mb-3 p-5">
                     <div className="eagle-label">Drop brief — instant classification ({dropBrief.total} file{dropBrief.total === 1 ? '' : 's'})</div>
@@ -1873,7 +1980,10 @@ export default function App() {
                   <input
                     value={agentInput}
                     onChange={(e) => setAgentInput(e.target.value)}
-                    placeholder="Tell the agent — 'make it a pie'…"
+                    placeholder={plan?.workspaceId === 'audio-studio' ? "ask about this audio — 'profile the voice'…"
+                      : plan?.workspaceId === 'video-inspector' ? "ask about this video — 'contact sheet'…"
+                      : plan?.workspaceId === 'document-studio' ? "ask about this document…"
+                      : "Tell the agent — 'make it a pie'…"}
                     className="eagle-row w-full bg-transparent !text-xs text-ink-2 outline-none placeholder:text-muted"
                   />
                 </form>

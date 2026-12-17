@@ -673,6 +673,7 @@ const MediaList: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 /** perspective — FINOS Perspective WASM pivot: drag dimensions over the real rows. Local, lazy, honest fallback. */
 let pspBooted: Promise<boolean> | null = null;
 let activeViewerHost: HTMLElement | null = null;
+let pspBootFail = "";
 async function ensurePerspective(): Promise<boolean> {
   if (!pspBooted) {
     pspBooted = (async () => {
@@ -682,7 +683,8 @@ async function ensurePerspective(): Promise<boolean> {
         await customElements.whenDefined('perspective-viewer');
         return true;
       } catch (e) {
-        console.warn('[psp] boot failed:', String(e).slice(0, 200));
+        pspBootFail = String(e).slice(0, 140);
+        console.warn('[psp] boot failed:', pspBootFail);
         return false;
       }
     })();
@@ -698,9 +700,10 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   const value = String(comp.props.value ?? '');
   const agg = String(comp.props.agg ?? 'sum');
   const [state, setState] = React.useState<'loading' | 'live' | 'fallback'>('loading');
+  const [failReason, setFailReason] = React.useState('');
   React.useEffect(() => {
     let cancelled = false;
-    const watchdog = window.setTimeout(() => { if (!cancelled) setState((s) => (s === 'loading' ? 'fallback' : s)); }, 12_000);
+    const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 25s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 25_000);
     const timer = window.setTimeout(() => { void boot(); }, 600); // debounce rapid dataset switches
     async function boot() {
       if (cancelled) return;
@@ -734,7 +737,9 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
         await (el as unknown as { load(d: unknown): Promise<void> }).load(table);
         if (!cancelled) { window.clearTimeout(watchdog); setState('live'); }
       } catch (e) {
-        console.warn('[psp] pivot failed:', String(e).slice(0, 200));
+        const reason = String(e).slice(0, 140);
+        console.warn('[psp] pivot failed:', reason);
+        setFailReason(reason);
         if (!cancelled) setState('fallback');
       }
     }
@@ -743,7 +748,7 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Pivot')} prominence={comp.props.prominence as string}>
       {state === 'fallback' ? (
-        <div className="text-xs text-muted">Perspective viewer unavailable in this browser — the breakdown table below carries the same data.</div>
+        <div className="text-xs text-muted">Perspective viewer didn't boot here — {failReason || pspBootFail || 'cold load too slow'} — the breakdown table carries the same data.</div>
       ) : (
         <div ref={hostRef} className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }} />
       )}
