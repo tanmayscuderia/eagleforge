@@ -377,3 +377,10 @@ input[type='range'].eagle-range::-webkit-slider-thumb:hover { transform: scale(1
   .eagle-stagger > *, .eagle-delta, .eagle-bar, .eagle-theater-chip, .eagle-theater-model { animation: none !important; }
   .eagle-batchbar.eagle-busy::after { animation: none !important; }
 }
+
+/* Workstation mode — dense pro surface over the same spec (UI-01) */
+[data-mode='workstation'] .eagle-panel,
+[data-mode='workstation'] .eagle-card { padding: 0.75rem !important; }
+[data-mode='workstation'] .eagle-num { font-size: 2.1rem !important; line-height: 1.1 !important; }
+[data-mode='workstation'] .eagle-hero { padding: 0.9rem !important; }
+

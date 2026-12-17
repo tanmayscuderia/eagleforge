@@ -37,7 +37,7 @@ for (const list of [catalog.browser, catalog.smoke, catalog.model]) {
   }
 }
 const lookup = (title) => {
-  const idMatch = /^([A-Z]+-[A-Z0-9]+-\d+):/.exec(title);
+  const idMatch = /^([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*):/.exec(title); // legacy X-Y-Z-NNN + matrix IDs (UI-01, DAG-03)
   if (idMatch && byId.has(idMatch[1])) return byId.get(idMatch[1]);
   return byTitle.get(title);
 };

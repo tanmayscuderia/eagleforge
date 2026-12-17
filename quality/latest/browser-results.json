@@ -1,6 +1,692 @@
 {
   "schemaVersion": "1.0",
-  "commitSha": "2b41a645abf016942fadf4846b9d8f6d8396e312",
+  "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
   "environment": "live-deployment",
-  "records": []
+  "records": [
+    {
+      "testId": "HOME-E2E-001",
+      "category": "browser-e2e",
+      "title": "home loads with the studio shell",
+      "priority": "P0",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 3670
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 3670,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:13.343Z",
+      "completedAt": "2026-12-17T14:55:17.013Z"
+    },
+    {
+      "testId": "PRICING-E2E-001",
+      "category": "browser-e2e",
+      "title": "sample data → build → verified pricing studio",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "badge": "VERIFIED",
+        "discount": 12,
+        "grossMargin": 25.97
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 6923
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 6923,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:19.997Z",
+      "completedAt": "2026-12-17T14:55:26.920Z"
+    },
+    {
+      "testId": "PRICING-E2E-002",
+      "category": "browser-e2e",
+      "title": "slider change recomputes and flips the constraint badge",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "discount": 20,
+        "constraintStatus": "failed",
+        "deltaChipVisible": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 8778
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 8778,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:26.932Z",
+      "completedAt": "2026-12-17T14:55:35.710Z"
+    },
+    {
+      "testId": "PRICING-E2E-003",
+      "category": "browser-e2e",
+      "title": "session restores after reload without rebuilding",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "restorationRequired": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 5366
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 5366,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:35.789Z",
+      "completedAt": "2026-12-17T14:55:41.155Z"
+    },
+    {
+      "testId": "INGEST-E2E-001",
+      "category": "browser-e2e",
+      "title": "CSV upload → analytics studio grouped by role family",
+      "priority": "P0",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1736
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1736,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:41.162Z",
+      "completedAt": "2026-12-17T14:55:42.898Z"
+    },
+    {
+      "testId": "INGEST-E2E-002",
+      "category": "browser-e2e",
+      "title": "XLSX upload → same analytics pipeline as CSV",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1736
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1736,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:42.904Z",
+      "completedAt": "2026-12-17T14:55:44.640Z"
+    },
+    {
+      "testId": "INGEST-E2E-003",
+      "category": "browser-e2e",
+      "title": "PDF upload → document studio extracts text locally",
+      "priority": "P0",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 2696
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 2696,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:44.657Z",
+      "completedAt": "2026-12-17T14:55:47.353Z"
+    },
+    {
+      "testId": "INGEST-E2E-004",
+      "category": "browser-e2e",
+      "title": "plain TXT upload → document studio (text is a format now)",
+      "priority": "P2",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1666
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1666,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:47.373Z",
+      "completedAt": "2026-12-17T14:55:49.039Z"
+    },
+    {
+      "testId": "INGEST-E2E-005",
+      "category": "browser-e2e",
+      "title": "ZIP bundle → inner files routed per format",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1682
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1682,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:49.047Z",
+      "completedAt": "2026-12-17T14:55:50.729Z"
+    },
+    {
+      "testId": "INGEST-E2E-006",
+      "category": "browser-e2e",
+      "title": "JSON upload → analytics studio",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 444
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 444,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:50.734Z",
+      "completedAt": "2026-12-17T14:55:51.178Z"
+    },
+    {
+      "testId": "INGEST-E2E-007",
+      "category": "browser-e2e",
+      "title": "PPTX upload → document studio extracts slides",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1065
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1065,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:51.180Z",
+      "completedAt": "2026-12-17T14:55:52.245Z"
+    },
+    {
+      "testId": "INGEST-E2E-008",
+      "category": "browser-e2e",
+      "title": "EXE upload → honest refusal, no crash",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "status": "refused"
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 219
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 219,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:52.248Z",
+      "completedAt": "2026-12-17T14:55:52.467Z"
+    },
+    {
+      "testId": "INGEST-E2E-009",
+      "category": "browser-e2e",
+      "title": "Parquet upload → analytics studio",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 388
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 388,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:52.469Z",
+      "completedAt": "2026-12-17T14:55:52.857Z"
+    },
+    {
+      "testId": "INGEST-E2E-010",
+      "category": "browser-e2e",
+      "title": "Scanned PDF (image-only) → local OCR extraction",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "ocrPrefix": "[ocr]"
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 2433
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 2433,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:52.858Z",
+      "completedAt": "2026-12-17T14:55:55.291Z"
+    },
+    {
+      "testId": "UI-E2E-001",
+      "category": "browser-e2e",
+      "title": "bento canvas: trust rings, dark hero, collapse override",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1983
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1983,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:55.293Z",
+      "completedAt": "2026-12-17T14:55:57.276Z"
+    },
+    {
+      "testId": "PRICING-E2E-004",
+      "category": "browser-e2e",
+      "title": "PRICING-E2E-004: Lens repair → compliant discount → export gating → model-free restore",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "initialConstraintStatus": "failed",
+        "correctedDiscount": 13.13,
+        "finalConstraintStatus": "passed",
+        "modelCallsDuringRestore": 0
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1715
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1715,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:57.279Z",
+      "completedAt": "2026-12-17T14:55:58.994Z"
+    },
+    {
+      "testId": "ISOLATION-E2E-001",
+      "category": "browser-e2e",
+      "title": "ISOLATION-E2E-001: sequential datasets never cross-contaminate the shared query alias",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "crossContamination": false
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1226
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1226,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:58.997Z",
+      "completedAt": "2026-12-17T14:56:00.223Z"
+    },
+    {
+      "testId": "STRESS-E2E-001",
+      "category": "browser-e2e",
+      "title": "STRESS-E2E-001: rapid slider interaction — export matches the displayed snapshot",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "iterations": 25,
+        "sameSnapshot": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 2261
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 2261,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:00.227Z",
+      "completedAt": "2026-12-17T14:56:02.488Z"
+    },
+    {
+      "testId": "AUDIO-E2E-001",
+      "category": "browser-e2e",
+      "title": "AUDIO-E2E-001: synthetic WAV → audio studio with correct duration",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "durationSec": 5
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1355
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1355,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:02.492Z",
+      "completedAt": "2026-12-17T14:56:03.847Z"
+    },
+    {
+      "testId": "VIDEO-E2E-001",
+      "category": "browser-e2e",
+      "title": "VIDEO-E2E-001: synthetic WebM → video inspector duration + thumbnails",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "durationSec": 10,
+        "thumbnailsAtLeast": 4
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 689
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 689,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:03.850Z",
+      "completedAt": "2026-12-17T14:56:04.539Z"
+    },
+    {
+      "testId": "MULTI-DROP-E2E-001",
+      "category": "browser-e2e",
+      "title": "MULTI-DROP-E2E-001: 7 mixed files in one drop → batch bar + switching",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "chips": 7,
+        "switchRestores": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1743
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1743,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:04.543Z",
+      "completedAt": "2026-12-17T14:56:06.286Z"
+    },
+    {
+      "testId": "PASTE-E2E-001",
+      "category": "browser-e2e",
+      "title": "PASTE-E2E-001: pasted file (Ctrl+V) routes like a drop",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 389
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 389,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:06.291Z",
+      "completedAt": "2026-12-17T14:56:06.680Z"
+    },
+    {
+      "testId": "OBJECTIVE-E2E-001",
+      "category": "browser-e2e",
+      "title": "OBJECTIVE-E2E-001: objective shapes the deterministic analytics (pie + avg)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "chart": "pie",
+        "op": "avg"
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 491
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 491,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:06.684Z",
+      "completedAt": "2026-12-17T14:56:07.175Z"
+    },
+    {
+      "testId": "BYOK-E2E-001",
+      "category": "browser-e2e",
+      "title": "BYOK-E2E-001: hub slot live via /fw/v1/models catalog, key encrypted at rest, removal clears vault",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "plaintextInStorage": false,
+        "chipFlips": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1446
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1446,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:07.182Z",
+      "completedAt": "2026-12-17T14:56:08.628Z"
+    },
+    {
+      "testId": "BYOK-HUB-E2E-001",
+      "category": "browser-e2e",
+      "title": "BYOK-HUB-E2E-001: z.ai Coding Plan slot — plan badge, glm catalog, pin model, routing chip",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "planBadge": "coding",
+        "catalogLive": true,
+        "pinUpdatesChip": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 1031
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 1031,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:56:08.631Z",
+      "completedAt": "2026-12-17T14:56:09.662Z"
+    },
+    {
+      "testId": "UI-01",
+      "category": "browser-e2e",
+      "title": "UI-01: layout mode switcher renders workstation over the same spec",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "workstationVisible": true,
+        "modePersisted": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 5359
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 5359,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:13.337Z",
+      "completedAt": "2026-12-17T14:55:18.696Z"
+    },
+    {
+      "testId": "UI-02",
+      "category": "browser-e2e",
+      "title": "UI-02: workspace state survives liquid → workstation → focus round-trip",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "sliderValuePreserved": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 5246
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 5246,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:21.680Z",
+      "completedAt": "2026-12-17T14:55:26.926Z"
+    },
+    {
+      "testId": "UI-03",
+      "category": "browser-e2e",
+      "title": "UI-03: build emits correlated kernel events into the copilot panel",
+      "priority": "P0",
+      "status": "passed",
+      "expected": {
+        "workspaceCommittedEvent": true,
+        "datasetLoadedEvent": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 8781
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 8781,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:26.932Z",
+      "completedAt": "2026-12-17T14:55:35.713Z"
+    },
+    {
+      "testId": "UI-04",
+      "category": "browser-e2e",
+      "title": "UI-04: slider action emits ui.action.invoked through the one dispatcher",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "actionEventEmitted": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 5285
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 5285,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:35.789Z",
+      "completedAt": "2026-12-17T14:55:41.074Z"
+    },
+    {
+      "testId": "DAG-03",
+      "category": "browser-e2e",
+      "title": "DAG-03: late model recompose is superseded by a user edit (epoch guard)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": {
+        "superseded": true,
+        "userValueKept": true
+      },
+      "actual": {
+        "outcome": "expected",
+        "durationMs": 7488
+      },
+      "commitSha": "a9aaeb66a5525fc6d7a0ed86b51df6a6f7e7fc09",
+      "environment": "live-deployment",
+      "durationMs": 7488,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": "2026-12-17T14:55:41.091Z",
+      "completedAt": "2026-12-17T14:55:48.579Z"
+    }
+  ]
 }
