@@ -166,4 +166,74 @@ test('DAG-03: late model recompose is superseded by a user edit (epoch guard)', 
   await expect(page.locator('input[type=range]').first()).toHaveValue('17'); // the user's edit stands
 });
 
+test('UI-05: cross-component selection — table rows and chart bars publish one selection', async ({ page }) => {
+  await buildPricing(page);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
+  await page.locator('table tbody tr').first().click();
+  await expect(page.getByText('dataset.selected').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(1); // exactly one selection
+  // picking a chart bar moves the single selection across components
+  await page.locator('div[title^="Select"]').first().click();
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
+});
+
+test('UI-06: ActionRequest — stale baseRevision rejected, fresh request applied', async ({ page }) => {
+  await buildPricing(page);
+  const dispatch = (req: Record<string, unknown>) =>
+    page.evaluate((r) => (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction(r), req);
+  // stale request — the workspace sits at rev 1, this claims rev 99
+  await dispatch({ actionId: crypto.randomUUID(), workspaceId: 'pricing-studio', baseRevision: 99, actionType: 'compute', arguments: { key: 'discount', value: 21 } });
+  await page.waitForTimeout(600);
+  await expect(page.locator('input[type=range]').first()).toHaveValue('12'); // untouched — rejected
+  // fresh request at the true revision applies through the ONE dispatcher
+  await dispatch({ actionId: crypto.randomUUID(), workspaceId: 'pricing-studio', baseRevision: 1, actionType: 'compute', arguments: { key: 'discount', value: 15 } });
+  await expect(page.locator('input[type=range]').first()).toHaveValue('15', { timeout: 15_000 });
+  await expect(page.getByText('dataset.updated').first()).toBeVisible({ timeout: 15_000 }); // recompute committed through the kernel
+});
+
+test('DAG-02: input change emits dataset.updated — the invalidation trail', async ({ page }) => {
+  await buildPricing(page);
+  await expect(page.getByText('dataset.updated')).toHaveCount(0);
+  await page.locator('input[type=range]').first().fill('14');
+  await expect(page.getByText('dataset.updated').first()).toBeVisible({ timeout: 15_000 });
+});
+
+test('DATA-01: multi-dataset join — two CSVs, one shared key, local DuckDB', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'regions.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('region,pay\nNYC,180000\nMiami,120000\nAustin,140000'),
+  }]);
+  await expect(page.getByText('Analytics Studio').first()).toBeVisible({ timeout: 45_000 });
+  // the join chip routes through the ONE dispatcher: node + input + card together
+  await page.locator('#join-input').setInputFiles([{
+    name: 'bonuses.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('region,bonus\nNYC,9000\nMiami,4000'),
+  }]);
+  await expect(page.getByText('Joined datasets (inner)')).toBeVisible({ timeout: 45_000 });
+  // inner join keeps only matched keys — NYC and Miami, not Austin
+  const joined = page.locator('div.eagle-panel', { hasText: 'Joined datasets (inner)' }).locator('table');
+  await expect(joined.getByText('NYC')).toBeVisible({ timeout: 15_000 });
+  await expect(joined.getByText('Austin')).toHaveCount(0);
+  // the join node committed — execution badge honest again
+  await expect(page.getByText('EXECUTION FAILED')).toHaveCount(0, { timeout: 15_000 });
+});
+
+test('DOC-02: create-artifact writes an artifact from the committed snapshot', async ({ page }) => {
+  await buildPricing(page);
+  const dl = page.waitForEvent('download');
+  await page.evaluate(() =>
+    (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction({
+      actionId: crypto.randomUUID(),
+      workspaceId: 'pricing-studio',
+      baseRevision: 1,
+      actionType: 'create-artifact',
+      arguments: {},
+    }));
+  const download = await dl;
+  expect(download.suggestedFilename()).toContain('eagle-artifact');
+});
+
 

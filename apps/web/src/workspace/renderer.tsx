@@ -6,7 +6,7 @@
  * verified states are explicit — never confuse mock with success.
  */
 import React from 'react';
-import type { ExecutionResult, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
+import type { ExecutionResult, WorkspaceComponent, WorkspaceSelection, WorkspaceSpec } from '@eagle/contracts';
 import { IconCheck, IconWarn, IconExport } from '../ui/icons';
 
 export interface RenderContext {
@@ -22,6 +22,9 @@ export interface RenderContext {
   onInput: (key: string, value: unknown) => void;
   onSearch: (query: string) => void;
   onExport: () => void;
+  /** Cross-component selection (Phase 2) — table rows / chart bars publish here. */
+  selection: WorkspaceSelection | null;
+  onSelect: (componentId: string, key?: string, value?: unknown) => void;
 }
 
 /** Delta between the previous and current value of the same binding. */
@@ -205,15 +208,25 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Chart')} prominence={comp.props.prominence as string}>
       <div className="mt-3 space-y-2">
-        {data.slice(0, 10).map((d, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <div className="w-28 truncate text-xs text-ink-2">{String(d[labelKey])}</div>
-            <div className="h-3 flex-1 rounded bg-white/5">
-              <div className="eagle-bar h-3 rounded bg-gradient-to-r from-sky-500 to-sky-300" style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms` }} />
+        {data.slice(0, 10).map((d, i) => {
+          const label = String(d[labelKey]);
+          const selected = ctx.selection?.componentId === comp.id && ctx.selection?.key === label;
+          return (
+            <div
+              key={i}
+              data-selected={selected || undefined}
+              onClick={() => ctx.onSelect(comp.id, label, d)}
+              title={`Select ${label}`}
+              className={`flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 transition-colors ${selected ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--row-bg)]'}`}
+            >
+              <div className="w-28 truncate text-xs text-ink-2">{label}</div>
+              <div className="h-3 flex-1 rounded bg-white/5">
+                <div className={`eagle-bar h-3 rounded ${selected ? 'bg-[var(--accent)]' : 'bg-gradient-to-r from-sky-500 to-sky-300'}`} style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms` }} />
+              </div>
+              <div className="eagle-mono w-16 text-right text-xs text-ink-2">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
             </div>
-            <div className="eagle-mono w-16 text-right text-xs text-ink-2">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
-          </div>
-        ))}
+          );
+        })}
         {!data.length && <div className="text-xs text-muted">no data</div>}
       </div>
     </Card>
@@ -224,17 +237,28 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
   const data = (resolveBinding(ctx, comp.bindings?.value) as Array<Record<string, unknown>>) ?? [];
   const maxRows = Number(comp.props.maxRows ?? 10);
   const cols = data[0] ? Object.keys(data[0]) : [];
+  const keyCol = cols[0];
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Table')} prominence={comp.props.prominence as string}>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>)}</tr></thead>
           <tbody>
-            {data.slice(0, maxRows).map((row, i) => (
-              <tr key={i} className="text-ink-2">
-                {cols.map((c) => <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1">{row[c] === null || row[c] === undefined ? '—' : String(row[c])}</td>)}
-              </tr>
-            ))}
+            {data.slice(0, maxRows).map((row, i) => {
+              const rowKey = String(row[keyCol] ?? i);
+              const selected = ctx.selection?.componentId === comp.id && ctx.selection?.key === rowKey;
+              return (
+                <tr
+                  key={i}
+                  data-selected={selected || undefined}
+                  onClick={() => ctx.onSelect(comp.id, rowKey, row)}
+                  title={`Select ${rowKey}`}
+                  className={`cursor-pointer text-ink-2 transition-colors ${selected ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--row-bg)]'}`}
+                >
+                  {cols.map((c) => <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1">{row[c] === null || row[c] === undefined ? '—' : String(row[c])}</td>)}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -267,6 +291,8 @@ const ExportButton: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
     verified: ctx.receipt?.verified ?? false,
     businessVerification: ctx.badge.label,
     inputs: ctx.inputs,
+    // artifact v2 (DATA-01/DOC-02): committed outputs ride along, verifiable
+    outputs: Object.fromEntries(ctx.nodeOutputs ?? new Map<string, unknown>()),
     at: new Date().toISOString(),
   };
   return (
@@ -773,6 +799,9 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   medialist: MediaList,
   perspective: PerspectivePivot,
 };
+
+/** Registry contract surface — validateComponentSpec checks against this. */
+export const COMPONENT_TYPES: string[] = Object.keys(REGISTRY);
 
 /**
  * One workspace spec, three presentations (UI-01/02): liquid bento,

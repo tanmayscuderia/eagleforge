@@ -11,7 +11,7 @@ import {
   genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective, understandDocument,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
-import { WorkspaceRenderer } from './workspace/renderer';
+import { WorkspaceRenderer, COMPONENT_TYPES } from './workspace/renderer';
 import LensPanel from './components/LensPanel';
 import { loadProviderKeys } from './lib/secureKey';
 import { QualityLab } from './components/QualityLab';
@@ -27,6 +27,8 @@ const PSP_URL = '/eagleforge/psp/standalone.js';
 import { profileTable } from '@eagle/capability-registry';
 import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
+import { joinCap } from './lib/joinCapability';
+import { eaglekitImageCompressCap, mortarCapabilitiesCap } from './lib/eaglekitCaps';
 import { documentExtractCap, tableImportCap } from './lib/documentCapabilities';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
@@ -35,6 +37,8 @@ import { listTables, registerDataset, warmDuckDB } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
+import { validateComponentSpec } from '@eagle/contracts';
+import type { WorkspaceSelection, ActionRequest } from '@eagle/contracts';
 import { classifyDrop, type DropBrief } from './lib/classifyDrop';
 import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
 import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec } from '@eagle/contracts';
@@ -121,6 +125,13 @@ export default function App() {
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const userTouchedRef = useRef(false);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
+  // cross-component selection (Phase 2) — table rows / chart bars publish here
+  const [selection, setSelection] = useState<WorkspaceSelection | null>(null);
+  const onSelect = useCallback((componentId: string, key?: string, value?: unknown) => {
+    const sel: WorkspaceSelection = { componentId, key, value, at: new Date().toISOString() };
+    setSelection(sel);
+    events.emit(key !== undefined ? 'dataset.selected' : 'ui.selection.changed', evCtx(), { componentId, key }, 'user');
+  }, []);
   useEffect(() => {
     const t = setInterval(() => setShotIdx((i) => (i + 1) % SHOTS.length), 4200);
     return () => clearInterval(t);
@@ -170,6 +181,9 @@ export default function App() {
     registry.register(searchCap);
     registry.register(documentExtractCap);
     registry.register(tableImportCap);
+    registry.register(joinCap);
+    registry.register(eaglekitImageCompressCap);
+    registry.register(mortarCapabilitiesCap);
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
@@ -1094,6 +1108,8 @@ export default function App() {
         const newInputs = { ...st.inputs, [action.key]: value };
         setInputs(newInputs);
         await runAndCommit(st.plan, newInputs);
+        // DAG invalidation trail — the event stream records WHY nodes recomputed
+        events.emit('dataset.updated', evCtx(), { key: action.key }, 'kernel');
         break;
       }
       case 'component.add':
@@ -1102,6 +1118,13 @@ export default function App() {
       case 'binding.update': {
         const spec = st.workspaceSpec;
         if (!spec) return;
+        // component-registry gate (Phase 1 contract) — invalid specs never land
+        const gate = validateComponentSpec(
+          action.type === 'component.add' ? { components: [...spec.components, action.component] } : spec,
+          st.plan,
+          COMPONENT_TYPES,
+        );
+        if (!gate.ok) { addLog(`⚠ spec rejected: ${gate.errors.slice(0, 2).join('; ')}`); return; }
         const next = structuredClone(spec);
         next.revision += 1;
         if (action.type === 'component.add') next.components.push(action.component);
@@ -1161,8 +1184,112 @@ export default function App() {
         setWorkspaceSpec(next);
         break;
       }
+      case 'dataset.join': {
+        // multi-dataset join (DATA-01) — node + input + card land together,
+        // through the ONE dispatcher, then commit via the executor
+        const plan = st.plan;
+        const spec = st.workspaceSpec;
+        if (!plan || !spec || plan.workspaceId !== 'analytics-studio') { addLog('⚠ join needs an analytics workspace with a dataset'); return; }
+        const nextPlan: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
+        nextPlan.inputs = { ...nextPlan.inputs, joinCsvB: { type: 'string', value: action.csvB } };
+        nextPlan.nodes = [...nextPlan.nodes, {
+          id: 'joinedTable',
+          capabilityId: 'eagle.data.join.v1',
+          dependencies: [],
+          validators: [],
+          input: {
+            csvA: { source: 'input', ref: 'rows' },
+            csvB: { source: 'input', ref: 'joinCsvB' },
+            kind: { source: 'literal', value: action.kind },
+          },
+          timeoutMs: 15000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+        }];
+        const gate = validateComponentSpec(
+          { components: [{ id: 'joinedTable', type: 'table', span: 12, bindings: { value: { source: 'node', ref: 'node.joinedTable.output.rows' } } }] },
+          { nodes: nextPlan.nodes, inputs: nextPlan.inputs },
+          COMPONENT_TYPES,
+        );
+        if (!gate.ok) { addLog(`⚠ join spec rejected: ${gate.errors.slice(0, 2).join('; ')}`); return; }
+        const nextSpec: WorkspaceSpec = { ...structuredClone(spec), revision: spec.revision + 1 };
+        nextSpec.components = [...nextSpec.components, {
+          id: 'joinedTable',
+          type: 'table',
+          span: 12,
+          props: { label: `Joined datasets (${action.kind}) — via local DuckDB`, maxRows: 12 },
+          bindings: { value: { source: 'node', ref: 'node.joinedTable.output.rows' } },
+        }];
+        const newInputs = { ...st.inputs, joinCsvB: action.csvB };
+        setPlan(nextPlan);
+        setInputs(newInputs);
+        setWorkspaceSpec(nextSpec);
+        await runAndCommit(nextPlan, newInputs);
+        events.emit('dataset.updated', evCtx(), { key: 'joinCsvB' }, 'kernel');
+        addLog(`✓ datasets joined (${action.kind}) — node joinedTable committed`);
+        break;
+      }
     }
   }, [addLog, setInputs, runAndCommit, setPlan, setWorkspaceSpec, setNodeStatus, setReceipt, commitSnapshot]);
+
+  /**
+   * ActionRequest routing (Phase 2, UI-04/06): typed requests carry a
+   * baseRevision — stale requests are rejected, never applied blindly.
+   */
+  const dispatchAction = useCallback((req: ActionRequest) => {
+    const curRev = useEagle.getState().workspaceSpec?.revision ?? revisionRef.current;
+    if (req.baseRevision !== curRev) {
+      events.emit('ui.action.invoked', evCtx(), { type: req.actionType, actionId: req.actionId, rejected: `stale baseRevision ${req.baseRevision} vs ${curRev}` }, 'user');
+      addLog(`⚠ action ${req.actionId.slice(0, 8)} based on rev ${req.baseRevision} — workspace is at rev ${curRev} (rejected)`);
+      return;
+    }
+    events.emit('ui.action.invoked', evCtx(), { type: req.actionType, actionId: req.actionId }, 'user');
+    switch (req.actionType) {
+      case 'compute':
+      case 'filter': {
+        const key = String(req.arguments.key ?? '');
+        if (key) void dispatchWorkspaceAction({ type: 'input.update', key, value: req.arguments.value });
+        else void buildWorkspace();
+        break;
+      }
+      case 'open-panel':
+        setArea('canvas');
+        break;
+      case 'compose-workspace':
+        void buildWorkspace();
+        break;
+      case 'create-artifact': {
+        // artifact from the committed snapshot only — never mid-run state
+        const snap = useEagle.getState().snapshot;
+        if (!snap) { addLog('⚠ nothing to artifact — no committed run yet'); return; }
+        const blob = { generatedBy: 'EagleForge', runId: snap.runId, revision: snap.revision, inputs: snap.inputs, outputs: snap.outputs, businessVerification: snap.businessVerification, at: new Date().toISOString() };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
+        a.download = `eagle-artifact-${Date.now()}.json`;
+        a.click();
+        addLog('✓ artifact written from the committed snapshot');
+        break;
+      }
+      case 'execute-tool': {
+        const capId = String(req.arguments.capabilityId ?? '');
+        if (!capId) { addLog('⚠ execute-tool needs arguments.capabilityId'); return; }
+        void registry.invoke(capId, (req.arguments.input ?? {}) as Record<string, unknown>, {
+          workspaceId: req.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: req.actionId,
+          credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+        }).then((r) => addLog(`✓ tool ${capId} → ${JSON.stringify(r.output).slice(0, 120)}`))
+          .catch((e: unknown) => addLog(`⚠ tool ${capId} failed: ${(e as Error).message}`));
+        break;
+      }
+      case 'request-approval':
+        // the waiting-approval gate lands with the job state machine (Phase 5)
+        addLog(`⏸ approval requested (${req.actionId.slice(0, 8)}) — recorded; gate ships with the queue phase`);
+        break;
+    }
+  }, [addLog, dispatchWorkspaceAction, buildWorkspace, setArea, registry]);
+
+  const runJoin = useCallback(async (fileB: File) => {
+    const text = await fileB.text();
+    addLog(`join: registering ${fileB.name} (${Math.max(1, Math.round(text.length / 1024))}KB) through the dispatcher…`);
+    dispatch({ type: 'dataset.join', csvB: text, kind: 'inner' });
+  }, [addLog, dispatch]);
 
   const onWorkspaceInput = useCallback((key: string, value: unknown) => {
     dispatch({ type: 'input.update', key, value }); // audit P0: ONE path for every input change
@@ -1242,11 +1369,14 @@ export default function App() {
     }
   }, [addLog, setArea, setPlan, setReceipt, setInputs, setWorkspaceSpec, setWorld, commitSnapshot, speak]);
 
-  // dispatcher registration (Lens + command bar + sliders route through here)
+  // dispatcher registration (Lens + command bar + sliders route through here);
+  // dispatchAction is exposed for kernel clients (MCP/tests) — the SAME gate
   useEffect(() => {
     setDispatcher(dispatchWorkspaceAction);
+    const w = window as unknown as Record<string, unknown>;
+    w.__eagleforge = { ...((w.__eagleforge as Record<string, unknown>) ?? {}), dispatchAction };
     return () => setDispatcher(null);
-  }, [dispatchWorkspaceAction, setDispatcher]);
+  }, [dispatchWorkspaceAction, setDispatcher, dispatchAction]);
 
   // voice→build: unmatched/build-intent transcripts compose a new workspace
   const buildRequestSeen = useRef<string | null>(null);
@@ -1490,8 +1620,10 @@ export default function App() {
     onInput: (key: string, value: unknown) => dispatch({ type: 'input.update', key, value }),
     onSearch: runSearch,
     onExport: () => addLog('exported verified scenario'),
+    selection,
+    onSelect,
     });
-  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog]);
+  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog, selection, onSelect]);
 
   const badge = verificationBadge(snapshot);
 
@@ -1933,6 +2065,16 @@ export default function App() {
                           {label}
                         </button>
                       ))}
+                      <label className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs cursor-pointer">
+                        ⚭ Join with another CSV
+                        <input
+                          id="join-input"
+                          type="file"
+                          accept=".csv,text/csv"
+                          className="hidden"
+                          onChange={(e) => { const f = e.target.files?.[0]; if (f) void runJoin(f); e.target.value = ''; }}
+                        />
+                      </label>
                     </div>
                     <div className="mt-2 text-[11px] text-muted">Chips run real SQL on the local DuckDB engine — results land as cards.</div>
                   </div>

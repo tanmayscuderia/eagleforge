@@ -1,0 +1,17 @@
+# EagleForge durable queues — Phase 5 (VPS-local only; never exposed)
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+  worker:
+    build: ./apps/worker
+    restart: unless-stopped
+    depends_on:
+      - redis
+    environment:
+      REDIS_URL: redis://redis:6379
+      EAGLE_GATEWAY_URL: ${EAGLE_GATEWAY_URL:-}
+      EAGLE_TOKEN: ${EAGLE_TOKEN:-}

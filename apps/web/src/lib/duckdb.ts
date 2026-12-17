@@ -126,3 +126,56 @@ export async function listTables(): Promise<Array<{ name: string; kind: 'dataset
   for (const n of createdTables) tables.push({ name: n, kind: 'derived' });
   return tables;
 }
+
+// ─── Multi-dataset JOIN (Phase 3, DATA-01) ──────────────────────────────────
+
+/** Serialize row objects to CSV text (RFC-4180 quoting) for registration. */
+function arrToCsv(rows: Array<Record<string, unknown>>): string {
+  if (!rows.length) return '';
+  const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+  const cell = (v: unknown): string => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
+}
+
+const qid = (id: string) => `"${id.replaceAll('"', '""')}"`;
+
+/**
+ * Join two row-arrays on a shared key via the local DuckDB engine.
+ * Mutex-serialized like every query (the catalog is shared). `onA`/`onB`
+ * default to each side's first column.
+ */
+export async function joinDatasets(
+  rowsA: Array<Record<string, unknown>>,
+  rowsB: Array<Record<string, unknown>>,
+  opts?: { onA?: string; onB?: string; kind?: 'inner' | 'left' },
+): Promise<Array<Record<string, unknown>>> {
+  if (!rowsA.length || !rowsB.length) return [];
+  const kind = opts?.kind === 'left' ? 'LEFT' : 'INNER';
+  const keysA = Object.keys(rowsA[0]);
+  const keysB = Object.keys(rowsB[0]);
+  const onA = opts?.onA && keysA.includes(opts.onA) ? opts.onA : keysA[0];
+  const onB = opts?.onB && keysB.includes(opts.onB) ? opts.onB : keysB[0];
+  const run = sqlChain.then(async () => {
+    assertSafeSql(`SELECT a.*, b.* FROM t JOIN __b ON ${qid(onA)} = ${qid(onB)}`);
+    const db = await getDB();
+    const nameA = await ensureDataset(db, arrToCsv(rowsA));
+    const nameB = await ensureDataset(db, arrToCsv(rowsB));
+    const conn = await db.connect();
+    try {
+      await conn.query(`CREATE OR REPLACE TABLE t AS SELECT * FROM ${nameA};`);
+      const result = await conn.query(`SELECT a.* EXCLUDE (${qid(onA)}), b.* FROM t a ${kind} JOIN ${nameB} b ON a.${qid(onA)} = b.${qid(onB)};`);
+      return result.toArray().map((row) => {
+        const o: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(row)) o[k] = typeof v === 'bigint' ? Number(v) : v;
+        return o;
+      });
+    } finally {
+      await conn.close();
+    }
+  });
+  sqlChain = run.catch(() => undefined);
+  return run;
+}
