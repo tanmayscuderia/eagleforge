@@ -40,3 +40,19 @@ export function recent(sessionId: string, k = 6): MemoryEvent[] {
 export function memoryBlock(sessionId: string, k = 6): MemoryEvent[] {
   return recent(sessionId, k);
 }
+
+/** MEMORY-02 — memory is revocable: drop one event, honestly. */
+export function forget(sessionId: string, at: string): boolean {
+  const list = store.get(sessionId) ?? [];
+  const next = list.filter((m) => m.at !== at);
+  if (next.length === list.length) return false;
+  store.set(sessionId, next);
+  try { sessionStorage.setItem(key(sessionId), JSON.stringify(next.slice(0, 20))); } catch { /* private mode */ }
+  return true;
+}
+
+/** MEMORY-02 — revoke the whole session's memory. */
+export function clearSession(sessionId: string): void {
+  store.set(sessionId, []);
+  try { sessionStorage.removeItem(key(sessionId)); } catch { /* private mode */ }
+}

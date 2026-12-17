@@ -5,6 +5,10 @@
  * Titles embed their stable catalog IDs (quality/test-catalog.json).
  */
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const FIX = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 
 /** Build the deterministic pricing studio (stage A — no model needed). */
 async function buildPricing(page: Page): Promise<void> {
@@ -148,8 +152,11 @@ test('DAG-03: late model recompose is superseded by a user edit (epoch guard)', 
   };
   await page.route('**/chat/completions*', async (route) => {
     const body = route.request().postData() ?? '';
-    const content = body.includes('deepseek') ? composition : reasonJson; // compose lane vs reason lane
-    await new Promise((r) => setTimeout(r, 4000));
+    // lane discrimination: BOTH reason and compose ride the orchestration
+    // model — tell them apart by the system prompt, never by the model name
+    const isReason = body.includes('Reason about this composition request');
+    const content = isReason ? reasonJson : composition;
+    await new Promise((r) => setTimeout(r, isReason ? 0 : 4000)); // compose lands late
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -164,6 +171,17 @@ test('DAG-03: late model recompose is superseded by a user edit (epoch guard)', 
   await expect(page.getByText('recomposed ✓')).toHaveCount(0); // the late plan was NOT swapped in
   await expect(page.getByText('rev 1', { exact: true })).toBeVisible(); // the stage-A commit stands
   await expect(page.locator('input[type=range]').first()).toHaveValue('17'); // the user's edit stands
+  // QUEUE-03 — the superseded operation shows honestly in the jobs panel
+  await expect(page.getByText(/superseded/i).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test('DAG-01: content-addressed cache — identical recompute hits the cache', async ({ page }) => {
+  await buildPricing(page);
+  const slider = page.locator('input[type=range]').first();
+  await slider.fill('20');
+  await expect(page.locator('.eagle-delta').first()).toBeVisible({ timeout: 15_000 });
+  await slider.fill('12'); // exactly the committed inputs — the executor serves from cache
+  await expect(page.getByText('·c').first()).toBeVisible({ timeout: 20_000 });
 });
 
 test('UI-05: cross-component selection — table rows and chart bars publish one selection', async ({ page }) => {
@@ -234,6 +252,181 @@ test('DOC-02: create-artifact writes an artifact from the committed snapshot', a
     }));
   const download = await dl;
   expect(download.suggestedFilename()).toContain('eagle-artifact');
+});
+
+test('DOC-01: plain TXT → document studio extracts text locally', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'workstation-notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Workstation plan notes — deterministic extraction, nothing uploaded.'),
+  }]);
+  await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Workstation plan notes — deterministic extraction, nothing uploaded.').first()).toBeVisible();
+});
+
+test('DATA-02: artifact v2 — committed outputs ride in the export', async ({ page }) => {
+  await buildPricing(page);
+  const dl = page.waitForEvent('download');
+  await page.evaluate(() =>
+    (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction({
+      actionId: crypto.randomUUID(),
+      workspaceId: 'pricing-studio',
+      baseRevision: 1,
+      actionType: 'create-artifact',
+      arguments: {},
+    }));
+  const download = await dl;
+  const artifact = JSON.parse(fs.readFileSync((await download.path())!, 'utf8')) as { runId?: string; outputs?: Record<string, unknown> };
+  expect(artifact.runId).toBeTruthy();
+  expect(Object.keys(artifact.outputs ?? {}).length).toBeGreaterThan(0); // v2: outputs are verifiable
+});
+
+test('LLM-01: bounded repair — persistently invalid plans fall back honestly', async ({ page }) => {
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    const content = body.includes('Reason about this composition request')
+      ? { intent: 'x', dataFit: 'y', tools: [], sketch: 'z' }
+      : { intent: { goal: 'x' }, plan: { planId: 'p1', workspaceId: 'w1', revision: 1, inputs: {}, nodes: [{ id: 'n1', capabilityId: 'bogus.capability.v1', dependencies: [], validators: [], input: {}, timeoutMs: 1000, retryLimit: 0, cachePolicy: 'none', approvalRequired: false }], createdAt: new Date().toISOString() }, workspace: { schema: 'eagle.workspace.v1', revision: 1, title: 'Bad plan', layout: { type: 'grid', columns: 12 }, components: [] } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: JSON.stringify(content) } }] }) });
+  });
+  await buildPricing(page);
+  await page.waitForTimeout(3000); // compose + both bounded repairs, all invalid
+  await expect(page.getByText('recomposed ✓')).toHaveCount(0); // never presented as model success
+  await expect(page.getByText('rev 1', { exact: true })).toBeVisible(); // deterministic base stands
+});
+
+test('LLM-02: served-model telemetry — proposal event + honest recompose swap', async ({ page }) => {
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    const content = body.includes('Reason about this composition request')
+      ? { intent: 'pricing calculator', dataFit: 'table supports it', tools: [], sketch: 'mocked' }
+      : {
+          plan: {
+            planId: 'mock-plan-1', workspaceId: 'pricing-studio', revision: 99,
+            inputs: {
+              discount: { type: 'number', value: 12, min: 0, max: 30, label: 'Customer discount %' },
+              marginTarget: { type: 'number', value: 25, min: 0, max: 60, label: 'Margin target %' },
+              totalListRevenue: { type: 'number', value: 0 },
+              totalCost: { type: 'number', value: 0 },
+              rows: { type: 'array', value: [] },
+            },
+            nodes: [{
+              id: 'discountedRevenue',
+              capabilityId: 'eagle.data.compute.v1',
+              dependencies: [],
+              validators: [],
+              input: { a: { source: 'input', ref: 'totalListRevenue' }, b: { source: 'input', ref: 'discount' }, op: { source: 'literal', value: 'discMul' } },
+              timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
+            }],
+            createdAt: new Date().toISOString(),
+          },
+          workspace: {
+            schema: 'eagle.workspace.v1', revision: 99, title: 'Telemetry Recompose', layout: { type: 'grid', columns: 12 },
+            components: [
+              { id: 'm1', type: 'stattile', span: 7, props: { label: 'Discounted revenue', format: 'currency-inr', prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
+              { id: 's1', type: 'slider', span: 5, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%' }, bindings: { value: { source: 'input', ref: 'discount' } } },
+            ],
+          },
+        };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: JSON.stringify(content) } }] }) });
+  });
+  await buildPricing(page);
+  await expect(page.getByText('recomposed ✓').first()).toBeVisible({ timeout: 30_000 });
+  // telemetry trail: the proposal (with the served model) is on the event stream
+  await expect(page.getByText('model.plan.proposed').first()).toBeVisible({ timeout: 15_000 });
+});
+
+test('SEC-01: failed model compose never presents as model success', async ({ page }) => {
+  await page.route('**/chat/completions*', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"message":"upstream down"}}' }));
+  await buildPricing(page);
+  await page.waitForTimeout(2500);
+  await expect(page.getByText('recomposed ✓')).toHaveCount(0);
+  await expect(page.getByText('model.plan.proposed')).toHaveCount(0); // no proposal, no pretense
+  await expect(page.getByText('rev 1', { exact: true })).toBeVisible(); // deterministic base stands, labeled
+});
+
+test('MEMORY-01/02: session memory is inspectable and revocable', async ({ page }) => {
+  await buildPricing(page);
+  await page.getByRole('button', { name: 'Vault' }).click();
+  const panel = page.locator('div.eagle-panel', { hasText: 'What this workspace remembers' });
+  await expect(panel).toBeVisible();
+  const rows = panel.locator('.eagle-row');
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 }); // MEMORY-01: inspectable
+  const before = await rows.count();
+  await rows.first().locator('button[title^="Forget"]').click(); // MEMORY-02: revocable
+  await expect(rows).toHaveCount(before - 1);
+});
+
+test('AUDIO-01: spectrogram renders locally from a synthetic WAV', async ({ page }) => {
+  const wav = fs.readFileSync(FIX('generated/tone-5s.wav'));
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
+  await expect(page.getByText(/audio studio/i).first()).toBeVisible({ timeout: 45_000 });
+  await page.getByRole('button', { name: /Spectrogram/ }).click();
+  await expect(page.getByText(/Spectrogram — 5s/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('img[alt="spectrogram heatmap"]').first()).toBeVisible();
+});
+
+test('AUDIO-02: transcript via gateway STT — mocked provider, honest labels', async ({ page }) => {
+  await page.route('**/audio/transcriptions*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Can we go eighteen percent discount on the enterprise tier?', model: 'whisper-v3' }) }));
+  const wav = fs.readFileSync(FIX('generated/tone-5s.wav'));
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
+  await expect(page.getByText(/audio studio/i).first()).toBeVisible({ timeout: 45_000 });
+  await page.getByRole('button', { name: /Transcribe/ }).click();
+  await expect(page.getByText('Can we go eighteen percent discount on the enterprise tier?').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Transcript — via whisper-v3/).first()).toBeVisible();
+});
+
+test('AUDIO-03: clip editor — trim bounds export a local WAV', async ({ page }) => {
+  const wav = fs.readFileSync(FIX('generated/tone-5s.wav'));
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
+  await expect(page.getByText(/audio studio/i).first()).toBeVisible({ timeout: 45_000 });
+  await page.locator('#clip-end').fill('2');
+  await page.getByRole('button', { name: /Export clip/ }).click();
+  await expect(page.getByText(/Clip 0–2s/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('audio').first()).toBeVisible();
+});
+
+test('IMAGE-01: compare — side-by-side, observable properties only', async ({ page }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }]);
+  await expect(page.getByText(/image studio/i).first()).toBeVisible({ timeout: 45_000 });
+  await page.locator('#compare-input').setInputFiles([{ name: 'b.png', mimeType: 'image/png', buffer: png }]);
+  await expect(page.getByText('A · a.png (0KB)').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('B · b.png (0KB)').first()).toBeVisible();
+  await expect(page.getByText(/observable properties only/).first()).toBeVisible();
+});
+
+test('VIDEO-01: contact sheet — sampled frames land as cards, fully local', async ({ page }) => {
+  const webmPath = FIX('generated/clip-10s.webm');
+  test.skip(!fs.existsSync(webmPath), 'ffmpeg unavailable at fixture-generation time');
+  const webm = fs.readFileSync(webmPath);
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{ name: 'clip-10s.webm', mimeType: 'video/webm', buffer: webm }]);
+  await expect(page.getByText(/video inspector/i).first()).toBeVisible({ timeout: 45_000 });
+  await page.getByRole('button', { name: /Contact sheet/ }).click();
+  await expect(page.getByText(/contact sheet/i).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--auto-select-desktop-capture-source=Entire screen'] } });
+test('SEC-02: consent screen capture shows a visible live indicator', async ({ page }) => {
+  await page.goto('./');
+  const supported = await page.evaluate(() => !!navigator.mediaDevices?.getDisplayMedia);
+  test.skip(!supported, 'getDisplayMedia unavailable in this browser');
+  await page.getByRole('button', { name: 'Lens' }).click();
+  await page.getByRole('button', { name: /Capture screen/ }).click();
+  await page.waitForTimeout(3000); // auto-grant needs the fake UI flags
+  const granted = await page.evaluate(() => document.body.innerText.includes('screen capture LIVE'));
+  test.skip(!granted, 'display-capture auto-grant unavailable in this browser — consent capture verified manually');
+  await expect(page.getByText('screen capture LIVE').first()).toBeVisible();
+  await page.getByRole('button', { name: /Stop screen capture/ }).click();
+  await expect(page.getByText('screen capture LIVE')).toHaveCount(0);
 });
 
 

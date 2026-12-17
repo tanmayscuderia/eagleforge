@@ -201,7 +201,8 @@ export type WorkspaceComponentType =
   | 'progress'
   | 'quote'
   | 'medialist'
-  | 'perspective';
+  | 'perspective'
+  | 'spectrogram';
 
 export interface WorkspaceComponent {
   id: string;

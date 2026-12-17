@@ -108,3 +108,75 @@ in the evaluation profile.
 The 28-ID matrix (UI-01…RELEASE-01) lands in quality/test-catalog.json as
 each test ships. Final release separates: real mic vs mocked speech, real
 provider calls vs fixtures, real workers vs simulated jobs.
+
+## Status — Dec 17 evening (all phases executed)
+
+- **Phase 0 ✅** — unchanged baseline, ledger green.
+- **Phase 1 ✅** — Liquid/Workstation/Focus over one spec (state survives,
+  UI-01/02); component-registry contract enforced at the dispatcher
+  (`validateComponentSpec` + `COMPONENT_TYPES` gate on every mutation).
+- **Phase 2 ✅** — EagleEvent bus (typed envelope, correlation, Events panel,
+  7 emitters); ActionRequest through the ONE dispatcher with stale-revision
+  rejection (UI-06); cross-component selection (UI-05); `dataset.updated`
+  invalidation trail (DAG-02); supersede epoch guard proven end-to-end
+  (DAG-03 + superseded operation in the jobs panel, QUEUE-03).
+- **Phase 3 ✅** — `eagle.data.join.v1` local multi-dataset joins (DATA-01);
+  Mortar gateway adapter (`eagle.mortar.capabilities.v1`, honest
+  E_UNAVAILABLE); EagleKit meta→manifest via registry builtins (catalog stays
+  retrieval-only); artifact export v2 with committed outputs (DATA-02/DOC-02).
+- **Phase 4 ✅** — packet += selection/artifacts/permissions; bounded compose
+  loop (≤2 repairs, 8-turn budget, 20-node cap — LLM-01); served-model
+  telemetry on the event stream (LLM-02); fallback never fakes success
+  (SEC-01).
+- **Phase 5 ✅ (kernel) / 🟡 (VPS workers)** — full job state machine
+  (queued→running→waiting-approval→validating→done/failed/cancelled/
+  superseded) with an idempotent operation ledger (QUEUE-01/02) and
+  cancellation/supersede (QUEUE-03); memory inspect + revoke (MEMORY-01/02)
+  + `memory.retrieved` events. `apps/worker` (7 `eagleforge.*` BullMQ queues,
+  Dockerfile, docker-compose.eagle.yml, localhost-only Redis) ships ready —
+  VPS container rollout is a `bash scripts/deploy-worker.sh` away.
+- **Phase 6 ✅** — spectrogram (local radix-2 FFT, AUDIO-01); transcript via
+  hardened `/fw/v1/audio/transcriptions` proxy with labeled E_UNAVAILABLE
+  fallback (AUDIO-02); clip editor → local WAV (AUDIO-03); image compare
+  with observable-properties-only framing (IMAGE-01); consent screen capture
+  with a visible live indicator (SEC-02).
+- **Phase 7 ✅** — the 28-ID matrix is fully catalogued
+  (UI×6 · DAG×3 · DATA×2 · DOC×2 · LLM×2 · SEC×2 · MEMORY×2 · QUEUE×3 ·
+  AUDIO×3 · VIDEO×1 · IMAGE×1 · RELEASE×1); RELEASE-01 = deployed SHA
+  identity gate. Tagged release + narrated demo follow the final green run.
+
+## Status — Dec 17 evening (all phases executed)
+
+- **Phase 0 ✅** — unchanged baseline, ledger green.
+- **Phase 1 ✅** — Liquid/Workstation/Focus over one spec (state survives,
+  UI-01/02); component-registry contract enforced at the dispatcher
+  (`validateComponentSpec` + `COMPONENT_TYPES` gate on every mutation).
+- **Phase 2 ✅** — EagleEvent bus (typed envelope, correlation, Events panel,
+  7 emitters); ActionRequest through the ONE dispatcher with stale-revision
+  rejection (UI-06); cross-component selection (UI-05); `dataset.updated`
+  invalidation trail (DAG-02); supersede epoch guard proven end-to-end
+  (DAG-03 + superseded operation in the jobs panel, QUEUE-03).
+- **Phase 3 ✅** — `eagle.data.join.v1` local multi-dataset joins (DATA-01);
+  Mortar gateway adapter (`eagle.mortar.capabilities.v1`, honest
+  E_UNAVAILABLE); EagleKit meta→manifest via registry builtins (catalog stays
+  retrieval-only); artifact export v2 with committed outputs (DATA-02/DOC-02).
+- **Phase 4 ✅** — packet += selection/artifacts/permissions; bounded compose
+  loop (≤2 repairs, 8-turn budget, 20-node cap — LLM-01); served-model
+  telemetry on the event stream (LLM-02); fallback never fakes success
+  (SEC-01).
+- **Phase 5 ✅ (kernel) / 🟡 (VPS workers)** — full job state machine
+  (queued→running→waiting-approval→validating→done/failed/cancelled/
+  superseded) with an idempotent operation ledger (QUEUE-01/02) and
+  cancellation/supersede (QUEUE-03); memory inspect + revoke (MEMORY-01/02)
+  + `memory.retrieved` events. `apps/worker` (7 `eagleforge.*` BullMQ queues,
+  Dockerfile, docker-compose.eagle.yml, localhost-only Redis) ships ready —
+  VPS container rollout is a `bash scripts/deploy-worker.sh` away.
+- **Phase 6 ✅** — spectrogram (local radix-2 FFT, AUDIO-01); transcript via
+  hardened `/fw/v1/audio/transcriptions` proxy with labeled E_UNAVAILABLE
+  fallback (AUDIO-02); clip editor → local WAV (AUDIO-03); image compare
+  with observable-properties-only framing (IMAGE-01); consent screen capture
+  with a visible live indicator (SEC-02).
+- **Phase 7 ✅** — the 28-ID matrix is fully catalogued
+  (UI×6 · DAG×3 · DATA×2 · DOC×2 · LLM×2 · SEC×2 · MEMORY×2 · QUEUE×3 ·
+  AUDIO×3 · VIDEO×1 · IMAGE×1 · RELEASE×1); RELEASE-01 = deployed SHA
+  identity gate. Tagged release + narrated demo follow the final green run.

@@ -502,6 +502,23 @@ const AudioPlayer: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   );
 };
 
+const SpectrogramCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const src = resolveBinding(ctx, comp.bindings?.value);
+  const url = typeof src === 'string'
+    ? src
+    : src && typeof src === 'object' && typeof (src as { dataUrl?: unknown }).dataUrl === 'string'
+      ? (src as { dataUrl: string }).dataUrl
+      : null;
+  return (
+    <div className="eagle-panel p-4">
+      <div className="eagle-label">{String(comp.props.label ?? 'Spectrogram')}</div>
+      {url
+        ? <img src={url} alt="spectrogram heatmap" className="mt-2 w-full rounded-lg" style={{ imageRendering: 'auto' }} />
+        : <div className="mt-1 text-xs text-muted">run the spectrogram analysis to render (local FFT)</div>}
+    </div>
+  );
+};
+
 const VideoInspector: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const data = (resolveBinding(ctx, comp.bindings?.value) as { thumbnails?: string[]; durationSec?: number; width?: number; height?: number }) ?? {};
   return (
@@ -789,6 +806,7 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   evidence: Evidence,
   waveform: Waveform,
   audio: AudioPlayer,
+  spectrogram: SpectrogramCard,
   videoinspector: VideoInspector,
   image: ImagePreview,
   stattile: StatTile,

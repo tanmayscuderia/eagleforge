@@ -179,6 +179,44 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // ── Fireworks audio transcription (server or BYOK key; 25MB cap) ──
+  if (req.method === 'POST' && req.url === '/fw/v1/audio/transcriptions') {
+    const ip = req.socket.remoteAddress ?? 'unknown';
+    if (!allowRequest(ip)) {
+      json(res, 429, { error: { message: 'Rate limit reached.' } });
+      return;
+    }
+    const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization);
+    if (!upstreamKey.key) {
+      json(res, 503, { error: { message: 'No Fireworks key — speech-to-text unavailable (E_UNAVAILABLE).' } });
+      return;
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 25 * 1024 * 1024) {
+        json(res, 413, { error: { message: 'audio too large (25MB cap)' } });
+        return;
+      }
+      chunks.push(chunk);
+    }
+    const form = new FormData();
+    form.append('file', new Blob([Buffer.concat(chunks)]), 'audio.wav');
+    form.append('model', 'whisper-v3');
+    let up;
+    try {
+      up = await fetch(`${FW_BASE}/v1/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${upstreamKey.key}` }, body: form });
+    } catch (err) {
+      json(res, 502, { error: { message: `upstream STT unreachable: ${String(err).slice(0, 120)}` } });
+      return;
+    }
+    const text = await up.text();
+    res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
+    res.end(up.status >= 400 ? scrub(text) : text);
+    return;
+  }
+
   // exact path only — no wildcard proxying
   if (req.method !== 'POST' || req.url !== '/fw/v1/chat/completions') {
     json(res, 404, { error: { message: 'not found' } });
