@@ -200,7 +200,8 @@ export type WorkspaceComponentType =
   | 'timeline'
   | 'progress'
   | 'quote'
-  | 'medialist';
+  | 'medialist'
+  | 'perspective';
 
 export interface WorkspaceComponent {
   id: string;

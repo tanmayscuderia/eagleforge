@@ -24,6 +24,8 @@ function versionPlugin(): Plugin {
 
 export default defineConfig({
   base: '/eagleforge/',
+  // Perspective's wasm glue uses top-level await — needs a modern target
+  build: { target: 'es2022' },
   plugins: [react(), tailwindcss(), versionPlugin()],
   define: {
     __EAGLEFORGE_BUILD__: JSON.stringify(buildSha),
