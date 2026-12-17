@@ -6,14 +6,14 @@
 | | |
 |---|---|
 | Automated tests | **79 unit · 0 browser** (fail: 0) |
-| Tested commit | 0e93512 · deployed 0e93512 ✅ |
+| Tested commit | 2b41a64 · deployed 2b41a64 ✅ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | — |
 | Execution consistency | — |
 | Memory & persistence | — |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-17T02:18:12.876Z |
+| Generated | 2026-12-17T05:21:33.252Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
