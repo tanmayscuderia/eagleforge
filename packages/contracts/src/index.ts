@@ -317,7 +317,8 @@ export type WorkspaceAction =
   | { type: 'component.remove'; componentId: string }
   | { type: 'component.update'; componentId: string; props: Record<string, unknown> }
   | { type: 'binding.update'; componentId: string; field: string; binding: WorkspaceBinding }
-  | { type: 'constraint.add'; label: string; a: WorkspaceBinding; b: WorkspaceBinding };
+  | { type: 'constraint.add'; label: string; a: WorkspaceBinding; b: WorkspaceBinding }
+  | { type: 'dataset.join'; csvB: string; kind: 'inner' | 'left' };
 
 export interface WorkspacePatch {
   /** Revision this patch was computed against — stale patches are rejected. */
@@ -504,4 +505,53 @@ export interface LiquidComponentSpec {
   actions: ComponentActionSpec[];
   visibility?: ComponentVisibility;
   evidenceRefs?: string[];
+}
+
+// ─── Phase 1/2 contract completion: selection + component-spec validation ───
+
+/** One cross-component selection — the旗舰 demo's connective tissue. */
+export interface WorkspaceSelection {
+  componentId: string;
+  /** Row key / label of the selected datum inside the component. */
+  key?: string;
+  value?: unknown;
+  at: string;
+}
+
+/**
+ * Component-registry validation (Phase 1 contract): types must be renderer
+ * known, spans within the 12-col grid, bindings resolvable against the plan.
+ * `plan` may be null for spec-only checks (stage-A specs bind derived inputs).
+ */
+export function validateComponentSpec(
+  spec: { components: Array<{ id: string; type: string; span: number; bindings?: Record<string, { source: string; ref?: string }> }> },
+  plan?: { nodes: Array<{ id: string }>; inputs: Record<string, unknown> } | null,
+  allowedTypes?: Iterable<string>,
+): { ok: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const ALLOWED = new Set(allowedTypes ?? [
+    'metric', 'slider', 'select', 'table', 'barchart', 'line', 'pie', 'rulecheck', 'badge',
+    'text', 'dagview', 'export', 'trustgauge', 'card', 'list', 'searchinput', 'evidence',
+    'waveform', 'audio', 'videoinspector', 'image', 'stattile', 'heatmap', 'timeline',
+    'progress', 'quote', 'medialist', 'perspective', 'spectrogram',
+  ]);
+  const nodeIds = new Set((plan?.nodes ?? []).map((n) => n.id));
+  const inputKeys = new Set(Object.keys(plan?.inputs ?? {}));
+  const ids = new Set<string>();
+  for (const c of spec.components) {
+    if (ids.has(c.id)) errors.push(`duplicate component id: ${c.id}`);
+    ids.add(c.id);
+    if (!ALLOWED.has(c.type)) errors.push(`component ${c.id}: unknown type '${c.type}'`);
+    const span = Math.round(c.span ?? 12);
+    if (!(span >= 1 && span <= 12)) errors.push(`component ${c.id}: span ${c.span} outside 1..12`);
+    for (const [field, b] of Object.entries(c.bindings ?? {})) {
+      if (b.source === 'node') {
+        const target = (b.ref ?? '').replace(/^node\./, '').split('.')[0];
+        if (!target || !nodeIds.has(target)) errors.push(`component ${c.id}: binding '${field}' references unknown node '${target}'`);
+      } else if (b.source === 'input' && plan) {
+        if (!(b.ref && inputKeys.has(b.ref))) errors.push(`component ${c.id}: binding '${field}' references unknown input '${b.ref}'`);
+      }
+    }
+  }
+  return { ok: errors.length === 0, errors };
 }

@@ -224,6 +224,49 @@
         "superseded": true,
         "userValueKept": true
       }
+    },
+    {
+      "id": "UI-05",
+      "title": "UI-05: cross-component selection — table rows and chart bars publish one selection",
+      "priority": "P1",
+      "expected": {
+        "singleSelection": true,
+        "selectionEvent": true
+      }
+    },
+    {
+      "id": "UI-06",
+      "title": "UI-06: ActionRequest — stale baseRevision rejected, fresh request applied",
+      "priority": "P0",
+      "expected": {
+        "staleRejected": true,
+        "freshApplied": true
+      }
+    },
+    {
+      "id": "DAG-02",
+      "title": "DAG-02: input change emits dataset.updated — the invalidation trail",
+      "priority": "P1",
+      "expected": {
+        "invalidationEvent": true
+      }
+    },
+    {
+      "id": "DATA-01",
+      "title": "DATA-01: multi-dataset join — two CSVs, one shared key, local DuckDB",
+      "priority": "P0",
+      "expected": {
+        "joinedCardVisible": true,
+        "innerJoinKeys": true
+      }
+    },
+    {
+      "id": "DOC-02",
+      "title": "DOC-02: create-artifact writes an artifact from the committed snapshot",
+      "priority": "P1",
+      "expected": {
+        "artifactDownloaded": true
+      }
     }
   ],
   "smoke": [
