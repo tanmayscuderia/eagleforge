@@ -267,7 +267,7 @@
       "expected": {
         "artifactDownloaded": true
       }
-    }
+    },
     {
       "id": "DATA-02",
       "title": "DATA-02: artifact v2 — committed outputs ride in the export",
