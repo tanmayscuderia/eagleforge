@@ -347,7 +347,7 @@ test('SEC-01: failed model compose never presents as model success', async ({ pa
   await expect(page.getByText('rev 1', { exact: true })).toBeVisible(); // deterministic base stands, labeled
 });
 
-test('MEMORY-01/02: session memory is inspectable and revocable', async ({ page }) => {
+test('MEMORY-01: session memory is inspectable and revocable (MEMORY-02 revoke)', async ({ page }) => {
   await buildPricing(page);
   await page.getByRole('button', { name: 'Vault' }).click();
   const panel = page.locator('div.eagle-panel', { hasText: 'What this workspace remembers' });
