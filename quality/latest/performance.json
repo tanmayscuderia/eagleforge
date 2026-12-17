@@ -13,7 +13,7 @@
   "measurements": [
     {
       "op": "homepage-usable",
-      "ms": 433,
+      "ms": 422,
       "budgetMs": 2000
     },
     {
