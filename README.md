@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **99 unit · 30 browser** (fail: 0) |
-| Tested commit | 68b69d9 · deployed 68b69d9 ✅ |
+| Automated tests | **104 unit · 47 browser** (fail: 0) |
+| Tested commit | 54f6b3c · deployed 68b69d9 ⚠️ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-17T15:02:40.912Z |
+| Generated | 2026-12-17T16:29:36.509Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
