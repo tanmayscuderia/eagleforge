@@ -27,7 +27,7 @@ Extract three parts from the user's sentence:
   - rule-breaking words: `overdrive`
   - Intent without a vocabulary word ("feel like a bank", "warmer", "more premium"): `impeccable`, passing the wording as `--prompt`.
   - Vocabulary word plus extra intent ("bolder, keep it monochrome"): that action plus the remainder as `--prompt`.
-  - No direction at all ("better", "improve", "different", "fresh", "redesign", "options", or bare "variants"): Ask with the AskUserQuestion tool and wait for the answer before continuing. Ask one question offering the vocabulary: *"Which direction should the variants take? bolder, quieter, simpler (distill), polished, typography (typeset), color (colorize), layout, motion (animate), playful (delight), or rule-breaking (overdrive)."* Map the reply above; an open reply ("surprise me", "you pick") becomes `impeccable` with the original wording as `--prompt`.
+  - No direction at all ("better", "improve", "different", "fresh", "redesign", "options", or bare "variants"): Ask with Codex's structured user-input/question tool when available, or directly in chat if it is not, and wait for the answer before continuing. Ask one question offering the vocabulary: *"Which direction should the variants take? bolder, quieter, simpler (distill), polished, typography (typeset), color (colorize), layout, motion (animate), playful (delight), or rule-breaking (overdrive)."* Map the reply above; an open reply ("surprise me", "you pick") becomes `impeccable` with the original wording as `--prompt`.
 - **Element description** ("the pricing cards", "the hero heading"): Step 2 resolves it to a selector.
 
 Done when you have a vocabulary action, a count from 1 to 8, and the element description.
