@@ -528,4 +528,54 @@ test('UI-07: workstation docks cards by props.region', async ({ page }) => {
   await expect(page.locator('div[data-region="bottom"]').getByText('Export verified scenario').first()).toBeVisible();
 });
 
+test('PIVOT-01: Perspective boots for real with cross-origin isolation', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'citadel_roles_sample.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(fs.readFileSync(FIX('citadel_roles_sample.csv'))),
+  }]);
+  await expect(page.getByText(/Analytics Studio/i).first()).toBeVisible({ timeout: 45_000 });
+  // the preview/deploy origin sends COOP+COEP — the page is cross-origin isolated
+  await expect(page.evaluate(() => window.crossOriginIsolated)).resolves.toBe(true);
+  // the pivot host mounts the REAL viewer (cold wasm load — generous window)
+  await page.waitForFunction(
+    () => { const h = document.querySelector('[data-testid="pivot-host"]'); return !!h && h.children.length > 0; },
+    undefined,
+    { timeout: 55_000 },
+  );
+  // and when boot succeeds, the honest fallback never shows
+  await expect(page.getByText(/needs cross-origin isolation/)).toHaveCount(0);
+});
+
+test('UI-08: workstation goes full-bleed with auto-regions + applied objective', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{
+    name: 'titles.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('title,likes\nThe Pretty Good Roast Show,239\nHow To Deal With Drunk Uncles,136\nDirecting Sonam Kapoor,191'),
+  }]);
+  await expect(page.getByText(/Analytics Studio/i).first()).toBeVisible({ timeout: 45_000 });
+  // the drop's suggested objective replaces the stale sample prompt
+  const footerVal = await page.locator('footer input').first().inputValue();
+  expect(footerVal.toLowerCase()).not.toContain('enterprise pricing calculator');
+  await page.locator('[data-testid="mode-switcher"] button', { hasText: 'workstation' }).click();
+  // full-bleed: the shell drops max-w in workstation mode
+  const shellHasBleed = await page.evaluate(() => {
+    let el = document.querySelector('main')?.parentElement;
+    while (el && el !== document.body) {
+      if (el.className.includes('max-w-none')) return true;
+      if (el.className.includes('max-w-7xl')) return false;
+      el = el.parentElement;
+    }
+    return false;
+  });
+  expect(shellHasBleed).toBe(true);
+  // auto-regions: badges dock right, quote/read docks bottom — no hints needed
+  await expect(page.locator('div[data-region="right"]').getByText('Grouped by').first()).toBeVisible();
+  await expect(page.locator('div[data-region="bottom"]').getByText(/Read/).first()).toBeVisible();
+  // long text truncates with a tooltip instead of wrapping per character
+  await expect(page.locator('.eagle-panel table td span[title]').first()).toBeVisible();
+});
+
 

@@ -36,6 +36,12 @@ export default defineConfig({
   },
   preview: {
     port: 4173,
+    // COOP/COEP: Perspective's pthreads wasm needs cross-origin isolation —
+    // the local preview then exercises the REAL boot path (PIVOT-01).
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
     // Same proxy as dev: CI has no API on 8787 (calls fail → deterministic
     // fallback, unchanged), while local runs reach the real API for LLM tiers.
     proxy: { '/eagleforge/api': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/eagleforge\/api/, '') } },

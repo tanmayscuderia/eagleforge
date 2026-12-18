@@ -1740,7 +1740,7 @@ export default function App() {
     });
 
   /** Any tabular format (XLSX/XLS/ODS/JSON/NDJSON/YAML/TOML/XML) → CSV → ingest. */
-  const importTable = useCallback(async (file: File) => {
+  const importTable = useCallback(async (file: File, objectiveOverride?: string) => {
     addLog(`ingesting table: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     try {
       const { output } = await registry.invoke('eagle.data.import_table.v1', { file }, {
@@ -1749,7 +1749,7 @@ export default function App() {
       const { csv, profile } = output as { csv: string; profile: { rowCount: number } };
       if (!profile.rowCount) { addLog(`⚠ ${file.name}: no rows found`); return; }
       await ingest(file.name, csv);
-      return await buildWorkspace();
+      return await buildWorkspace(objectiveOverride);
     } catch (e) {
       addLog(`⚠ ${file.name}: ${(e as Error).message}`);
       return null;
@@ -1765,7 +1765,10 @@ export default function App() {
     setDropBrief(brief); // instant — the UI knows before parsing starts
     // a stale objective (sample default or empty) must not drive the wrong composition
     const stale = !objective.trim() || objective.trim() === 'Build an enterprise pricing calculator with a minimum margin of 25%';
-    if (stale && brief.suggestedObjective) setObjective(brief.suggestedObjective);
+    // thread the EFFECTIVE objective into this drop's builds — the state update
+    // alone is async, and a stale prompt must never leak into quote cards
+    const effectiveObjective = stale && brief.suggestedObjective ? brief.suggestedObjective : objective;
+    if (stale && brief.suggestedObjective) { setObjective(effectiveObjective); addLog(`objective: ${effectiveObjective}`); }
     const decided: Array<{ file: File; kind: FileKind }> = [];
     for (const f of files) decided.push({ file: f, kind: await detectKind(f) });
 
@@ -1802,7 +1805,7 @@ export default function App() {
     };
 
     for (const d of docs) track(await buildDocumentStudio(d.file), `Document Studio · ${d.file.name}`, 'document');
-    for (const d of tables) track(await importTable(d.file), `Analytics Studio · ${d.file.name}`, 'table');
+    for (const d of tables) track(await importTable(d.file, effectiveObjective), `Analytics Studio · ${d.file.name}`, 'table');
     for (const a of archives) {
       if (archiveDepth.current >= SIZE_CAPS.zipDepth) { addLog(`⚠ ${a.file.name}: nested archives deeper than ${SIZE_CAPS.zipDepth} levels skipped`); continue; }
       try {
@@ -1819,11 +1822,11 @@ export default function App() {
     if (csvs.length) {
       for (const d of csvs) {
         await ingest(d.file.name, await d.file.text());
-        track(await buildWorkspace(), `Analytics Studio · ${d.file.name}`, 'table');
+        track(await buildWorkspace(effectiveObjective), `Analytics Studio · ${d.file.name}`, 'table');
       }
       if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
     }
-    for (const d of sheets) track(await importTable(d.file), `Analytics Studio · ${d.file.name}`, 'table');
+    for (const d of sheets) track(await importTable(d.file, effectiveObjective), `Analytics Studio · ${d.file.name}`, 'table');
     for (const d of audios) track(await buildMedia(d.file, 'audio'), `Audio Studio · ${d.file.name}`, 'audio');
     for (const v of videos) track(await buildMedia(v.file, 'video'), `Video Inspector · ${v.file.name}`, 'video');
     for (const img of images) track(await buildImageStudio(img.file), `Image Studio · ${img.file.name}`, 'image');
@@ -1992,7 +1995,7 @@ export default function App() {
 
   return (
     <div
-      className="mx-auto flex h-screen max-w-7xl flex-col p-4 gap-4"
+      className={`mx-auto flex h-screen flex-col p-4 gap-4 ${layoutMode === 'workstation' ? 'max-w-none' : 'max-w-7xl'}`}
       onPaste={(e) => {
         const pasted = Array.from(e.clipboardData?.files ?? []);
         if (pasted.length) { e.preventDefault(); void routeDropped(pasted); }
