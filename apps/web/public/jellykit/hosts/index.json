@@ -1,68 +1,298 @@
 {
-  "business": [
-    "amount-in-words",
-    "cagr-calculator",
-    "compound-interest-calculator",
-    "mortgage-calculator",
-    "rule-of-72",
-    "savings-goal-calculator",
-    "simple-interest-calculator"
-  ],
-  "calc": [
-    "add-subtract-days",
-    "age-calculator",
-    "aspect-ratio-calculator",
-    "big-number-calculator",
-    "bitwise-calculator",
-    "body-fat-calculator",
-    "date-difference-calculator",
-    "date-format-converter",
-    "day-of-week-finder",
-    "dpi-print-size-calculator",
-    "due-date-calculator",
-    "duration-calculator",
-    "exponent-root-calculator",
-    "final-grade-calculator",
-    "fraction-calculator",
-    "gpa-calculator",
-    "matrix-calculator",
-    "number-base-converter",
-    "number-to-words",
-    "ohms-law",
-    "ratio-calculator",
-    "relative-time-calculator",
-    "resistor-color-code",
-    "resolution-calculator",
-    "roman-numeral-converter",
-    "scientific-calculator-pro",
-    "sleep-calculator",
-    "time-calculator",
-    "time-card-calculator",
-    "week-number",
-    "working-days-calculator"
-  ],
-  "code": [
-    "css-specificity-calculator",
-    "fetch-code-generator",
-    "ip-address-converter",
-    "ip-range-to-cidr",
-    "ipv6-calculator",
-    "semver-calculator",
-    "subnet-calculator",
-    "subnet-splitter"
-  ],
-  "data": [
-    "average-calculator",
-    "normal-distribution-calculator",
-    "weighted-average-calculator"
-  ],
-  "design": [
-    "color-temperature-converter"
-  ],
-  "social": [
-    "meta-tag-generator",
-    "schema-markup-generator",
-    "serp-snippet-preview",
-    "social-image-size-guide"
-  ]
+  "business": {
+    "tools": {
+      "amount-in-words": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "cagr-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "compound-interest-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "mortgage-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "rule-of-72": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "savings-goal-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "simple-interest-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      }
+    }
+  },
+  "calc": {
+    "tools": {
+      "add-subtract-days": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "age-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "aspect-ratio-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "big-number-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "bitwise-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "body-fat-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "date-difference-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "date-format-converter": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "day-of-week-finder": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "dpi-print-size-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "due-date-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "duration-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "exponent-root-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "final-grade-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "fraction-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "gpa-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "matrix-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "number-base-converter": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "number-to-words": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "ohms-law": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "ratio-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "relative-time-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "resistor-color-code": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "resolution-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "roman-numeral-converter": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "scientific-calculator-pro": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "sleep-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "time-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "time-card-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "week-number": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "working-days-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      }
+    }
+  },
+  "code": {
+    "tools": {
+      "base58-base85-codec": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "css-specificity-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "docker-run-to-compose": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "fetch-code-generator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "ip-address-converter": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "ip-range-to-cidr": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "ipv6-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "semver-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "subnet-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "subnet-splitter": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "url-encoder": {
+        "contract": "convert",
+        "io": "text"
+      }
+    }
+  },
+  "data": {
+    "tools": {
+      "average-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "json-flatten": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "json-string-escape": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "json-to-sql": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "json-to-xml": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "normal-distribution-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "toml-json-converter": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "weighted-average-calculator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "xml-to-json": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "yaml-json-converter": {
+        "contract": "convert",
+        "io": "text"
+      }
+    }
+  },
+  "design": {
+    "tools": {
+      "color-temperature-converter": {
+        "contract": "calculate",
+        "io": "options"
+      }
+    }
+  },
+  "security": {
+    "tools": {
+      "encrypt-file": {
+        "contract": "convert",
+        "io": "file"
+      },
+      "jwk-pem-converter": {
+        "contract": "convert",
+        "io": "text"
+      },
+      "pem-der-converter": {
+        "contract": "convert",
+        "io": "text"
+      }
+    }
+  },
+  "social": {
+    "tools": {
+      "meta-tag-generator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "schema-markup-generator": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "serp-snippet-preview": {
+        "contract": "calculate",
+        "io": "options"
+      },
+      "social-image-size-guide": {
+        "contract": "calculate",
+        "io": "options"
+      }
+    }
+  }
 }

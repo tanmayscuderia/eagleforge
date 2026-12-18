@@ -11,7 +11,7 @@
  *   local     — runs fully offline in this browser, right now
  *   needs-key — works the moment the user connects the NAMED key class
  *   gateway   — requires the deployment's Eagle engine env (honest E_UNAVAILABLE otherwise)
- *   ui-only   — interactive-studio tool; visible, not plan-executable
+ *   ui-only   — embed-only tool (no headless host); reachable through the kit embed capability, not direct execution
  */
 import type { CapabilityRegistry } from '@eagle/capability-registry';
 import type { CapabilityManifest } from '@eagle/contracts';
@@ -104,7 +104,7 @@ export function suggestCapabilities(registry: CapabilityRegistry, kind: FileKind
   };
   for (const c of registry.all().filter((cap) => !cap.tags.includes('jellykit') && cap.tags.some((t) => tags.includes(t)))) push(c);
   for (const c of registry.retrieve(kind === 'audio' || kind === 'video' || kind === 'image' ? kind : tags[0], { limit: 8 })) {
-    if (c.tags.includes('jellykit') && !c.tags.includes('ui-only')) push(c);
+    if (c.tags.includes('jellykit') && !c.tags.includes('ui-only') && !c.tags.includes('kit-embed')) push(c);
   }
   return out.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]).slice(0, limit);
 }

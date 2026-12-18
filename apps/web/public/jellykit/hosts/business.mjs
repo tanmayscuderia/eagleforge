@@ -1544,16 +1544,14 @@ var fields7 = {
 
 // ../../.jellykit-build/entry-business.mjs
 var REG = {};
-REG["amount-in-words"] = { run: (input) => calculate(input), fields };
-REG["cagr-calculator"] = { run: (input) => calculate2(input), fields: fields2 };
-REG["compound-interest-calculator"] = { run: (input) => calculate3(input), fields: fields3 };
-REG["mortgage-calculator"] = { run: (input) => calculate4(input), fields: fields4 };
-REG["rule-of-72"] = { run: (input) => calculate5(input), fields: fields5 };
-REG["savings-goal-calculator"] = { run: (input) => calculate6(input), fields: fields6 };
-REG["simple-interest-calculator"] = { run: (input) => calculate7(input), fields: fields7 };
+REG["amount-in-words"] = { contract: "calculate", io: "options", call: (args) => calculate(args), fields };
+REG["cagr-calculator"] = { contract: "calculate", io: "options", call: (args) => calculate2(args), fields: fields2 };
+REG["compound-interest-calculator"] = { contract: "calculate", io: "options", call: (args) => calculate3(args), fields: fields3 };
+REG["mortgage-calculator"] = { contract: "calculate", io: "options", call: (args) => calculate4(args), fields: fields4 };
+REG["rule-of-72"] = { contract: "calculate", io: "options", call: (args) => calculate5(args), fields: fields5 };
+REG["savings-goal-calculator"] = { contract: "calculate", io: "options", call: (args) => calculate6(args), fields: fields6 };
+REG["simple-interest-calculator"] = { contract: "calculate", io: "options", call: (args) => calculate7(args), fields: fields7 };
 var TOOLS = REG;
-var SLUGS = ["amount-in-words", "cagr-calculator", "compound-interest-calculator", "mortgage-calculator", "rule-of-72", "savings-goal-calculator", "simple-interest-calculator"];
 export {
-  SLUGS,
   TOOLS
 };

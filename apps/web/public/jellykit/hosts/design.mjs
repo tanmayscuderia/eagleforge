@@ -3077,10 +3077,8 @@ var fields = {
 
 // ../../.jellykit-build/entry-design.mjs
 var REG = {};
-REG["color-temperature-converter"] = { run: (input) => calculate(input), fields };
+REG["color-temperature-converter"] = { contract: "calculate", io: "options", call: (args) => calculate(args), fields };
 var TOOLS = REG;
-var SLUGS = ["color-temperature-converter"];
 export {
-  SLUGS,
   TOOLS
 };

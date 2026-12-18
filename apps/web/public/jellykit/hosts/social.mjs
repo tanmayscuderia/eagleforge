@@ -1568,13 +1568,11 @@ var fields4 = {
 
 // ../../.jellykit-build/entry-social.mjs
 var REG = {};
-REG["meta-tag-generator"] = { run: (input) => calculate(input), fields };
-REG["schema-markup-generator"] = { run: (input) => calculate2(input), fields: fields2 };
-REG["serp-snippet-preview"] = { run: (input) => calculate3(input), fields: fields3 };
-REG["social-image-size-guide"] = { run: (input) => calculate4(input), fields: fields4 };
+REG["meta-tag-generator"] = { contract: "calculate", io: "options", call: (args) => calculate(args), fields };
+REG["schema-markup-generator"] = { contract: "calculate", io: "options", call: (args) => calculate2(args), fields: fields2 };
+REG["serp-snippet-preview"] = { contract: "calculate", io: "options", call: (args) => calculate3(args), fields: fields3 };
+REG["social-image-size-guide"] = { contract: "calculate", io: "options", call: (args) => calculate4(args), fields: fields4 };
 var TOOLS = REG;
-var SLUGS = ["meta-tag-generator", "schema-markup-generator", "serp-snippet-preview", "social-image-size-guide"];
 export {
-  SLUGS,
   TOOLS
 };

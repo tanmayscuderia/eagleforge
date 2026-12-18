@@ -133,6 +133,17 @@
       ]
     },
     {
+      "capabilityId": "jellykit.embed.run.v1",
+      "tests": {
+        "unit": [
+          "KIT-EMB-01"
+        ],
+        "browser": [
+          "KIT-EMB-01"
+        ]
+      }
+    },
+    {
       "capabilityId": "eagle.search.query.v1",
       "tests": {},
       "knownLimitations": [

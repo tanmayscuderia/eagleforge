@@ -39,6 +39,12 @@ export interface CapabilityManifest {
    *   gateway       — the deployment's Eagle engine env (server/mcp targets)
    */
   requires?: 'model-key' | 'fireworks-key' | 'gateway';
+  /**
+   * EagleKit app page for this tool — same-origin, build-time allowlisted
+   * (category directory + slug). The kit embed driver opens it; never a
+   * model-supplied URL. Absent = not an EagleKit tool.
+   */
+  kitEmbed?: { category: string; slug: string };
   /** Lazy loader — the registry never imports tool code at startup. */
   execute(input: unknown, ctx: ExecutionContext): Promise<unknown>;
   validate?(output: unknown): Promise<ValidationResult>;

@@ -88,7 +88,7 @@ slot / pinned model / deterministic fallback`.
 [Architecture](docs/ARCHITECTURE.md) · [Capability Registry](docs/CAPABILITY-REGISTRY.md) ·
 [Context Fabric](docs/CONTEXT-FABRIC.md) · [DAG Execution](docs/DAG-EXECUTION.md) ·
 [Model Routing](docs/MODEL-ROUTING.md) · [Workspace Renderer](docs/WORKSPACE-RENDERER.md) ·
-[Supported Formats](docs/SUPPORTED-FORMATS.md) · [Dynamic UI](docs/UI-DYNAMIC-DESIGN.md) ·
+[Supported Formats](docs/SUPPORTED-FORMATS.md) · [Use Cases](docs/USE-CASES.md) · [Dynamic UI](docs/UI-DYNAMIC-DESIGN.md) ·
 [Integrations](docs/INTEGRATIONS.md) · [Security](docs/SECURITY.md) ·
 [Deployment](docs/DEPLOYMENT.md) · [Quality Ledger](docs/QUALITY-LEDGER.md) ·
 [Quality Gates](docs/QUALITY-GATES.md) · [Test Matrix](docs/TEST-MATRIX.md) ·

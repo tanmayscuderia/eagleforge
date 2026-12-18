@@ -25,7 +25,7 @@ export type Tier = 'local' | 'needs-key' | 'gateway' | 'ui-only';
 
 /** Availability of ONE capability resolved against THIS deployment's keys. */
 export function tierOf(cap: CapabilityManifest, keys: KeyContext): Tier {
-  if (cap.tags.includes('ui-only')) return 'ui-only';
+  if (cap.tags.includes('ui-only') || cap.tags.includes('kit-embed')) return 'ui-only';
   switch (cap.requires) {
     case 'gateway':
       return 'gateway';
@@ -43,7 +43,7 @@ const TIER_LABEL: Record<Tier, string> = {
   local: 'EXECUTABLE NOW (registry ids — run_capability)',
   'needs-key': 'POSSIBLE — NEEDS A KEY (never attempt until connected)',
   gateway: 'GATEWAY-GATED (deployment env — honest E_UNAVAILABLE without it)',
-  'ui-only': 'UI-ONLY (runs inside its studio — NOT callable via run_capability)',
+  'ui-only': 'EMBED-ONLY (no headless logic — run via jellykit.embed.run.v1 {toolId}; honest E_KIT_ABSENT without the EagleKit app export)',
 };
 
 const UNLOCK_GATEWAY = 'Requires the deployment gateway env';
@@ -68,7 +68,7 @@ export function unlockFor(cap: CapabilityManifest): string {
 }
 
 const isJellykit = (cap: CapabilityManifest): boolean => cap.tags.includes('jellykit');
-const isCallable = (cap: CapabilityManifest): boolean => !cap.tags.includes('ui-only');
+const isCallable = (cap: CapabilityManifest): boolean => !cap.tags.includes('ui-only') && !cap.tags.includes('kit-embed');
 
 /**
  * The catalog block for the copilot brief — derived, compact, complete for
@@ -91,7 +91,7 @@ export function catalogBlock(registry: CapabilityRegistry, keys: KeyContext): st
   }
   if (jelly.length) {
     lines.push(
-      `JELLYKIT UNIVERSE: ${jellyHeadless.length} headless-executable (real schemas — callable via run_capability) · ${jellyUiOnly.length} ui-only (their studio, not callable). Find them: list_capabilities {query}.`,
+      `JELLYKIT UNIVERSE: ${jellyHeadless.length} headless-executable (real schemas — callable via run_capability) · ${jellyUiOnly.length} embed-only (run via jellykit.embed.run.v1 {toolId} — it mounts the real EagleKit tool page; honest E_KIT_ABSENT when the app export is not deployed). Find them: list_capabilities {query}.`,
     );
     const headSample = jellyHeadless.slice(0, 5).map((c) => c.id);
     if (headSample.length) lines.push(`  e.g. ${headSample.join(', ')}`);
@@ -164,7 +164,7 @@ export function resolveAsk(registry: CapabilityRegistry, ask: string, keys: KeyC
   if (tier === 'gateway') {
     return { verdict: 'gateway', id: top.id, detail: `${top.id} — ${shortDesc(top)}; ${UNLOCK_GATEWAY} (honest E_UNAVAILABLE otherwise).`, alternatives };
   }
-  return { verdict: 'ui-only', id: top.id, detail: `${top.id} — runs inside its ${top.tags.includes('jellykit') ? 'EagleKit' : 'app'} studio; NOT callable from the plan loop.`, alternatives };
+  return { verdict: 'ui-only', id: top.id, detail: `${top.id} — no headless host; run it through jellykit.embed.run.v1 {toolId: '${top.id}'} (needs the EagleKit app export deployed, else honest E_KIT_ABSENT).`, alternatives };
 }
 
 /** Nearest REGISTERED ids for a failed/unknown id — did-you-mean from the registry itself. */

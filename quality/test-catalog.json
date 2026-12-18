@@ -518,10 +518,19 @@
     },
     {
       "id": "JIT-03",
-      "title": "JIT-03: UI-only EagleKit tools fail honestly — never a fake result",
+      "title": "JIT-03: embed-only EagleKit tools fail honestly — never a fake result",
       "priority": "P0",
       "expected": {
         "honestFailure": true
+      }
+    },
+    {
+      "id": "KIT-EMB-01",
+      "title": "KIT-EMB-01: the kit embed capability runs the vocabulary — or says exactly why not",
+      "priority": "P1",
+      "expected": {
+        "appPresentCompletes": true,
+        "appAbsentFailsWithCodedError": true
       }
     },
     {
