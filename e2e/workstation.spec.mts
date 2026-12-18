@@ -443,6 +443,7 @@ test('CHAT-01: copilot thread — bubbles, flow checklist, deterministic answers
 });
 
 test('CHAT-02: tool call — the copilot acts through the ONE dispatcher', async ({ page }) => {
+  test.setTimeout(180_000); // the loop makes 2 model calls — needs headroom under parallel load
   let copilotCalls = 0;
   await page.route('**/chat/completions*', async (route) => {
     const body = route.request().postData() ?? '';

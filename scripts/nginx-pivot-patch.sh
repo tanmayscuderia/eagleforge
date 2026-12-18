@@ -5,7 +5,7 @@
 set -euo pipefail
 ssh -o BatchMode=yes ats-vps 'bash -s' << 'REMOTE'
 set -euo pipefail
-CONF=$(grep -rln "eagleforge" /etc/nginx/sites-enabled/ 2>/dev/null | head -1)
+CONF=$(grep -rln "eagleforge" /etc/nginx/sites-enabled/ /etc/nginx/sites-available/ 2>/dev/null | grep -v prev | head -1)
 [ -n "$CONF" ] || { echo "no conf found"; exit 1; }
 echo "conf: $CONF"
 cp "$CONF" "$CONF.bak-pivot"

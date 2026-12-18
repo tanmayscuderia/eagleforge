@@ -1596,7 +1596,7 @@ export default function App() {
       next.push({ label: '📊 Recompose as a pie', run: () => void buildWorkspace(`${objective}, as a pie`) });
       next.push({ label: '⎘ Artifact from committed snapshot', run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: 'create-artifact', arguments: {} }) });
     }
-    setSuggested(next);
+    setSuggested((prev) => (prev.length ? prev : next)); // proposed actions win until consumed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.workspaceId, mediaFile, objective, dispatchAction, buildWorkspace, runSpectrogram, runTranscribe, runClip, runContactSheet]);
 
