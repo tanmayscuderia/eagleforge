@@ -6,14 +6,14 @@
 | | |
 |---|---|
 | Automated tests | **106 unit · 55 browser** (fail: 0) |
-| Tested commit | 3ddd5e5 · deployed f962136 ⚠️ |
+| Tested commit | 3dffbc3 · deployed 3dffbc3 ✅ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-18T03:50:25.027Z |
+| Generated | 2026-12-18T05:50:03.979Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
