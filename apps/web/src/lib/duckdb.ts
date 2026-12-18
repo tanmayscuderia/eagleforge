@@ -127,6 +127,52 @@ export async function listTables(): Promise<Array<{ name: string; kind: 'dataset
   return tables;
 }
 
+// ─── Agent data access: schema discovery + cross-table SQL (agent surface) ──
+
+/** Honest bound on agent-issued query output. */
+export const AGENT_QUERY_ROW_CAP = 200;
+
+/** Schema of a registered/derived table (DESCRIBE) — lets the agent write correct SQL. */
+export async function describeTable(name: string): Promise<Array<{ column_name: string; column_type: string }>> {
+  const db = await getDB();
+  const conn = await db.connect();
+  try {
+    const result = await conn.query(`DESCRIBE ${qid(name)}`);
+    return result.toArray().map((row) => ({
+      column_name: String((row as Record<string, unknown>)['column_name'] ?? ''),
+      column_type: String((row as Record<string, unknown>)['column_type'] ?? ''),
+    }));
+  } finally {
+    await conn.close();
+  }
+}
+
+/**
+ * Run a policy-checked SELECT over ANY registered/derived tables (documents
+ * pages tables, datasets, workspace CTAS tables). Mutex-serialized with every
+ * other query; output capped at AGENT_QUERY_ROW_CAP rows.
+ */
+export function queryTables(sql: string): Promise<Array<Record<string, unknown>>> {
+  const run = sqlChain.then(async () => {
+    assertSafeSql(sql);
+    const db = await getDB();
+    const conn = await db.connect();
+    try {
+      const result = await conn.query(sql);
+      const rows = result.toArray().map((row) => {
+        const o: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(row)) o[k] = v instanceof Uint32Array ? Number(v) : typeof v === 'bigint' ? Number(v) : v;
+        return o;
+      });
+      return rows.slice(0, AGENT_QUERY_ROW_CAP);
+    } finally {
+      await conn.close();
+    }
+  });
+  sqlChain = run.catch(() => undefined);
+  return run;
+}
+
 // ─── Multi-dataset JOIN (Phase 3, DATA-01) ──────────────────────────────────
 
 /** Serialize row objects to CSV text (RFC-4180 quoting) for registration. */

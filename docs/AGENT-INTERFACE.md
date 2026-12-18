@@ -47,17 +47,29 @@ Every mutation — human or model — flows through `dispatchWorkspaceAction` /
 
 ## 3. Tool calling (the agentic copilot)
 
-`apps/web/src/lib/agentLoop.ts` runs a bounded (≤6 turn) tool loop over the
-same chat-completions lane. Tools:
+`apps/web/src/lib/agentLoop.ts` runs a bounded (≤8 turn, wall-clock-capped)
+tool loop over the same chat-completions lane. The loop carries layered memory
+(see `docs/AGENT-MEMORY.md`), maintains a session task tree, reflects
+(thinking enabled, bounded) after tool failures, and is stoppable
+(AbortController → Jobs panel → honest "what completed" reply). Tools:
 
 | Tool | Effect |
 |---|---|
 | `get_workspace_state` | read-only: committed snapshot, inputs, events, selection |
 | `check_feasibility` | zero-cost deterministic oracle: is this ask executable on THIS deployment? Verdict `now / needs / gateway / ui-only / unknown` + nearest local alternatives — no tokens, no execution |
-| `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) |
-| `dispatch_action` | one ActionRequest through the dispatcher (stale-gated) |
+| `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) — this GENERATES UI |
+| `dispatch_action` | one ActionRequest through the dispatcher (stale-gated) — includes `component.add/update/remove` (incremental UI generation over the 27-component vocabulary), `dataset.join`, `node.*` |
 | `run_capability` | execute any registered capability, validated output returned; on failure — honest error + the feasibility verdict's nearest alternatives |
-| `propose_actions` | render 1–4 one-click action buttons for the user |
+| `propose_actions` | render 1–4 one-click action buttons for the user (deduped by label) |
+| `update_tasks` | maintain the session task tree: `op=add` (plan first for multi-step asks), `op=update` (done/failed/blocked + note), `op=replace` (re-plan after failure; completed history stays) — the plan/backtrack/proceed mechanism |
+| `save_memory` | persist a durable workspace fact (kinds: dataset / result / error / preference / fact) — recall is automatic on every future turn |
+| `inspect_run` | read the execution record — snapshot verification, node statuses, receipt totals, typed events; ground truth for "what was done" |
+| `query_data` | read-only SQL (SELECT/WITH) over ALL registered DuckDB tables — spreadsheets, document page tables, derived tables; capped at 200 rows |
+| `list_tables` | list every registered table with its schema (columns + types) — call before `query_data` |
+
+Deterministic loop-control intents are handled BEFORE any model call (zero
+tokens, work keyless): `stop` aborts the run, `continue`/`go back` operate the
+task tree, `what did you do` answers from the tree + execution record.
 
 Mutations execute only through the dispatcher. Lanes without function-calling
 support fall back to the JSON compose protocol, labeled.

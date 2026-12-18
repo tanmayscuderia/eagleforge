@@ -105,17 +105,27 @@ product.
 
 - **Repair loop** — shipped: validation errors feed back to the model
   once; it fixes its own plan or we fall back.
-- **Agentic tool loop** — SHIPPED (Dec 17, extended Dec 18):
-  `apps/web/src/lib/agentLoop.ts` runs a bounded (≤6 turn)
-  function-calling loop with tools `get_workspace_state ·
-  check_feasibility · compose_workspace · dispatch_action ·
-  run_capability · propose_actions`; every mutation executes through the
-  kernel dispatcher (baseRevision-gated). `check_feasibility` is a
-  **zero-cost deterministic oracle** — no tokens, no execution: verdict
-  `now / needs / gateway / ui-only / unknown` + the nearest local
-  alternatives; the copilot calls it BEFORE promising anything
-  multi-step. `run_capability` failures return the honest error plus the
-  feasibility verdict's alternatives, never a bare throw. Canonical
+- **Agentic tool loop** — SHIPPED (Dec 17, extended Dec 18 — v2):
+  `apps/web/src/lib/agentLoop.ts` runs a bounded (≤8 turn, wall-clock-capped,
+  stoppable) function-calling loop with tools `get_workspace_state ·
+  check_feasibility · compose_workspace · dispatch_action (incl.
+  component.add/update/remove UI mutation, dataset.join) · run_capability ·
+  propose_actions · update_tasks · save_memory · inspect_run · query_data ·
+  list_tables`; every mutation executes through the kernel dispatcher
+  (baseRevision-gated). Wire correctness lives at the SINGLE serialization
+  boundary (`packages/intelligence-router`): bare tool specs are normalized to
+  `{type:'function', function:{…}}` (fixes the strict z.ai
+  `tools[0].type` 400), real upstream `tool_call.id`s round-trip into
+  protocol-correct turn-2 replay (assistant turns carry their `tool_calls`),
+  and `reasoning: 'enable'|'disable'` controls GLM-5.x thinking — off for
+  compose, ON for the bounded reflection turn after a tool failure.
+  The task tree (`update_tasks`) is the plan/backtrack/proceed mechanism;
+  layered memory rides every brief (docs/AGENT-MEMORY.md);
+  `stop / continue / go back / what did you do` are deterministic control
+  intents handled before any model call. `check_feasibility` remains the
+  **zero-cost deterministic oracle**; `run_capability` failures return the
+  honest error plus alternatives; `query_data` is read-only SQL (policy +
+  mutex + 200-row cap) across ALL registered DuckDB tables. Canonical
   contract: docs/AGENT-INTERFACE.md.
   Lanes without function-calling fall back to the JSON protocol, labeled.
 - **JIT catalog execution** — SHIPPED (Dec 18): `scripts/build-jellykit-hosts.mjs`

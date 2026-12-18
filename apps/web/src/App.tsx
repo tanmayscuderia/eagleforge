@@ -21,6 +21,11 @@ import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
 import { runAgentTurn } from './lib/agentLoop';
+import {
+  saveFact, recallFacts, listFacts, findPlaybook, listPlaybooks, renderMemoryBlock,
+  loadThread, appendThread, loadTasks, saveTasks, taskOutcomeSummary, hydrateFacts, hydratePlaybooks,
+  type AgentTask,
+} from './lib/agentMemory';
 import { renderFeasibilityBlock, checkFeasibility, fwUsableProvider } from './lib/feasibility';
 import { TranscribeUnavailableError } from './lib/transcribe';
 import { jobs, useJobs } from './lib/jobs';
@@ -36,7 +41,7 @@ import { documentExtractCap, tableImportCap } from './lib/documentCapabilities';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
 import { filesFromZip, fileFromGz } from './lib/archives';
-import { listTables, registerDataset, warmDuckDB } from './lib/duckdb';
+import { listTables, registerDataset, warmDuckDB, queryTables, describeTable } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
@@ -117,6 +122,10 @@ export default function App() {
   const [lastReasoning, setLastReasoning] = useState<{ model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [agentStream, setAgentStream] = useState<{ phase: string; model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [agentMessages, setAgentMessages] = useState<Array<{ id: number; role: 'you' | 'agent' | 'tool'; text: string }>>([]);
+  const agentAbortRef = useRef<AbortController | null>(null); // stop plumbing — the loop + tools see this signal
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [taskTree, setTaskTree] = useState<AgentTask[]>([]); // L2 task state — persisted per session
+  const [memTick, setMemTick] = useState(0); // re-render tick after async memory hydration
   const [agentInput, setAgentInput] = useState('');
   const threadIdRef = useRef(0);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
@@ -127,6 +136,20 @@ export default function App() {
   const copilotDownRef = useRef(false); // session-sticky: one network failure parks the loop, recovery on model-available
   useEffect(() => { threadEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [agentMessages]);
   useEffect(() => { if (modelStatus === 'available') copilotDownRef.current = false; }, [modelStatus]);
+  // Restore the agent's persisted state (L0 thread + L2 task tree + L2 facts + L3 playbooks)
+  // after a reload — unfinished tasks reappear so "continue" picks up mid-task.
+  useEffect(() => {
+    const sid = world.sessionId || 'session';
+    let alive = true;
+    void (async () => {
+      const [tree] = await Promise.all([loadTasks(sid), hydrateFacts(world.workspaceId || 'workspace'), hydratePlaybooks()]);
+      if (alive) {
+        setTaskTree(tree.filter((x) => x.status === 'pending' || x.status === 'running' || x.status === 'blocked'));
+        setMemTick((t) => t + 1); // re-render the Memory panel once durable state is hydrated
+      }
+    })();
+    return () => { alive = false; };
+  }, [world.sessionId, world.workspaceId]);
   const jobsList = useJobs();
   const eventList = useEvents();
   const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
@@ -1299,14 +1322,64 @@ export default function App() {
     pushMsg('you', t);
     const ws = plan?.workspaceId ?? '';
 
+    // ── deterministic loop-control intents — no model call, always available ──
+    const sid = world.sessionId || 'session';
+    const wId = useEagle.getState().world.workspaceId || 'workspace';
+    if (/^stop\b/i.test(t)) {
+      if (agentAbortRef.current) { agentAbortRef.current.abort(); reply('Stopping — the run will report what completed.'); }
+      else reply('Nothing is running right now.');
+      return;
+    }
+    if (/what did you do|what have you done|what.*(completed|finished)|task status|where are we/i.test(t)) {
+      const tree = await loadTasks(sid);
+      const s = useEagle.getState();
+      reply([
+        tree.length ? `Task tree — ${taskOutcomeSummary(tree)}` : 'No active task tree.',
+        s.snapshot ? `Last run: ${s.snapshot.runId.slice(0, 8)} · execution ${s.snapshot.executionVerified ? 'verified' : 'incomplete'} · business ${s.snapshot.businessVerification ?? 'n/a'} · ${Object.keys(s.snapshot.nodeStatuses).length} nodes` : 'No runs yet.',
+        `Recent events: ${events.log().slice(0, 5).map((e) => e.type).join(', ') || 'none'}.`,
+      ].join('\n'));
+      return;
+    }
+    let loopQuestion = t;
+    if (/^(continue|carry on|resume|proceed)\b/i.test(t)) {
+      const tree = await loadTasks(sid);
+      if (!tree.some((x) => x.status === 'pending' || x.status === 'running')) { reply('Nothing pending — the task tree is complete. What next?'); return; }
+      loopQuestion = 'Continue the task tree from the first pending/running task. Mark progress with update_tasks (done/failed + note) as you go.';
+    }
+    if (/\bgo back\b|backtrack|re-?plan\b|redo\b/i.test(t)) {
+      const tree = await loadTasks(sid);
+      const target = tree.find((x) => x.status === 'running') ?? [...tree].reverse().find((x) => x.status === 'done');
+      if (!target) { reply('Nothing to backtrack — no task has run yet.'); return; }
+      loopQuestion = `Backtrack: the step "${target.title}" was rejected by the user. Mark it failed (update_tasks op=update), re-plan the remaining steps (op=replace), and continue.`;
+    }
+
     // ── agentic tool loop when a model may be reachable; deterministic otherwise ──
     const canLoop = !copilotDownRef.current;
     if (canLoop) {
+      const abort = new AbortController();
+      agentAbortRef.current = abort;
+      setAgentBusy(true);
+      const jobA = jobs.begin('agent loop — ' + t.slice(0, 40), 'agent');
       try {
       reply('Operating the kernel…');
+      // Layered memory: L0 thread (persisted) · L1 episodic · L2 facts + tree · L3 playbook
+      const [hist, tree, facts, playbooks] = await Promise.all([
+        loadThread(sid), loadTasks(sid), hydrateFacts(wId), hydratePlaybooks(),
+      ]);
+      setTaskTree(tree);
+      const memoryText = renderMemoryBlock({
+        episodic: memoryBlock(world.sessionId, 6),
+        facts: recallFacts(facts, loopQuestion),
+        playbook: findPlaybook(playbooks, loopQuestion),
+      });
       const outcome = await runAgentTurn({
         config: routerConfig,
-        question: t,
+        question: loopQuestion,
+        taskTree: tree,
+        memoryText,
+        history: hist.slice(-8).map((h) => ({ role: h.role, text: h.text })),
+        signal: abort.signal,
+        onTasks: (next) => { setTaskTree(next); void saveTasks(sid, next); },
         workspaceBrief: (() => {
           const s = useEagle.getState();
           return [
@@ -1315,6 +1388,7 @@ export default function App() {
             `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
             `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
             `stt: ${fwUsableProvider(routerConfig.provider) ? 'possible (Fireworks key required — check_feasibility first)' : 'NOT possible with the current provider key'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
+            renderFeasibilityBlock(ingestedKindsRef.current, { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey }),
           ].join('\n');
         })(),
         executeTool: async (name, args) => {
@@ -1348,22 +1422,67 @@ export default function App() {
             setSuggested(actions.filter((a) => a.label && a.actionType).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: (a.arguments ?? {}) as Record<string, unknown> }) })));
             return { ok: true, summary: `${actions.length} suggested actions shown to the user` };
           }
+          if (name === 'save_memory') {
+            const kind = String(args.kind ?? 'fact');
+            const text = String(args.text ?? '');
+            const list = await saveFact(wId, kind, text);
+            remember(world.sessionId, kind, text.slice(0, 220));
+            return { ok: true, summary: `saved [${kind}] — ${list.length} durable facts on this workspace` };
+          }
+          if (name === 'inspect_run') {
+            const s = useEagle.getState();
+            const snap = s.snapshot
+              ? { runId: s.snapshot.runId, inputVersion: s.snapshot.inputVersion, executionVerified: s.snapshot.executionVerified, businessVerification: s.snapshot.businessVerification }
+              : null;
+            return {
+              ok: true,
+              summary: 'execution record read (ground truth)',
+              data: {
+                snapshot: snap,
+                nodes: s.snapshot?.nodeStatuses ?? {},
+                events: events.log().slice(0, 8).map((e) => ({ type: e.type, at: e.timestamp, origin: e.origin })),
+                receiptModelCalls: s.receipt?.modelCalls?.length ?? 0,
+              },
+            };
+          }
+          if (name === 'query_data') {
+            try {
+              const rows = await queryTables(String(args.sql ?? ''));
+              return { ok: true, summary: `${rows.length} rows (cap 200)`, data: { rows: rows.slice(0, 50), rowCount: rows.length } };
+            } catch (e) {
+              return { ok: false, summary: `sql rejected or failed: ${(e as Error).message}` };
+            }
+          }
+          if (name === 'list_tables') {
+            const tables = await listTables();
+            const withSchema = await Promise.all(tables.slice(0, 10).map(async (tb) => ({ name: tb.name, kind: tb.kind, columns: await describeTable(tb.name).catch(() => []) })));
+            return { ok: true, summary: `${tables.length} tables registered`, data: { tables: withSchema } };
+          }
           return { ok: false, summary: `unknown tool ${name}` };
         },
       });
       for (const tr of outcome.toolTrace) pushMsg('tool', `${tr.ok ? '✓' : '✗'} ${tr.name} — ${tr.summary}`);
       if (outcome.servedModel) remember(useEagle.getState().world.sessionId, 'compose', `copilot loop via ${outcome.servedModel}`);
+      // L0 thread persistence — the conversation survives reloads
+      void appendThread(sid, 'you', t);
+      for (const r of outcome.replies) void appendThread(sid, 'agent', r);
       if (outcome.proposedActions.length) {
-        setSuggested(outcome.proposedActions.map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: a.arguments }) })));
+        const seenA = new Set<string>();
+        setSuggested(outcome.proposedActions.filter((a) => { if (seenA.has(a.label)) return false; seenA.add(a.label); return true; }).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: a.arguments }) })));
       }
       for (const r of outcome.replies) reply(r);
       if (!outcome.replies.length && outcome.proposedActions.length) reply('Done — pick a next step below.');
       if (!outcome.replies.length && !outcome.proposedActions.length) reply('No tool path found — the deterministic chips below still work.');
+      if (outcome.stopped) jobs.cancel(jobA, 'stopped by user'); else jobs.done(jobA, `${outcome.toolTrace.length} tools · ${outcome.reflections} re-plan(s)`);
       return;
       } catch (loopError) {
+        jobs.fail(jobA, (loopError as Error).message);
         copilotDownRef.current = true; // park the loop — recovers when the model returns
         pushMsg('tool', `✗ copilot loop — ${(loopError as Error).message}`);
         addLog(`⚠ copilot loop unavailable (${(loopError as Error).message}) — deterministic answers continue`);
+      } finally {
+        setAgentBusy(false);
+        agentAbortRef.current = null;
       }
     }
 
@@ -2579,7 +2698,10 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <div className="eagle-label">✦ Agent — copilot</div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${agentStream ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} title={agentStream ? 'working' : 'idle'} />
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${agentBusy || agentStream ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} title={agentBusy ? 'working — stoppable' : 'idle'} />
+                    {agentBusy && (
+                      <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn !px-2 !py-0.5 !text-[10px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
+                    )}
                     <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
                   </div>
                 </div>
@@ -2600,6 +2722,23 @@ export default function App() {
                     ));
                   })()}
                 </div>
+                {/* L2 task tree — the agent's plan: plan → proceed → backtrack, persisted */}
+                {taskTree.length > 0 && (
+                  <div className="mt-2" data-testid="task-tree">
+                    <div className="eagle-label">Task tree</div>
+                    <div className="mt-1.5 space-y-0.5">
+                      {taskTree.slice(0, 8).map((task) => (
+                        <div key={task.id} className="flex items-center gap-1.5 text-[11px]" title={task.note ? `${task.title} — ${task.note}` : task.title}>
+                          <span className={`shrink-0 ${task.status === 'done' ? 'text-emerald-500' : task.status === 'failed' ? 'text-red-500' : task.status === 'running' ? 'animate-pulse text-amber-500' : task.status === 'blocked' ? 'text-muted' : 'text-sky-500'}`}>
+                            {task.status === 'done' ? '✓' : task.status === 'failed' ? '✗' : task.status === 'running' ? '⟳' : task.status === 'blocked' ? '⊘' : '○'}
+                          </span>
+                          <span className={`min-w-0 flex-1 truncate ${task.status === 'done' ? 'text-muted' : task.status === 'failed' ? 'text-red-500/80 line-through' : 'text-ink-2'}`}>{task.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-2 flex flex-wrap gap-1">
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? 'model connected' : 'deterministic')}</span>
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{world.artifacts.length} sources</span>
@@ -2666,7 +2805,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="mt-3">
+                  <div data-testid="memory-panel" data-tick={memTick} className="mt-3">
                   <div className="eagle-label">Memory — this session</div>
                   <div className="mt-1.5 space-y-1">
                     {memoryBlock(world.sessionId, 3).length === 0 ? (
@@ -2675,7 +2814,10 @@ export default function App() {
                       <div key={i} className="truncate text-[11px] text-ink-2">· {m.text}</div>
                     ))}
                   </div>
-                </div>
+                  {(listFacts(world.workspaceId).length > 0 || listPlaybooks().length > 0) && (
+                    <div className="mt-1 text-[10px] text-muted">{listFacts(world.workspaceId).length} durable facts · {listPlaybooks().length} playbooks (survive reloads)</div>
+                  )}
+                  </div>
 
                 {agentMessages.length > 0 && (
                   <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1" data-testid="copilot-thread" aria-live="polite">
