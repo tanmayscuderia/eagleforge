@@ -176,3 +176,29 @@ provider calls vs fixtures, real workers vs simulated jobs.
   extraction assertions.
 - **Evidence** — typecheck 0 errors · 109 unit · 73 browser E2E vs local
   preview (67 pass · 6 llm-tier skip: real-key tier).
+
+## Status — Dec 19 (EagleKit v2: the whole vocabulary executes)
+
+- **KIT-EMB ✅** — the bridge is bidirectional: 67 tools run headless through
+  host contracts (`calculate`/`convert(text|file)`/`run`), and every one of
+  the 845 runs through `jellykit.embed.run.v1`, which mounts the real EagleKit
+  tool page same-origin (`scripts/build-jellykit-app.mjs` →
+  `/jellykit/app/`) over a small postMessage protocol — honest `E_KIT_ABSENT`
+  when the export is not deployed, never a fake result.
+- **kittool card ✅** — the 30th workspace component embeds a live tool run in
+  the card (visible iframe while running, outputs land inline as text/files/
+  readout, rerun button, "open in app" link). The card names a TOOL; the page
+  URL resolves only through the build-time allowlist.
+- **Action-space honesty ✅** — `kit-embed`-tagged tools are never advertised
+  as plan-callable; the feasibility oracle names the embed road, and CI
+  (no export) exercises the coded-failure path on every push (KIT-EMB-01/02).
+- **Snapshot discipline ✅** — `pnpm sync:kit` rebuilds catalog + hosts (+app
+  with `--app`) from one EagleKit snapshot; the committed artifacts and the
+  gitignored export can no longer drift apart silently.
+- **Incremental component gate ✅** — component ops judge only the touched
+  component; one stale compose-time binding elsewhere can no longer freeze
+  every future UI op (found live by KIT-EMB-02 on the pricing workspace).
+- **Evidence** — typecheck 0 errors · 144 unit · **79 browser E2E vs local
+  preview, run locally: 73 pass · 6 llm-tier skip · 0 failed** (KIT-EMB-01/02
+  exercise the honest `E_KIT_ABSENT` road; with the export deployed they
+  exercise the embed-completion road).

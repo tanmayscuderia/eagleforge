@@ -79,7 +79,7 @@ nodes finish:
 3. **Capability Registry** — 16 capabilities, lazy execution, retrieval (see
    [CAPABILITY-REGISTRY.md](CAPABILITY-REGISTRY.md)).
 4. **Eagle DAG** — see [DAG-EXECUTION.md](DAG-EXECUTION.md).
-5. **Workspace Renderer** — 21 components (see
+5. **Workspace Renderer** — 30 components, incl. the `kittool` embed card (see
    [WORKSPACE-RENDERER.md](WORKSPACE-RENDERER.md)).
 6. **Persistence** — sessions auto-save to IndexedDB after every verified run
    (world + spec + inputs + receipt + node outputs); Recent sessions restore

@@ -534,6 +534,16 @@
       }
     },
     {
+      "id": "KIT-EMB-02",
+      "title": "KIT-EMB-02: the kittool card embeds a real tool run — or says exactly why not",
+      "priority": "P1",
+      "expected": {
+        "cardRendersThroughComponentGate": true,
+        "appPresentInlineOutputs": true,
+        "appAbsentHonestCardFailure": true
+      }
+    },
+    {
       "id": "AGENT-E2E-001",
       "title": "AGENT-E2E-001: deterministic loop-control intents — inspect and stop answer without a model",
       "priority": "P0",

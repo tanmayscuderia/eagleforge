@@ -8,6 +8,7 @@
 import React from 'react';
 import type { ActionType, ExecutionResult, WorkspaceComponent, WorkspaceSelection, WorkspaceSpec } from '@eagle/contracts';
 import { IconCheck, IconWarn, IconExport } from '../ui/icons';
+import { runKitTool, resolveKitEmbed, kitPageUrl } from '../lib/jellykit/kitEmbed';
 
 export interface RenderContext {
   inputs: Record<string, unknown>;
@@ -83,6 +84,7 @@ const TINT_BY_TYPE: Record<string, string> = {
   audio: 'var(--tint-media)',
   video: 'var(--tint-media)',
   dagview: 'var(--tint-slate)',
+  kittool: 'var(--tint-data)',
   text: 'var(--tint-slate)',
   slider: 'var(--tint-slate)',
   select: 'var(--tint-slate)',
@@ -841,6 +843,126 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   );
 };
 
+type KitRunResult = { text: string | null; readout: unknown; files: Array<{ name: string; type: string; url: string }> };
+
+/**
+ * kittool — an EagleKit tool embedded IN the card. The iframe is the real
+ * tool page (same-origin, mounted visibly while the run settles), the page
+ * resolves through the build-time allowlist (resolveKitEmbed), and the
+ * bridge hands the outputs back inline. Without the deployed app export the
+ * card says exactly that (E_KIT_ABSENT) — it never pretends.
+ */
+const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const p = comp.props as Record<string, unknown>;
+  const toolId = String(p.toolId ?? '');
+  const label = String(p.label ?? (toolId.split('.').slice(2).join(' ') || 'EagleKit tool'));
+  const values = (p.values ?? {}) as Record<string, unknown>;
+  const boundText = resolveBinding(ctx, comp.bindings?.text);
+  const text = typeof p.text === 'string' ? p.text : typeof boundText === 'string' ? boundText : undefined;
+  const hostRef = React.useRef<HTMLDivElement | null>(null);
+  const runNoRef = React.useRef(0);
+  const [phase, setPhase] = React.useState<'running' | 'done' | 'failed'>('running');
+  const [message, setMessage] = React.useState('');
+  const [result, setResult] = React.useState<KitRunResult | null>(null);
+  const [page, setPage] = React.useState<{ category: string; slug: string } | null>(null);
+  const valuesKey = JSON.stringify(values ?? {});
+
+  const run = React.useCallback(async () => {
+    const runNo = ++runNoRef.current;
+    setPhase('running');
+    setResult(null);
+    setMessage('');
+    try {
+      const embed = await resolveKitEmbed(toolId);
+      if (runNo !== runNoRef.current) return;
+      if (!embed) {
+        setPhase('failed');
+        setMessage(`E_KIT_UNKNOWN: "${toolId || '(no toolId)'}" is not an EagleKit tool in this build's allowlist`);
+        return;
+      }
+      setPage(embed);
+      const out = await runKitTool({ category: embed.category, slug: embed.slug, text, values, container: hostRef.current, timeoutMs: 120_000 });
+      if (runNo !== runNoRef.current) return;
+      setResult({
+        text: out.text ?? null,
+        readout: out.readout ?? null,
+        files: out.files.map((f) => ({ name: f.name, type: f.type, url: URL.createObjectURL(f) })),
+      });
+      setPhase('done');
+    } catch (e) {
+      if (runNo !== runNoRef.current) return;
+      const err = e as Error & { code?: string };
+      setPhase('failed');
+      setMessage(`${err.code ?? 'E_KIT'}: ${err.message}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId, text, valuesKey]);
+
+  React.useEffect(() => {
+    void run();
+    return () => {
+      runNoRef.current += 1; // a stale run may never touch state again
+    };
+  }, [run]);
+
+  return (
+    <Card
+      comp={comp}
+      label={label}
+      tone={phase === 'failed' ? 'danger' : phase === 'done' ? 'ok' : 'default'}
+      actions={
+        phase !== 'running' ? (
+          <button
+            className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]"
+            title="Run the embedded tool again"
+            onClick={() => void run()}
+          >
+            run
+          </button>
+        ) : null
+      }
+    >
+      {phase === 'running' ? (
+        <div className="space-y-1" data-testid="kittool-running">
+          <div className="text-xs text-muted">running inside the embedded EagleKit app…</div>
+          <div ref={hostRef} className="h-72 w-full overflow-hidden rounded border border-white/10" />
+        </div>
+      ) : null}
+      {phase === 'failed' ? (
+        <div className="space-y-1" data-testid="kittool-failed">
+          <div className="text-xs text-red-300">{message}</div>
+          <div className="text-[10px] text-muted">headless kit tools still work through run_capability; embed runs need the EagleKit app export deployed beside this build.</div>
+        </div>
+      ) : null}
+      {phase === 'done' && result ? (
+        <div className="space-y-2" data-testid="kittool-done">
+          {result.text ? <pre className="eagle-panel max-h-48 overflow-auto whitespace-pre-wrap p-2 text-xs">{result.text}</pre> : null}
+          {result.files.length ? (
+            <div className="flex flex-wrap gap-1">
+              {result.files.map((f) => (
+                <a key={f.name} href={f.url} download={f.name} className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]">
+                  ⬇ {f.name}
+                </a>
+              ))}
+            </div>
+          ) : null}
+          {result.readout != null ? (
+            <details>
+              <summary className="cursor-pointer text-[10px] text-muted">readout</summary>
+              <pre className="max-h-48 overflow-auto text-[10px]">{JSON.stringify(result.readout, null, 2)}</pre>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+      {page && phase !== 'running' ? (
+        <a href={kitPageUrl(page.category, page.slug)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-muted underline">
+          open {toolId} in the EagleKit app ↗
+        </a>
+      ) : null}
+    </Card>
+  );
+};
+
 const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>> = {
   trustgauge: TrustGauge,
   metric: MetricCard,
@@ -871,6 +993,7 @@ const REGISTRY: Record<string, React.FC<{ comp: WorkspaceComponent; ctx: RenderC
   quote: QuoteCard,
   medialist: MediaList,
   perspective: PerspectivePivot,
+  kittool: KitToolCard,
 };
 
 /** Registry contract surface — validateComponentSpec checks against this. */
@@ -888,6 +1011,7 @@ export interface ComponentDoc {
 }
 
 export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
+  kittool: { description: 'EagleKit tool embedded in the card — runs the real tool page same-origin; outputs land inline; honest E_KIT_ABSENT without the deployed app export', props: 'toolId (jellykit.*), label, text, values', bindings: 'text' },
   metric: { description: 'key number with a delta chip vs the previous snapshot', props: 'label, format(currency-inr|percent|default), prominence(hero|compact)', bindings: 'value:number' },
   stattile: { description: 'editorial hero number + delta + sparkline', props: 'label, format, prominence:hero, history:number[]', bindings: 'value:number' },
   slider: { description: 'numeric input that recomputes the DAG', props: 'label, min, max, suffix, region', bindings: 'value:plan-input', },

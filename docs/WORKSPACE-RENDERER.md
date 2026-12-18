@@ -1,11 +1,11 @@
-# Workspace Renderer — eagle.workspace.v1 (21 components)
+# Workspace Renderer — eagle.workspace.v1 (30 components)
 
 The model emits declarative component specs; the renderer maps them through a
 registry. Generated JavaScript never executes in the app. Every workspace
 carries a VERIFIED / PROVISIONAL / CONSTRAINT-FAILED badge from real validator
 outcomes.
 
-## Component registry (all 21 registered)
+## Component registry (all 30 registered)
 
 | Group | Components |
 |---|---|
@@ -17,6 +17,11 @@ outcomes.
 | Documents | `searchinput`, `evidence` (score + source citations) |
 | Media | `waveform` (peak envelope), `audio` (player for transform output), `videoinspector` (thumbnail strip + metadata), `image` (preview + caption) |
 | Workflow | `dagview` (live node statuses), `export` (gated by verification), `badge`, `text`, `card`, `list` |
+| Editorial | `quote` (display-serif takeaway), `timeline` (run history rail), `progress` (target-vs-actual) |
+| Derived data | `stattile` (hero number + sparkline), `heatmap` (activity grid) |
+| Media derived | `spectrogram` (FFT heatmap), `medialist` (thumbnail grid) |
+| Analysis | `perspective` (drag-dimension pivot over raw rows, WASM) |
+| EagleKit | `kittool` — an EagleKit tool page embedded in the card: runs same-origin over the bridge (visible while running), outputs land inline (text/files/readout); honest `E_KIT_ABSENT` card failure without the deployed app export; tool resolves only through the build-time allowlist, never a model-supplied URL |
 
 ## Bento Card shell (dynamic UI)
 

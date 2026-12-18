@@ -16,7 +16,7 @@
  * Run: node scripts/build-jellykit-app.mjs   (from apps/web or repo root)
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +53,13 @@ if (!existsSync(kitOut)) {
 
 rmSync(dest, { recursive: true, force: true });
 cpSync(kitOut, dest, { recursive: true });
+// Marker file — availability probes read THIS, never the directory root
+// (SPA fallback servers answer missing paths with 200 + index.html, which
+// once fooled the probe into a 60s iframe timeout).
+writeFileSync(
+  join(dest, 'kit-export.json'),
+  JSON.stringify({ kitExport: true, generatedAt: new Date().toISOString(), basePath: basePath }, null, 2),
+);
 const files = (function count(dir) {
   let n = 0;
   for (const e of readdirSafe(dir)) {

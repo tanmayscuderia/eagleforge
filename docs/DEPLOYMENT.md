@@ -32,11 +32,22 @@ pnpm test:e2e                                     # 77 browser tests · nightly 
 ## Deploy + standing checks
 
 ```bash
+pnpm sync:kit             # catalog + hosts from ONE EagleKit snapshot (committed)
+pnpm sync:kit -- --app    # + rebuild the EagleKit static export into
+                          #   apps/web/public/jellykit/app/ (gitignored; same
+                          #   origin — required for kit embed runs, else they
+                          #   fail honestly with E_KIT_ABSENT)
 pnpm deploy:live          # build → rsync web+api → restart container →
                           #   gate 1: version.json SHA === HEAD
                           #   gate 2: live smoke audit (exit non-zero on failure)
 pnpm quality:live-audit   # the audit alone, any time
 ```
+
+The deploy script runs `sync:kit` (catalog+hosts) before the web build and
+skips the app export honestly when the sibling `../eaglekit` repo is absent;
+run `pnpm sync:kit -- --app` on the deploy box when the embed surface should
+ship. `deploy:live` builds the web app AFTER the kit export lands, so the
+same-origin path ships in the same bundle.
 
 The nightly `quality-report.yml` runs the same live smoke (identity, pitch
 home + montage, AI pill, hub honest-rejection of a fake key through the real

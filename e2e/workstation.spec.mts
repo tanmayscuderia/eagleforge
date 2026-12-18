@@ -600,12 +600,13 @@ test('JIT-03: embed-only EagleKit tools fail honestly — never a fake result', 
 test('KIT-EMB-01: the kit embed capability runs the vocabulary — or says exactly why not', async ({ page }) => {
   await buildPricing(page);
   const appPresent = await page.evaluate(async () => {
-    // Probe the same-origin EagleKit export: deployed (dev with the app built,
-    // or the live box) → the embed run completes; absent (CI) → it fails with
-    // a coded, honest error. Both worlds are correct outcomes.
+    // Probe the installer's MARKER file, never the app root: SPA fallback
+    // servers answer missing paths with 200 + index.html, which would
+    // false-positive and turn the run into a 60s iframe timeout.
     let present = false;
     try {
-      present = (await fetch('./jellykit/app/', { method: 'GET' })).ok;
+      const res = await fetch('./jellykit/app/kit-export.json', { cache: 'no-store' });
+      present = res.ok && ((await res.json()) as { kitExport?: boolean })?.kitExport === true;
     } catch {
       present = false;
     }
@@ -629,6 +630,58 @@ test('KIT-EMB-01: the kit embed capability runs the vocabulary — or says exact
   } else {
     await expect(page.getByText('tool.failed').first()).toBeVisible({ timeout: 60_000 });
   }
+});
+
+test('KIT-EMB-02: the kittool card embeds a real tool run — or says exactly why not', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('console', (m) => {
+    // resource-load failures (the local preview's model proxy refusing
+    // connections) are expected honest noise — only uncaught exceptions count
+    if (m.type() === 'error' && !m.text().includes('Failed to load resource')) pageErrors.push(`console: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  await buildPricing(page);
+  const appPresent = await page.evaluate(async () => {
+    let present = false;
+    try {
+      const res = await fetch('./jellykit/app/kit-export.json', { cache: 'no-store' });
+      present = res.ok && ((await res.json()) as { kitExport?: boolean })?.kitExport === true;
+    } catch {
+      present = false;
+    }
+    // the card arrives through the ONE component gate — same as any agent add
+    (window as unknown as { __eagleforge: { dispatchOp: (x: unknown) => void } }).__eagleforge.dispatchOp({
+      type: 'component.add',
+      component: {
+        id: 'kit-card-1',
+        type: 'kittool',
+        span: 6,
+        props: { toolId: 'jellykit.text.word-counter', label: 'word counter (embed)', text: 'hello embedded world from the bridge' },
+      },
+    });
+    return present;
+  });
+  // the op must actually land in the kernel — poll the committed component list
+  await expect
+    .poll(
+      async () => {
+        const s = await page.evaluate(() =>
+          (window as unknown as { __eagleforge?: { state?: () => { components: Array<{ type: string }> } } }).__eagleforge?.state?.(),
+        );
+        return s?.components?.some((c) => c.type === 'kittool') ? 'mounted' : `missing: ${JSON.stringify(s?.components ?? s)}; console: ${pageErrors.slice(0, 4).join(' | ')}`;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('mounted');
+  if (appPresent) {
+    await expect(page.getByTestId('kittool-done')).toBeVisible({ timeout: 120_000 });
+  } else {
+    await expect(page.getByTestId('kittool-failed')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('kittool-failed')).toContainText('E_KIT_ABSENT');
+    // and the honest road is always named on the card
+    await expect(page.getByTestId('kittool-failed')).toContainText('run_capability');
+  }
+  expect(pageErrors, `page threw: ${pageErrors.slice(0, 3).join(' | ')}`).toEqual([]);
 });
 
 test('UI-08: workstation goes full-bleed with auto-regions + applied objective', async ({ page }) => {
