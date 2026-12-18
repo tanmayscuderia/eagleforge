@@ -157,4 +157,51 @@ describe('ACTION-SPACE: the agent reads only registry truth', () => {
     const line = block.split('\n').find((l) => l.includes('eagle.audio.transcribe.v1')) ?? '';
     expect(line).toContain('unlock:');
   });
+
+  it('KIT-EMB-01: kit-embed-tagged tools are never advertised as plan-callable — only the embed bridge is', () => {
+    const registry = buildRegistry();
+    const makeKitCap = (id: string, tags: string[]): Parameters<CapabilityRegistry['register']>[0] => ({
+      id,
+      version: '0.2.0',
+      description: 'a kit tool',
+      category: 'data',
+      tags,
+      inputSchema: { type: 'object' },
+      outputSchema: { type: 'object' },
+      accepts: ['*'],
+      produces: ['*'],
+      executionTarget: 'browser-main',
+      deterministic: true,
+      cacheable: true,
+      effects: 'none',
+      timeoutMs: 15000,
+      kitEmbed: { category: 'calc', slug: 'cagr' },
+      async execute() {
+        throw new Error('must not run headlessly');
+      },
+    });
+    // v2 tags: headless tools carry 'headless', embed-only ones 'kit-embed'.
+    registry.register(makeKitCap('jellykit.calc.cagr', ['jellykit', 'eaglekit', 'calc', 'headless']));
+    registry.register(makeKitCap('jellykit.text.word-counter', ['jellykit', 'eaglekit', 'text', 'kit-embed']));
+    const catalog = catalogBlock(registry, ZAI_ONLY);
+    // the embed-only tool's tier label names the embed road, not direct execution
+    expect(catalog).toContain('jellykit.embed.run.v1');
+    // feasibility (plan-executable set) excludes the embed-only tool
+    const block = renderFeasibilityBlock(registry, ['audio'], ZAI_ONLY);
+    expect(block).not.toContain('jellykit.text.word-counter');
+    // the oracle never calls the embed-only tool executable now: either it
+    // answers with the embed road, or the keyless-preference path picked a
+    // DIFFERENT, genuinely runnable tool
+    const verdict = checkFeasibility(registry, 'jellykit.text.word-counter', ZAI_ONLY);
+    if (verdict.id === 'jellykit.text.word-counter') {
+      expect(verdict.verdict).toBe('ui-only');
+      expect(JSON.stringify(verdict)).toContain('jellykit.embed.run.v1');
+    } else {
+      expect(verdict.verdict).toBe('now');
+      expect(verdict.id).not.toContain('word-counter');
+    }
+    // tierOf agrees for both tag spellings (v1 compat)
+    expect(tierOf(makeKitCap('x', ['kit-embed']), ZAI_ONLY)).toBe('ui-only');
+    expect(tierOf(makeKitCap('y', ['ui-only']), ZAI_ONLY)).toBe('ui-only');
+  });
 });

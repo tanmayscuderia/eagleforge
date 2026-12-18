@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo '── kit app export (skips honestly when the sibling eaglekit repo is absent)'
+pnpm run build:kit-app || exit 1
+
 echo '── build web'
 pnpm --filter @eagle/web build
 echo '── ship web → ats-vps:/opt/ats/eagleforge/web'

@@ -32,8 +32,8 @@ function readDoc(topic) {
 const TOOLS = [
   {
     name: 'eagleforge_catalog',
-    description: 'List EagleForge capabilities (id, description, input fields) and workspace component types — read this before composing plans. Now includes the full EagleKit JIT vocabulary (845 tools); filter by category or tag (headless = executable now, ui-only = honest not-yet).',
-    inputSchema: { type: 'object', required: [], properties: { category: { type: 'string', description: 'filter by capability category: data|documents|images|media|code|viz|remote' }, tag: { type: 'string', description: 'filter by tag, e.g. headless | ui-only | jellykit' } } },
+    description: 'List EagleForge capabilities (id, description, input fields) and workspace component types — read this before composing plans. Now includes the full EagleKit JIT vocabulary (845 tools); filter by category or tag (headless = executable now, kit-embed = runs via jellykit.embed.run.v1).',
+    inputSchema: { type: 'object', required: [], properties: { category: { type: 'string', description: 'filter by capability category: data|documents|images|media|code|viz|remote' }, tag: { type: 'string', description: 'filter by tag, e.g. headless | kit-embed | jellykit' } } },
     run: ({ category, tag } = {}) => {
       const all = registry.all();
       let caps = all;
@@ -44,8 +44,8 @@ const TOOLS = [
         matched: caps.length,
         availability: {
           headlessNow: all.filter((c) => (c.tags ?? []).includes('headless')).length,
-          uiOnly: all.filter((c) => (c.tags ?? []).includes('ui-only')).length,
-          note: 'ui-only tools run inside the EagleKit web app; they never fake a result here.',
+          embedOnly: all.filter((c) => (c.tags ?? []).includes('ui-only') || (c.tags ?? []).includes('kit-embed')).length,
+          note: 'headless tools run via run_capability; embed-only tools run via jellykit.embed.run.v1 {toolId} — it mounts the real EagleKit tool page same-origin, or fails honestly (E_KIT_ABSENT without the app export). Nothing fakes a result.',
         },
         capabilities: caps.map((c) => ({ id: c.id, description: c.description, inputs: Object.keys(c.inputSchema.properties ?? {}), produces: c.produces })),
         components: [...WORKSPACE_COMPONENT_TYPES],

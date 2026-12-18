@@ -41,6 +41,7 @@ import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapabilit
 import { joinCap } from './lib/joinCapability';
 import { mortarCapabilitiesCap } from './lib/eaglekitCaps';
 import { agentDocumentCaps } from './lib/documentCapabilities';
+import { kitEmbedCap } from './lib/jellykit/embedCapability';
 import { makeLocalTranscribeCap } from './lib/localTranscribe';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
@@ -275,8 +276,11 @@ export default function App() {
     registry.register(searchCap);
     registry.register(joinCap);
     registry.register(mortarCapabilitiesCap);
+    // Kit embed — the one capability that reaches every EagleKit tool without
+    // a headless host, through the same-origin bridge (allowlist-checked).
+    registry.register(kitEmbedCap((id) => registry.get(id), resolveActiveMedia));
     // JellyKit JIT — the EagleKit vocabulary registers on idle (never blocks boot)
-    void import('./lib/jellykit/jit').then(({ ensureJellykitTools }) => ensureJellykitTools((cap) => registry.register(cap), (id) => !!registry.get(id)).then((counts) => {
+    void import('./lib/jellykit/jit').then(({ ensureJellykitTools }) => ensureJellykitTools((cap) => registry.register(cap), (id) => !!registry.get(id), resolveActiveMedia).then((counts) => {
       (window as unknown as Record<string, unknown>).__eagleforgeJellykit = counts;
     }));
   }, [registry]);

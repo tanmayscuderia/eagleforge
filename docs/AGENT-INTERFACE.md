@@ -103,10 +103,13 @@ jellykit.audio.trim.v1 · jellykit.audio.analyze.v1 · eagle.media.video.inspect
 jellykit.image.compress.v1`.
 
 **Plus the EagleKit JIT vocabulary (all 845 tools registered).** Tools whose
-EagleKit host ships the standard `calculate(input) → Readout` contract execute
-headlessly NOW (tag `headless` — ~54 at ship, grows per adapter); the rest
-register honestly as `ui-only` — executing one returns `E_UI_ONLY`, never a
-fake result. Agents filter the MCP catalog by tag (`headless` / `ui-only`).
+EagleKit host speaks a headless contract (`calculate(input)`,
+`convert(text|file, options)`, `run(text, options)`) execute headlessly NOW
+(tag `headless` — 67 at ship, grows per adapter); the rest register as
+`embed-only` — a bare execute returns `E_KIT_EMBED`, never a fake result, and
+`jellykit.embed.run.v1` runs the real tool page through the same-origin kit
+embed bridge when the export is deployed (`E_KIT_ABSENT` when it is not).
+Agents filter the MCP catalog by tag (`headless` / `embed-only`).
 
 ## 6. Events (what the UI reacts to)
 

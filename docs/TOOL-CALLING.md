@@ -96,8 +96,8 @@ product.
 | Mark | Meaning |
 |---|---|
 | executable-now | local executor in `registry.all()` — plans run |
-| jellykit-jit (`headless`) | EagleKit JIT host with the `calculate(input) → Readout` contract — executes headlessly in the browser (build-time allowlisted bundles under `/jellykit/hosts`) |
-| jellykit `ui-only` | registered in `registry.all()` but executing returns honest `E_UI_ONLY` — the tool lives in the EagleKit web app; never faked |
+| jellykit-jit (`headless`) | EagleKit JIT host with a headless contract (`calculate(input) → Readout`, `convert(text\|file, options)`, `run(text, options)`) — executes headlessly in the browser (build-time allowlisted bundles under `/jellykit/hosts`) |
+| jellykit `embed-only` | registered in `registry.all()`; headless execute returns honest `E_KIT_EMBED`, and `jellykit.embed.run.v1` drives the real tool page same-origin when the EagleKit app export is deployed (`E_KIT_ABSENT` says so when it is not) — never faked |
 | eagle-remote | gateway MCP executor exists — runs when the gateway token is configured, honest `unavailable` receipt otherwise |
 | CATALOG-ONLY | EagleKit catalog entry — the reasoner may *mention* it in intent, never plan it (superseded for the 845: they are all registered now) |
 
@@ -152,13 +152,20 @@ product.
   mutex + 200-row cap) across ALL registered DuckDB tables. Canonical
   contract: docs/AGENT-INTERFACE.md.
   Lanes without function-calling fall back to the JSON protocol, labeled.
-- **JIT catalog execution** — SHIPPED (Dec 18): `scripts/build-jellykit-hosts.mjs`
-  bundles EagleKit tools whose `logic.ts` exports `calculate(input) → Readout`
-  into lazy per-category host modules (`apps/web/public/jellykit/hosts/<cat>.mjs`,
+- **JIT catalog execution** — SHIPPED (Dec 18, v2 Dec 19): `scripts/build-jellykit-hosts.mjs`
+  bundles EagleKit tools whose `logic.ts` speaks a headless contract —
+  `calculate(input)`, `convert(text|file, options)`, `run(text, options)` — into
+  lazy per-category host modules (`apps/web/public/jellykit/hosts/<cat>.mjs`,
   build-time allowlist — never model URLs); `apps/web/src/lib/jellykit/jit.ts`
-  registers the full 845-tool vocabulary into the registry at idle. Headless
-  subset executes through the ONE dispatcher (`JIT-02` proves CAGR end-to-end);
-  the rest fail honestly with `E_UI_ONLY`. Without the sibling EagleKit repo
-  (CI), the build degrades to catalog-only registration — still honest.
-  Acceptance: JIT-01 (845 registered, ≥50 headless) · JIT-02 (real CAGR
-  through the dispatcher) · JIT-03 (ui-only honest failure).
+  registers the full 845-tool vocabulary into the registry at idle. The headless
+  subset (67: 54 calculate + 13 convert, incl. encrypt/decrypt-file) executes
+  through the ONE dispatcher (`JIT-02` proves CAGR end-to-end); everything else
+  runs through `jellykit.embed.run.v1`, which mounts the real EagleKit tool page
+  same-origin (`apps/web/public/jellykit/app/`, built by
+  `scripts/build-jellykit-app.mjs`) over a small postMessage bridge — or fails
+  honestly with `E_KIT_ABSENT` when the export is not deployed. Without the
+  sibling EagleKit repo (CI), hosts degrade to catalog-only registration —
+  still honest. Acceptance: JIT-01 (845 registered, ≥50 headless) · JIT-02
+  (real CAGR through the dispatcher) · JIT-03 (embed-only honest failure) ·
+  KIT-EMB-01 (embed run completes when the app is deployed, coded failure when
+  it is not).

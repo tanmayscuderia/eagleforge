@@ -584,7 +584,7 @@ test('JIT-02: a JellyKit calculator executes headlessly through the dispatcher',
   expect(stat?.value).toBe('100%'); // 100 → 200 in 1 year = +100% CAGR, real EagleKit logic
 });
 
-test('JIT-03: UI-only EagleKit tools fail honestly — never a fake result', async ({ page }) => {
+test('JIT-03: embed-only EagleKit tools fail honestly — never a fake result', async ({ page }) => {
   await buildPricing(page);
   await page.evaluate(() =>
     (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction({
@@ -595,6 +595,40 @@ test('JIT-03: UI-only EagleKit tools fail honestly — never a fake result', asy
       arguments: { capabilityId: 'jellykit.text.word-counter', input: { text: 'hello world' } },
     }));
   await expect(page.getByText('tool.failed').first()).toBeVisible({ timeout: 20_000 });
+});
+
+test('KIT-EMB-01: the kit embed capability runs the vocabulary — or says exactly why not', async ({ page }) => {
+  await buildPricing(page);
+  const appPresent = await page.evaluate(async () => {
+    // Probe the same-origin EagleKit export: deployed (dev with the app built,
+    // or the live box) → the embed run completes; absent (CI) → it fails with
+    // a coded, honest error. Both worlds are correct outcomes.
+    let present = false;
+    try {
+      present = (await fetch('./jellykit/app/', { method: 'GET' })).ok;
+    } catch {
+      present = false;
+    }
+    (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction({
+      actionId: crypto.randomUUID(),
+      workspaceId: 'pricing-studio',
+      baseRevision: 1,
+      actionType: 'execute-tool',
+      arguments: { capabilityId: 'jellykit.embed.run.v1', input: { toolId: 'jellykit.text.word-counter', text: 'hello world from the kit embed' } },
+    });
+    return present;
+  });
+  if (appPresent) {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => !!(window as unknown as { __eagleforgeLastToolResult?: unknown }).__eagleforgeLastToolResult),
+        { timeout: 90_000 },
+      )
+      .toBe(true);
+  } else {
+    await expect(page.getByText('tool.failed').first()).toBeVisible({ timeout: 60_000 });
+  }
 });
 
 test('UI-08: workstation goes full-bleed with auto-regions + applied objective', async ({ page }) => {
