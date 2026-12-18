@@ -128,9 +128,14 @@ product.
   The id vocabulary is CLOSED; a hallucinated id is rejected before invoke
   with the nearest REGISTERED ids attached, a per-run circuit breaker blocks
   blind retries, and AGENT-UNIT-024 enforces the invariant (every advertised
-  id resolves) as a unit gate. Key classes are honest: STT declares
-  `requires: 'fireworks-key'`, so a z.ai-only deployment reads
-  *needs — connect a Fireworks key*, never a fake "now".
+  id resolves) as a unit gate. Key classes are honest AND keyless paths win:
+  `eagle.audio.transcribe.v1` (whisper-v3 via the proxy) declares
+  `requires: 'fireworks-key'`, but `eagle.audio.transcribe.local.v1`
+  (whisper-tiny quantized running IN the browser, no key, offline after
+  first use, opus/ogg/mp3/wav) is tier `local` — so the oracle resolves
+  "transcribe" to the keyless path and the answer is executable NOW on any
+  deployment. When the top match is key-blocked and a local sibling exists,
+  the verdict flips to the local sibling automatically.
   App-level ops are real capabilities now: `eagle.audio.transcribe.v1`
   (whisper-v3 via the hardened proxy), `eagle.audio.spectrogram.v1` (local
   FFT), `eagle.tts.v1` (local Web Speech), and `eagle.code.run.v1` — a

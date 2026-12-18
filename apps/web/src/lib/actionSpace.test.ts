@@ -10,6 +10,7 @@ import { AGENT_TOOLS } from './agentLoop';
 import { catalogBlock, listCapabilities, resolveAsk, nearestIds, unknownCapabilitySummary, tierOf } from './actionSpace';
 import { capabilitiesForKind, renderFeasibilityBlock, checkFeasibility, suggestCapabilities } from './feasibility';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './sttCapability';
+import { makeLocalTranscribeCap } from './localTranscribe';
 import { codeRunCap, validateUserCode, capRows, rowsToCsv } from './codeCapability';
 import type { FileKind } from './detect';
 
@@ -18,6 +19,7 @@ function buildRegistry(): CapabilityRegistry {
   registry.registerBuiltins();
   const resolveNone = () => null;
   registry.register(makeTranscribeCap(resolveNone));
+  registry.register(makeLocalTranscribeCap(resolveNone));
   registry.register(makeSpectrogramCap(resolveNone));
   registry.register(makeTtsCap());
   registry.register(codeRunCap);
@@ -47,16 +49,20 @@ describe('ACTION-SPACE: the agent reads only registry truth', () => {
     expect(AGENT_TOOLS.find((t) => t.name === 'run_capability')?.description).toContain('CLOSED');
   });
 
-  it('AGENT-UNIT-025: the verdict matrix is key-class honest — z.ai-only STT is needs(FIREWORKS), fw-key STT is now', () => {
+  it('AGENT-UNIT-025: the oracle prefers the KEYLESS path — "transcribe" resolves to the local whisper, the remote cap stays key-honest', () => {
     const registry = buildRegistry();
-    const needs = checkFeasibility(registry, 'transcribe this call recording', ZAI_ONLY);
-    expect(needs.verdict).toBe('needs');
-    expect(needs.id).toBe('eagle.audio.transcribe.v1');
-    expect(needs.detail).toContain('FIREWORKS');
-    expect(needs.detail).not.toContain('executable right now');
-    const now = checkFeasibility(registry, 'transcribe this call recording', FW_KEY);
-    expect(now.verdict).toBe('now');
-    expect(now.id).toBe('eagle.audio.transcribe.v1');
+    // no keys anywhere: transcription is STILL possible — via the local, in-browser whisper
+    const verdict = checkFeasibility(registry, 'transcribe this call recording', { hasModelKey: false, hasFireworksKey: false });
+    expect(verdict.verdict).toBe('now');
+    expect(verdict.id).toBe('eagle.audio.transcribe.local.v1');
+    expect(verdict.detail).toContain('no key');
+    // the REMOTE cap never lies about its own key class — it stays needs-key without Fireworks
+    expect(tierOf(registry.get('eagle.audio.transcribe.v1')!, { hasModelKey: true, hasFireworksKey: false })).toBe('needs-key');
+    expect(tierOf(registry.get('eagle.audio.transcribe.v1')!, { hasModelKey: true, hasFireworksKey: true })).toBe('local');
+    // with a Fireworks path available, whisper-v3 (top hit) runs now too
+    const withFw = checkFeasibility(registry, 'transcribe this call recording', FW_KEY);
+    expect(withFw.verdict).toBe('now');
+    // gateway class stays honest — semantic search has no local sibling
     const gw = resolveAsk(registry, 'semantic search across indexed documents', ZAI_ONLY);
     expect(gw.verdict).toBe('gateway');
     expect(tierOf(registry.get('eagle.search.query.v1')!, ZAI_ONLY)).toBe('gateway');
@@ -81,12 +87,27 @@ describe('ACTION-SPACE: the agent reads only registry truth', () => {
     await expect(cap.execute({}, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n', credentials: { apiBase: '/x' } })).rejects.toThrow(/E_NO_FILE/);
     const withFile = makeTranscribeCap(() => new File([new Uint8Array([1, 2, 3])], 'call.wav', { type: 'audio/wav' }));
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'no key' }), { status: 503 })));
-    await expect(withFile.execute({}, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n', credentials: { apiBase: '/x' } })).rejects.toThrow(/E_NEEDS_KEY/);
+    let msg = '';
+    try { await withFile.execute({}, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n', credentials: { apiBase: '/x' } }); } catch (e) { msg = (e as Error).message; }
+    expect(msg).toContain('E_NEEDS_KEY');
+    // the E_NEEDS_KEY message names the KEYLESS alternative — the model can self-correct
+    expect(msg).toContain('eagle.audio.transcribe.local.v1');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ text: 'hello from the meeting', model: 'whisper-v3' }), { status: 200 })));
     const out = (await withFile.execute({}, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n', credentials: { apiBase: '/x' } })) as { text: string; servedBy: string };
     expect(out.text).toBe('hello from the meeting');
     expect(out.servedBy).toBe('whisper-v3');
     expect((await withFile.validate!(out)).valid).toBe(true);
+  });
+
+  it('AGENT-UNIT-030: the local transcriber is the keyless path — catalogued local, fileRef-honest, never needs a key', () => {
+    const registry = buildRegistry();
+    const cap = registry.get('eagle.audio.transcribe.local.v1')!;
+    expect(cap.requires).toBeUndefined(); // NO key class — runs with zero keys
+    expect(cap.tags).toContain('local');
+    expect(cap.description).toContain('no key');
+    expect(tierOf(cap, { hasModelKey: false, hasFireworksKey: false })).toBe('local');
+    // honest typed failure when no media is loaded (agent path)
+    void expect(cap.execute({}, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n' })).rejects.toThrow(/E_NO_FILE/);
   });
 
   it('CODE-UNIT-001: the code interpreter is catalogued honestly and its pure caps hold', () => {

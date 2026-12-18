@@ -142,15 +142,21 @@ export function resolveAsk(registry: CapabilityRegistry, ask: string, keys: KeyC
       alternatives: ['compose_workspace with the objective', 'check get_workspace_state first', 'list_capabilities to browse the inventory'],
     };
   }
-  const top = hits[0];
+  // KEYLESS PREFERENCE — when the best-known match is key-blocked but a top
+  // hit can run fully local, the honest answer is the LOCAL path: it is
+  // executable right now with zero keys.
+  let top = hits[0];
+  if (tierOf(top, keys) !== 'local') {
+    const localHit = hits.find((c) => tierOf(c, keys) === 'local');
+    if (localHit) top = localHit;
+  }
   const tier = tierOf(top, keys);
   const alternatives = hits
-    .slice(1)
-    .filter((c) => tierOf(c, keys) === 'local')
+    .filter((c) => c !== top)
     .slice(0, 3)
-    .map((c) => `${c.id} (${shortDesc(c)})`);
+    .map((c) => `${c.id} (${shortDesc(c)} — ${tierOf(c, keys)})`);
   if (tier === 'local') {
-    return { verdict: 'now', id: top.id, detail: `${top.id} — ${shortDesc(top)}. Executable right now via run_capability.`, alternatives };
+    return { verdict: 'now', id: top.id, detail: `${top.id} — ${shortDesc(top)}. Executable right now via run_capability${top.tags.includes('local') ? ' (fully local, no key)' : ''}.`, alternatives };
   }
   if (tier === 'needs-key') {
     return { verdict: 'needs', id: top.id, detail: `${top.id} — possible, but ${unlockFor(top)}. Until then it will NOT be run and must NOT be attempted.`, alternatives };

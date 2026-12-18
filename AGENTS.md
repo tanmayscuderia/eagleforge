@@ -14,7 +14,7 @@ https://srv1300765.hstgr.cloud/eagleforge/ (VPS hardened box).
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 135 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 136 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
 pnpm test:e2e                              # 77 browser tests (71 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
 pnpm quality:live-audit                     # standing audit vs the live deploy
