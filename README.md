@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **135 unit · 71 browser** (fail: 0) |
-| Tested commit | 9e162cc · deployed 9e162cc ✅ |
+| Automated tests | **136 unit · 71 browser** (fail: 0) |
+| Tested commit | 6419605 · deployed 6419605 ✅ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-18T16:00:25.905Z |
+| Generated | 2026-12-18T17:47:59.044Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
@@ -79,7 +79,7 @@ slot / pinned model / deterministic fallback`.
 
 - 16 manifest capabilities + the 845-tool EagleKit JIT vocabulary (headless executes; ui-only fails honestly)
 - 21 workspace components · Liquid Glass design system · dynamic bento layouts
-- 135 unit tests + 77 browser E2E (CI vs preview — 71 + 6 llm-tier) · nightly live audit vs the deploy · CI green · sessions persist locally
+- 136 unit tests + 77 browser E2E (CI vs preview — 71 + 6 llm-tier) · nightly live audit vs the deploy · CI green · sessions persist locally
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
@@ -103,7 +103,7 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 135 unit tests (parsers, kernel, goldens, action-space invariants)
+pnpm --filter @eagle/web test             # 136 unit tests (parsers, kernel, goldens, action-space invariants)
 pnpm test:e2e                             # 77 browser tests (E2E_LOCAL=1 → preview; default → live deploy)
 pnpm quality:report                       # assemble the quality ledger
 ```

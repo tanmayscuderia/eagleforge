@@ -18,17 +18,18 @@ import { decodeAudio } from './media';
 import { transcribeAudio, TranscribeUnavailableError } from './transcribe';
 import { computeSpectrogram } from './spectrogram';
 import { speak } from './tts';
+import { resolveMediaFile, fileOrRefSchema, type FileResolver } from './fileResolver';
 
-export type FileResolver = (ref?: string) => File | null;
+export type { FileResolver } from './fileResolver';
 
 export function makeTranscribeCap(resolveFile: FileResolver): CapabilityManifest {
   return {
     id: 'eagle.audio.transcribe.v1',
     version: '0.1.0',
-    description: 'Transcribe the active audio (whisper-v3 through the hardened proxy). Requires a FIREWORKS key — a z.ai key does NOT reach the STT upstream.',
+    description: 'Transcribe audio with whisper-v3 through the hardened proxy (best quality). Needs a FIREWORKS key path (BYOK or the deployment\'s server-held key) — for a keyless run use eagle.audio.transcribe.local.v1.',
     category: 'media',
     tags: ['audio', 'speech', 'transcribe', 'stt', 'whisper', 'subtitle', 'caption'],
-    inputSchema: { type: 'object', properties: { fileRef: { type: 'string', description: 'file reference from get_workspace_state; defaults to the active media' } } },
+    inputSchema: fileOrRefSchema(),
     outputSchema: { type: 'object', required: ['text', 'servedBy'], properties: { text: { type: 'string' }, servedBy: { type: 'string' } } },
     accepts: ['audio/*'],
     produces: ['transcript'],
@@ -39,8 +40,7 @@ export function makeTranscribeCap(resolveFile: FileResolver): CapabilityManifest
     requires: 'fireworks-key',
     timeoutMs: 60000,
     async execute(input, ctx) {
-      const file = resolveFile((input as { fileRef?: string }).fileRef);
-      if (!file) throw Object.assign(new Error('no audio file is loaded — ingest one first (E_NO_FILE)'), { code: 'E_NO_FILE', recoverable: false });
+      const file = resolveMediaFile(input as { file?: unknown; fileRef?: unknown }, resolveFile);
       const base = ctx?.credentials?.apiBase ?? '/eagleforge/api';
       // BYOK-first: the proxy resolves the server key when absent.
       const sttKey = ctx?.credentials?.sttKey || undefined;
@@ -49,7 +49,7 @@ export function makeTranscribeCap(resolveFile: FileResolver): CapabilityManifest
       } catch (e) {
         if (e instanceof TranscribeUnavailableError) {
           throw Object.assign(
-            new Error('speech-to-text needs a FIREWORKS key — connect one in Model Access (a z.ai key does not reach the STT upstream) (E_NEEDS_KEY)'),
+            new Error('no STT key on this path — connect a FIREWORKS key in Model Access, or run eagle.audio.transcribe.local.v1 (whisper in-browser, no key, offline) (E_NEEDS_KEY)'),
             { code: 'E_NEEDS_KEY', recoverable: true },
           );
         }
@@ -67,10 +67,10 @@ export function makeSpectrogramCap(resolveFile: FileResolver): CapabilityManifes
   return {
     id: 'eagle.audio.spectrogram.v1',
     version: '0.1.0',
-    description: 'Spectrogram of the active audio (local radix-2 FFT → canvas heatmap). Fully local — the audio never leaves the device.',
+    description: 'Spectrogram of the loaded audio (local radix-2 FFT → canvas heatmap). Fully local — the audio never leaves the device.',
     category: 'media',
     tags: ['audio', 'spectrogram', 'fft', 'frequency', 'analysis'],
-    inputSchema: { type: 'object', properties: { fileRef: { type: 'string' }, frames: { type: 'number' } } },
+    inputSchema: { ...fileOrRefSchema(), properties: { ...((fileOrRefSchema().properties ?? {}) as Record<string, unknown>), frames: { type: 'number' } } },
     outputSchema: { type: 'object', required: ['dataUrl', 'frames', 'durationSec'], properties: { dataUrl: { type: 'string' }, frames: { type: 'number' }, durationSec: { type: 'number' } } },
     accepts: ['audio/*'],
     produces: ['image/png'],
@@ -80,8 +80,7 @@ export function makeSpectrogramCap(resolveFile: FileResolver): CapabilityManifes
     effects: 'none',
     timeoutMs: 30000,
     async execute(input) {
-      const file = resolveFile((input as { fileRef?: string }).fileRef);
-      if (!file) throw Object.assign(new Error('no audio file is loaded — ingest one first (E_NO_FILE)'), { code: 'E_NO_FILE', recoverable: false });
+      const file = resolveMediaFile(input as { file?: unknown; fileRef?: unknown }, resolveFile);
       const { buffer } = await decodeAudio(file);
       return computeSpectrogram(buffer, { frames: (input as { frames?: number }).frames });
     },

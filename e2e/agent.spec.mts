@@ -109,7 +109,9 @@ test('AGENT-E2E-003: stop button aborts the loop — honest "what completed" rep
   await stop.click();
   // honest stop: the loop unwinds and reports what completed — not "too late"
   await expect(page.getByTestId('copilot-thread').getByText(/Stopped — here is what completed/)).toBeVisible({ timeout: 30_000 });
-  expect(copilotCalls).toBe(1); // no further turns after abort
+  // abort may land before the model call starts (probe/memory window) or mid-call —
+  // either is honest; what must NEVER happen is a further turn after abort
+  expect(copilotCalls).toBeLessThan(2);
   await page.unrouteAll({ behavior: 'ignoreErrors' }); // the delayed fulfill may outlive the test
 });
 
@@ -121,7 +123,7 @@ test('AGENT-E2E-003: stop button aborts the loop — honest "what completed" rep
  * unknown id WITHOUT executing anything, handing back the REAL nearest id,
  * (3) self-correct through list_capabilities — and never fake a transcript.
  */
-test('AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rejected with did-you-mean, oracle is key-class honest', async ({ page }) => {
+test('AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rejected with did-you-mean, oracle resolves the keyless path', async ({ page }) => {
   test.setTimeout(120_000);
   let copilotCalls = 0;
   await page.route('**/chat/completions*', async (route) => {
@@ -131,7 +133,7 @@ test('AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rej
     const toolCall = (id: string, name: string, args: Record<string, unknown>) =>
       ({ model: 'glm-mock', choices: [{ message: { tool_calls: [{ id, function: { name, arguments: JSON.stringify(args) } }] } }] });
     if (copilotCalls === 1) {
-      // the honest ask: the oracle must say needs-FIREWORKS (no keys in this env)
+      // the honest ask: the oracle now resolves the KEYLESS path — local in-browser whisper
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(toolCall('c-feas', 'check_feasibility', { ask: 'transcribe this call recording' })) });
       return;
     }
@@ -145,13 +147,13 @@ test('AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rej
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(toolCall('c-list', 'list_capabilities', { query: 'transcribe audio' })) });
       return;
     }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: 'Speech-to-text is possible but needs a FIREWORKS key in Model Access — and eagle.audio.transcribe.v1 is the real id. I did not fake a transcript.' } }] }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: 'I can transcribe it right now with eagle.audio.transcribe.local.v1 — whisper runs in your browser, no key needed. I did not fake a transcript.' } }] }) });
   });
   await buildPricing(page);
   await ask(page, 'transcribe this call recording');
   const thread = page.getByTestId('copilot-thread');
-  // the oracle is key-class honest — needs, never "executable right now"
-  await expect(thread.getByText(/feasibility: needs \(eagle\.audio\.transcribe\.v1\)/)).toBeVisible({ timeout: 25_000 });
+  // the oracle resolves the KEYLESS path — now, never a fake "can't do it"
+  await expect(thread.getByText(/feasibility: now \(eagle\.audio\.transcribe\.local\.v1\)/)).toBeVisible({ timeout: 25_000 });
   // the hallucinated id is REJECTED with the real nearest id attached
   await expect(thread.getByText(/✗ run_capability — unknown capability "jellykit\.audio\.transcribe\.v1"/)).toBeVisible({ timeout: 25_000 });
   await expect(thread.getByText(/closest registered ids:.*eagle\.audio\.transcribe\.v1/s)).toBeVisible({ timeout: 25_000 });

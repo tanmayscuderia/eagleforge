@@ -557,10 +557,11 @@
     },
     {
       "id": "AGENT-E2E-004",
-      "title": "AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rejected with did-you-mean, oracle is key-class honest",
+      "title": "AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rejected with did-you-mean, oracle resolves the keyless path",
       "priority": "P0",
       "expected": {
-        "feasibilityVerdict": "needs",
+        "feasibilityVerdict": "now",
+        "resolvedId": "eagle.audio.transcribe.local.v1",
         "hallucinatedIdRejected": true,
         "didYouMeanContains": "eagle.audio.transcribe.v1",
         "selfCorrectsViaListCapabilities": true,

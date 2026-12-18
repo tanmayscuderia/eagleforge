@@ -36,11 +36,12 @@ import { events, useEvents } from './lib/events';
 
 const PSP_URL = '/eagleforge/psp/standalone.js';
 import { profileTable } from '@eagle/capability-registry';
-import { audioTrimCap, audioAnalysisCap, videoInspectCap, searchCap } from './lib/mediaCapabilities';
+import { agentAudioCaps, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
 import { joinCap } from './lib/joinCapability';
 import { mortarCapabilitiesCap } from './lib/eaglekitCaps';
-import { documentExtractCap, tableImportCap } from './lib/documentCapabilities';
+import { agentDocumentCaps } from './lib/documentCapabilities';
+import { makeLocalTranscribeCap } from './lib/localTranscribe';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
 import { filesFromZip, fileFromGz } from './lib/archives';
@@ -256,23 +257,24 @@ export default function App() {
 
   useMemo(() => {
     registry.registerBuiltins();
+    // File resolver for agent-issued capability calls: `fileRef` → the ACTIVE media.
+    const resolveActiveMedia = (ref?: string): File | null => (!ref || ref === 'active' ? mediaFileRef.current : null);
     registry.register(sqlCapability);
     registry.register(tableCreateCap);
     registry.register(tablesListCap);
-    registry.register(audioTrimCap);
-    registry.register(audioAnalysisCap);
-    registry.register(videoInspectCap);
-    registry.register(searchCap);
-    registry.register(documentExtractCap);
-    registry.register(tableImportCap);
-    registry.register(joinCap);
-    registry.register(mortarCapabilitiesCap);
-    // App-level ops as REAL capabilities — the agent reaches the same code the studio chips use.
-    const resolveActiveMedia = (ref?: string): File | null => (!ref || ref === 'active' ? mediaFileRef.current : null);
     registry.register(makeTranscribeCap(resolveActiveMedia));
+    registry.register(makeLocalTranscribeCap(resolveActiveMedia));
     registry.register(makeSpectrogramCap(resolveActiveMedia));
     registry.register(makeTtsCap());
     registry.register(codeRunCap);
+    // Audio/video/document caps registered with the file resolver — the agent
+    // passes `fileRef: 'active'`; the DAG executor still passes raw `file`
+    // literals (file wins in resolveMediaFile). Both surfaces, one manifest.
+    for (const cap of agentAudioCaps(resolveActiveMedia)) registry.register(cap);
+    for (const cap of agentDocumentCaps(resolveActiveMedia)) registry.register(cap);
+    registry.register(searchCap);
+    registry.register(joinCap);
+    registry.register(mortarCapabilitiesCap);
     // JellyKit JIT — the EagleKit vocabulary registers on idle (never blocks boot)
     void import('./lib/jellykit/jit').then(({ ensureJellykitTools }) => ensureJellykitTools((cap) => registry.register(cap), (id) => !!registry.get(id)).then((counts) => {
       (window as unknown as Record<string, unknown>).__eagleforgeJellykit = counts;
@@ -1525,8 +1527,8 @@ export default function App() {
             `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
             `stt: ${mediaFile
               ? loopKeys.hasFireworksKey
-                ? `READY — run_capability eagle.audio.transcribe.v1 on "${mediaFile.name}" (fileRef "active")`
-                : `NEEDS A FIREWORKS KEY — connect one in Model Access (provider ${routerConfig.provider}; this deployment has no server-held STT key)`
+                ? 'READY — eagle.audio.transcribe.v1 (whisper-v3 via proxy, best quality); eagle.audio.transcribe.local.v1 also works (local whisper, no key)'
+                : 'READY (local, NO key needed) — eagle.audio.transcribe.local.v1 runs whisper in-browser on this file (fileRef "active"); whisper-v3 would additionally need a FIREWORKS key'
               : 'no audio file ingested — drop one and the options appear'} · files: ${mediaFile ? `${mediaFile.name} (ref "active")` : 'none'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
             renderFeasibilityBlock(registry, ingestedKindsRef.current, loopKeys),
           ].join('\n');
