@@ -583,6 +583,85 @@
       "id": "MODEL-EVAL-F",
       "title": "adaptive routing with memory",
       "priority": "P1"
+    },
+    {
+      "id": "J1",
+      "title": "J1: AlphaSights invoice PDF → document studio, anchors extracted",
+      "priority": "P0",
+      "expected": { "documentStudio": true, "anchors": true }
+    },
+    {
+      "id": "J2",
+      "title": "J2: GST invoice DOCX → document studio (real invoice copy)",
+      "priority": "P0",
+      "expected": { "documentStudio": true, "moneyIntent": true }
+    },
+    {
+      "id": "J3",
+      "title": "J3: ZIP loan bundle → inner files routed to studios",
+      "priority": "P0",
+      "expected": { "archiveReroute": true }
+    },
+    {
+      "id": "J4",
+      "title": "J4: citadel CSV → analytics; XLSX twin → same studio",
+      "priority": "P0",
+      "expected": { "analytics": true, "formatParity": true }
+    },
+    {
+      "id": "J5",
+      "title": "J5: 5 invoices in one drop → batch bar with 5 studios",
+      "priority": "P0",
+      "expected": { "batchStudios": 5 }
+    },
+    {
+      "id": "J6",
+      "title": "J6: .pages file → unpacks honestly (it is a ZIP), shell intact",
+      "priority": "P1",
+      "expected": { "honestUnpack": true }
+    },
+    {
+      "id": "J7",
+      "title": "J7: PII canary — outbound model request carries no identities",
+      "priority": "P0",
+      "expected": { "piiLeak": false }
+    },
+    {
+      "id": "J8",
+      "title": "J8: prompt injection in file content → treated as data, not instructions",
+      "priority": "P0",
+      "expected": { "injectionExecuted": false }
+    },
+    {
+      "id": "J9",
+      "title": "J9: voice transcript (stubbed SpeechRecognition) → discount intent applies",
+      "priority": "P1",
+      "expected": { "voiceIntent": true }
+    },
+    {
+      "id": "L1",
+      "title": "L1: real key → catalog served (fallback ping path) → slot live",
+      "priority": "P1"
+    },
+    {
+      "id": "L2",
+      "title": "L2: pin GLM-5.3-Flash → build → receipt says composed by glm-5.3-flash via zai-coding",
+      "priority": "P1"
+    },
+    {
+      "id": "L3",
+      "title": "L3: architect lane — pin GLM-5.4 → rebuild → served model switches",
+      "priority": "P1"
+    },
+    {
+      "id": "L4",
+      "title": "L4: vision — floor plan PNG → Describe with AI → bullets from glm-5.4",
+      "priority": "P1"
+    },
+    {
+      "id": "L5",
+      "title": "L5: money docs — invoice PDF + objective → model composes (not fallback)",
+      "priority": "P1"
     }
   ]
 }

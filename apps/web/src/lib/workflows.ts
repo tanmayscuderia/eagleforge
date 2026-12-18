@@ -11,6 +11,7 @@
 import { PRICING_FIXTURE_CSV as fixtureCsv } from './pricingFixture';
 import type { ExecutionPlan, ModelRequest, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
 import { WORKSPACE_COMPONENT_TYPES } from '@eagle/contracts';
+import { milestoneIssues } from '@eagle/dag-adapter';
 import { COMPONENT_DOCS } from '../workspace/renderer';
 import { profileTable, type TableMeta } from '@eagle/capability-registry';
 import { routerConfig } from '../state/store';
@@ -210,9 +211,11 @@ export async function modelComposition(
         {
           role: 'system',
           content:
-            (systemOverride ?? 'The dataset columns are ground truth: bind only to columns that exist. If the objective cannot be satisfied by the columns, compose the most useful analysis those columns support and say the adaptation in intent.goal.') + ' You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
+            (systemOverride ?? 'The dataset columns are ground truth: bind only to columns that exist. If the objective cannot be satisfied by the columns, compose the most useful analysis those columns support and say the adaptation in intent.goal.') + ' You emit ONLY JSON: {"intent": {"goal": string}, "plan": {planId, workspaceId, revision, inputs, nodes, milestones?, deferred?}, "workspace": {schema:"eagle.workspace.v1", revision, title, layout:{type:"grid",columns:12}, components}}. ' +
             'plan.nodes: [{id, capabilityId, input:{field:{source,ref,value}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. ' +
             'input bindings: {"source":"input","ref":"<plan input name>"} or {"source":"node","ref":"node.<nodeId>.output.<field>"} or {"source":"literal","value":...}. ' +
+            'MULTI-LEVEL PLANNING: for a multi-step objective, decompose into 2-5 ordered milestones — plan.milestones: [{"id","title","successCriterion","nodeIds"}]. Each milestone is an execution CHECKPOINT; every node must belong to exactly one milestone, nodeIds must cover ALL nodes, and dependencies may only point to the same or an EARLIER milestone. For a single-step ask, omit milestones entirely. ' +
+            'HONEST REFUSAL: capabilities marked NEEDS A KEY / GATEWAY-GATED in the FEASIBILITY block must NOT become nodes — list them in plan.deferred: [{"ask","reason","alternative"}] instead. Never plan what this deployment cannot execute. ' +
             'workspace.components: [{id, type, span, props, bindings:{name:{source,ref}}, actions, buttons:[{label,actionType,arguments}]}]. ' +
             'Use ONLY the given capability ids and their EXACT input field names. Component vocabulary — id: purpose [props] {bindings}:\n' + COMPONENT_DOC_LINES + '\n' +
             'FLOW DESIGN: a component may carry props.region ("main"|"left"|"right"|"bottom") — docked in workstation mode; props.linkedTo {componentId, keyField} — this card filters/highlights to the selection published by that component (chart ↔ table, transcript ↔ rows); buttons [{label, actionType, arguments}] render one-click kernel actions (actionType: compute|filter|open-panel|create-artifact|compose-workspace). ' +
@@ -240,17 +243,20 @@ export async function modelComposition(
 export function validateComposition(
   comp: { plan: ExecutionPlan; workspace: WorkspaceSpec },
   registry: import('@eagle/capability-registry').CapabilityRegistry,
+  opts: { unavailableCapabilities?: string[] } = {},
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
   const ids = new Set<string>();
   // single source of truth: every renderer-registered type is valid — the
   // stale hardcoded list was silently rejecting all new-widget compositions
   const ALLOWED_TYPES = new Set<string>(WORKSPACE_COMPONENT_TYPES);
+  const unavailable = new Set(opts.unavailableCapabilities ?? []);
 
   for (const n of comp.plan.nodes) {
     if (ids.has(n.id)) errors.push(`duplicate node id: ${n.id}`);
     ids.add(n.id);
     if (!registry.get(n.capabilityId)) errors.push(`unknown capability: ${n.capabilityId}`);
+    else if (unavailable.has(n.capabilityId)) errors.push(`capability '${n.capabilityId}' is NOT executable on this deployment — put it in plan.deferred with a reason + alternative instead of planning it`);
   }
   for (const n of comp.plan.nodes) {
     for (const dep of n.dependencies) if (!ids.has(dep)) errors.push(`node ${n.id}: unknown dependency ${dep}`);
@@ -281,6 +287,12 @@ export function validateComposition(
     }
   }
   if (detectCycleShallow(comp.plan.nodes)) errors.push('plan contains a cycle');
+  // PLAN-02 — milestones must partition the plan cleanly and stay dependency-ordered
+  errors.push(...milestoneIssues(comp.plan).map((s) => `milestones: ${s}`));
+  // PLAN-02 — deferred steps must be honest refusals with a reason
+  for (const d of comp.plan.deferred ?? []) {
+    if (!d?.ask || !d?.reason) errors.push('deferred: each entry needs an ask and a reason');
+  }
   return { ok: errors.length === 0, errors };
 }
 

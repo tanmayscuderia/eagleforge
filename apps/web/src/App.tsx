@@ -21,6 +21,8 @@ import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
 import { runAgentTurn } from './lib/agentLoop';
+import { renderFeasibilityBlock, checkFeasibility, fwUsableProvider } from './lib/feasibility';
+import { TranscribeUnavailableError } from './lib/transcribe';
 import { jobs, useJobs } from './lib/jobs';
 import { events, useEvents } from './lib/events';
 
@@ -131,6 +133,7 @@ export default function App() {
   const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
   const buildEpochRef = useRef(0);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const ingestedKindsRef = useRef<FileKind[]>([]); // FEAS-02 — availability ground truth for the compose packet
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const userTouchedRef = useRef(false);
@@ -672,6 +675,11 @@ export default function App() {
         if (result?.cached) cachedNodes.push(id);
         markRunning({ ...runningSnap, nodeStatuses: { ...useEagle.getState().nodeStatuses } });
       },
+      // PLAN-02 — checkpoint progress is visible, and a halt is named, never silent
+      onMilestone: (i, m, status, error) => {
+        if (status === 'done') addLog(`✓ milestone ${i + 1}/${plan.milestones?.length ?? 0}: ${m.title}`);
+        else if (status === 'halted') addLog(`⚠ milestone ${i + 1} HALTED — ${m.title}: ${error ?? 'failed'} · later milestones skipped (honest stop)`);
+      },
     });
 
     // business rules evaluate against THIS run's staging outputs
@@ -721,6 +729,26 @@ export default function App() {
     }
     const verifiedReceipt: ExecutionReceipt = { ...receipt, businessVerified: businessVerification === 'passed', businessVerification, modelCalls: lastModelCall.current ?? [] };
     setReceipt(verifiedReceipt);
+    // PLAN-02 — multi-level plans render their checkpoint evidence as a timeline card
+    const ms = verifiedReceipt.milestones;
+    if (ms && ms.length > 1) {
+      const cur = useEagle.getState().workspaceSpec;
+      if (cur) setWorkspaceSpec({
+        ...cur,
+        components: [...cur.components, {
+          id: `milestones-${plan.revision}`, type: 'timeline', span: 12,
+          props: {
+            label: `Plan milestones — ${ms.filter((m) => m.status === 'done').length}/${ms.length} checkpoints passed`,
+            items: ms.map((m) => ({
+              label: `${m.status === 'done' ? '✓' : m.status === 'halted' ? '⚠' : '○'} ${m.title}`,
+              at: m.status,
+              detail: m.status === 'halted' ? (m.error ?? 'failed') : m.status === 'skipped' ? 'skipped — an earlier milestone failed (honest stop)' : `${m.nodeIds.length} node(s)`,
+            })),
+          },
+          bindings: {},
+        }],
+      });
+    }
     const badge = verificationBadge(finalSnap);
     addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · ${badge.label} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
     const sessionId = await persist(spec ?? useEagle.getState().workspaceSpec ?? plan as unknown as WorkspaceSpec, finalSnap, verifiedReceipt);
@@ -829,6 +857,9 @@ export default function App() {
             selection: selection ? { componentId: selection.componentId, key: selection.key ?? null } : null,
             artifacts: st.world.artifacts.slice(-5).map((a) => ({ name: a.name, kind: a.kind })),
             permissions: { provider: String(routerConfig.provider), byok: routerConfig.provider !== 'server' },
+            // FEAS-02 — deterministic availability ground truth: the model plans ONLY what is
+            // executable here; needs-key/gateway capabilities must land in plan.deferred instead.
+            feasibility: renderFeasibilityBlock(ingestedKindsRef.current.length ? ingestedKindsRef.current : ['csv'], { hasModelKey: canReason }),
           });
           events.emit('dataset.loaded', evCtx(), { rows: rows.length, columns }, 'kernel');
           // the reasoner sees the EagleKit universe: retrieval-picked catalog tools, honestly marked non-executable
@@ -1067,21 +1098,28 @@ export default function App() {
     }
   }, [appendSpecCards, addLog]);
 
-  /** Phase 6 — speech-to-text through the hardened proxy, honestly labeled. */
+  /** Phase 6 — speech-to-text through the hardened proxy, honestly labeled.
+   *  AUDIO-04: the BYOK Fireworks key travels as Bearer (z.ai keys never
+   *  reach the STT upstream — the chip offers the key hub instead). */
   const runTranscribe = useCallback(async (file: File) => {
     setMediaBusy('speech-to-text (gateway)');
     const jobT = jobs.begin('Transcribe — gateway STT', 'audio');
     try {
       const { transcribeAudio } = await import('./lib/transcribe');
-      const t = await transcribeAudio(file, routerConfig.apiBase);
+      const sttKey = fwUsableProvider(routerConfig.provider) ? routerConfig.fireworksKey : undefined;
+      const t = await transcribeAudio(file, routerConfig.apiBase, sttKey);
       appendSpecCards([{ id: 'transcript', type: 'text', span: 12, props: { label: `Transcript — via ${t.servedBy}`, text: t.text || '(no speech detected)' } }]);
       remember(useEagle.getState().world.sessionId, 'compose', `transcript on ${file.name} via ${t.servedBy}`);
       jobs.done(jobT);
       addLog(`✓ transcript served by ${t.servedBy}`);
     } catch (e) {
       jobs.fail(jobT, (e as Error).message);
-      // honesty: the unavailable path is labeled, never faked
-      appendSpecCards([{ id: 'transcript-unavailable', type: 'text', span: 12, props: { label: 'Transcript — unavailable (labeled)', text: `Speech-to-text is not available on this deployment: ${(e as Error).message}. Local analysis (waveform, loudness, spectrogram, clip) still works fully offline.` } }]);
+      // honesty: the unavailable path is labeled, never faked — with the ONE remedy that applies
+      const needsKey = e instanceof TranscribeUnavailableError;
+      appendSpecCards([{ id: 'transcript-unavailable', type: 'text', span: 12, props: { label: 'Transcript — unavailable (labeled)', text: needsKey
+        ? 'Speech-to-text needs a Fireworks key: connect one in Model Access (STT runs on Fireworks whisper-v3). Local analysis (waveform, loudness, spectrogram, clip) still works fully offline.'
+        : `Speech-to-text failed on this deployment: ${(e as Error).message}. Local analysis (waveform, loudness, spectrogram, clip) still works fully offline.` } }]);
+      setSuggested((prev) => [...prev, { label: '🔑 Connect a Fireworks key → enable STT', run: () => setKeyPanel(true) }]);
       addLog(`⚠ transcript unavailable — ${(e as Error).message} (labeled; local analysis remains)`);
     } finally {
       setMediaBusy(null);
@@ -1276,6 +1314,7 @@ export default function App() {
             `inputs: ${JSON.stringify(s.inputs).slice(0, 260)}`,
             `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
             `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
+            `stt: ${fwUsableProvider(routerConfig.provider) ? 'possible (Fireworks key required — check_feasibility first)' : 'NOT possible with the current provider key'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
           ].join('\n');
         })(),
         executeTool: async (name, args) => {
@@ -1283,14 +1322,26 @@ export default function App() {
             const s = useEagle.getState();
             return { ok: true, summary: 'workspace state read', data: { title: s.workspaceSpec?.title, workspaceId: s.plan?.workspaceId, revision: s.workspaceSpec?.revision, inputs: s.inputs, nodeStatuses: s.snapshot?.nodeStatuses ?? {}, businessVerification: s.snapshot?.businessVerification, events: events.log().slice(0, 6).map((e) => e.type), selection } };
           }
+          if (name === 'check_feasibility') {
+            // COOP-05 — the deterministic possibility oracle: zero model calls, zero execution
+            const v = checkFeasibility(String(args.ask ?? ''), { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey });
+            return { ok: true, summary: `feasibility: ${v.verdict}`, data: v };
+          }
           if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel' }; }
           if (name === 'dispatch_action') {
             dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
             return { ok: true, summary: `action ${String(args.actionType)} dispatched (baseRevision ${Number(args.baseRevision ?? 0)})` };
           }
           if (name === 'run_capability') {
-            const r = await registry.invoke(String(args.capabilityId), (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` } });
-            return { ok: true, summary: `${String(args.capabilityId)} executed + validated`, data: r.output };
+            try {
+              const r = await registry.invoke(String(args.capabilityId), (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` } });
+              return { ok: true, summary: `${String(args.capabilityId)} executed + validated`, data: r.output };
+            } catch (e) {
+              // honest failure + the nearest executable alternative (FEAS)
+              const v = checkFeasibility(`${String(args.capabilityId)} ${(e as Error).message}`, { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey });
+              const alt = v.alternatives.length ? ` Alternatives: ${v.alternatives.join(' · ')}.` : '';
+              return { ok: false, summary: `${String(args.capabilityId)} failed: ${(e as Error).message}.${v.verdict !== 'unknown' ? ` Feasibility: ${v.detail}${alt}` : alt}` };
+            }
           }
           if (name === 'propose_actions') {
             const actions = (args.actions as Array<{ label: string; actionType: string; arguments?: Record<string, unknown> }>) ?? [];
@@ -1597,7 +1648,11 @@ export default function App() {
     const next: Array<{ label: string; run: () => void }> = [];
     if (ws === 'audio-studio' && mediaFile) {
       next.push({ label: '🌈 Spectrogram (local FFT)', run: () => void runSpectrogram(mediaFile) });
-      next.push({ label: '✦ Transcribe (gateway, labeled)', run: () => void runTranscribe(mediaFile) });
+      if (fwUsableProvider(routerConfig.provider)) {
+        next.push({ label: '✦ Transcribe (whisper-v3)', run: () => void runTranscribe(mediaFile) });
+      } else {
+        next.push({ label: '🔑 Connect a Fireworks key → enable Transcribe', run: () => setKeyPanel(true) }); // z.ai keys cannot reach the STT upstream
+      }
       next.push({ label: '✂ Clip 0–2s → WAV', run: () => void runClip(mediaFile, 0, 2) });
     } else if (ws === 'video-inspector' && mediaFile) {
       next.push({ label: '🖼 Contact sheet (local)', run: () => void runContactSheet(mediaFile) });
@@ -1809,6 +1864,7 @@ export default function App() {
     const archives = ok.filter((d) => d.kind === 'zip' || d.kind === 'gz');
     const batch: Array<{ id: string; title: string; kind: string }> = [];
     lastFilesRef.current = ok.map((d) => ({ file: d.file, kind: d.kind }));
+    ingestedKindsRef.current = ok.map((d) => d.kind); // FEAS-02 — the packet's availability matrix follows the drop
     setBatchProgress({ done: 0, total: ok.length });
     const track = (sessionId: string | null | undefined, title: string, kind: string) => {
       if (sessionId) batch.push({ id: sessionId, title, kind });
@@ -1847,7 +1903,9 @@ export default function App() {
       addLog(`📦 ${batch.length} workspaces built from this drop — use the bar above the canvas to switch`);
     }
     setBatchProgress(null);
-    setDropBrief(null);
+    // the drop brief is EVIDENCE of the instant classification — it persists
+    // until the next drop replaces it (clearing it here raced every consumer,
+    // including tests, and hid the intent the moment parsing finished)
   }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable, buildCombinedStudio]);
   routeDroppedRef.current = routeDropped;
 
@@ -2373,7 +2431,9 @@ export default function App() {
                             { label: '🎙 Voice profile — pitch & delivery (local DSP)', run: () => void runVoiceProfile(mediaFile) },
                             { label: '📊 Loudness per second', run: () => void runLoudness(mediaFile) },
                             { label: '🌈 Spectrogram (local FFT)', run: () => void runSpectrogram(mediaFile) },
-                            { label: '✦ Transcribe (gateway, labeled)', run: () => void runTranscribe(mediaFile) },
+                            ...(fwUsableProvider(routerConfig.provider)
+                              ? [{ label: '✦ Transcribe (whisper-v3)', run: () => void runTranscribe(mediaFile) }]
+                              : [{ label: '🔑 Connect a Fireworks key → enable Transcribe', run: () => setKeyPanel(true) }]),
                           ]
                         : [
                             { label: '🖼 Contact sheet — sampled frames (local)', run: () => void runContactSheet(mediaFile) },

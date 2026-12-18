@@ -62,8 +62,10 @@ const validateAll = (records) => {
 };
 let ciRunUrl = process.env.CI_RUN_URL || null;
 if (pw) {
-  for (const suite of pw.suites ?? []) {
-    for (const spec of suite.specs ?? suite.tests ?? []) {
+  // recurse — describe blocks nest as sub-suites; a flat walk silently
+  // dropped every describe-nested test from the ledger
+  const walkSuite = (suite) => {
+    for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? [spec]) {
         const title = spec.title;
         const cat = lookup(title);
@@ -96,7 +98,9 @@ if (pw) {
         });
       }
     }
-  }
+    for (const child of suite.suites ?? []) walkSuite(child);
+  };
+  for (const suite of pw.suites ?? []) walkSuite(suite);
 }
 if (!pw && prevBrowser && prevSha) {
   browserRecords = markCarried(prevBrowser.records, prevSha);

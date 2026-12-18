@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+  "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
   "suites": [
     {
       "file": "apps/web/src/componentDocs.test.ts",
@@ -13,9 +13,19 @@
       "tests": 3
     },
     {
+      "file": "apps/web/src/jellykitHosts.test.ts",
+      "status": "passed",
+      "tests": 3
+    },
+    {
       "file": "apps/web/src/jobMachine.test.ts",
       "status": "passed",
       "tests": 5
+    },
+    {
+      "file": "apps/web/src/state/kernel.test.ts",
+      "status": "passed",
+      "tests": 13
     },
     {
       "file": "apps/web/src/lib/analytics.test.ts",
@@ -56,11 +66,6 @@
       "file": "apps/web/src/lib/sqlPolicy.test.ts",
       "status": "passed",
       "tests": 6
-    },
-    {
-      "file": "apps/web/src/state/kernel.test.ts",
-      "status": "passed",
-      "tests": 13
     }
   ],
   "records": [
@@ -74,9 +79,9 @@
       "actual": {
         "file": "apps/web/src/componentDocs.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 1.9545420000000036,
+      "durationMs": 5.257333000000017,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -94,9 +99,9 @@
       "actual": {
         "file": "apps/web/src/componentDocs.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 1.887708000000032,
+      "durationMs": 5.367457999999942,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -114,9 +119,9 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 26.63216699999998,
+      "durationMs": 10.028124999999932,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -134,9 +139,9 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.4716670000000249,
+      "durationMs": 1.514874999999961,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -154,9 +159,69 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 1.6081249999999727,
+      "durationMs": 3.6695829999999887,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F87C8C5C",
+      "category": "unit",
+      "title": "jellykit JIT build artifacts JIT-01: the catalog carries all 845 EagleKit tools",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/jellykitHosts.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 6.7824170000000095,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F3CFDAA4",
+      "category": "unit",
+      "title": "jellykit JIT build artifacts JIT-01: meta.mjs ships the same vocabulary",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/jellykitHosts.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.112374999999929,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-45469422",
+      "category": "unit",
+      "title": "jellykit JIT build artifacts JIT-01: every headless host slug resolves to a catalog id",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/jellykitHosts.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 11.855999999999995,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -174,9 +239,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 2.453916000000021,
+      "durationMs": 3.5527909999999565,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -194,9 +259,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.2775410000000136,
+      "durationMs": 0.48641699999996035,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -214,9 +279,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.19762499999998795,
+      "durationMs": 0.21833300000002964,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -234,9 +299,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.24904200000000287,
+      "durationMs": 0.51724999999999,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -254,1669 +319,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.18787499999999113,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-113BA98E",
-      "category": "unit",
-      "title": "blank-aware CSV profiling (citadel roles sample) types sparse numeric measures as numbers",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 3.054708000000005,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-EB232D8C",
-      "category": "unit",
-      "title": "blank-aware CSV profiling (citadel roles sample) picks Role family × Minimum base pay (avg) — not Role × #",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.6768329999999878,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-F7B41225",
-      "category": "unit",
-      "title": "blank-aware CSV profiling (citadel roles sample) generates policy-safe SQL with quoted identifiers",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 3.8762080000000196,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-056EAEF2",
-      "category": "unit",
-      "title": "blank-aware CSV profiling (citadel roles sample) keeps the pricing fixture on the pricing shape (regression)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.2078750000000582,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-DDDA9603",
-      "category": "unit",
-      "title": "full 80-row file (local, skipped in CI) profiles and picks columns on the real dataset",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 3.5060419999999795,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-F947EE2E",
-      "category": "unit",
-      "title": "XLSX ingestion parses the committed workbook into typed rows",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 81.17191700000001,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-D7EE884D",
-      "category": "unit",
-      "title": "drop pipeline helpers dedupes files arriving via dt.files + entry traversal",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.8242910000000165,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-DE9ABACE",
-      "category": "unit",
-      "title": "drop pipeline helpers serializes pages to RFC-4180 CSV for DuckDB registration",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.2204590000000053,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-0BF0A68E",
-      "category": "unit",
-      "title": "drop pipeline helpers accepts SELECT over a registered document table",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/analytics.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.9052089999998998,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-BFD6BAF8",
-      "category": "unit",
-      "title": "classifyDrop — instant family intelligence csv and xlsx land in the table family (never hijacked by money-doc)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/classifyDrop.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.4059170000000165,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-2D297104",
-      "category": "unit",
-      "title": "classifyDrop — instant family intelligence invoice/statement names suggest the money intent",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/classifyDrop.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.21783299999998462,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-B35D248F",
-      "category": "unit",
-      "title": "classifyDrop — instant family intelligence unsupported formats are detected honestly",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/classifyDrop.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.08366600000002222,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-BB019681",
-      "category": "unit",
-      "title": "classifyDrop — instant family intelligence planned actions exist for every brief",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/classifyDrop.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.2264160000000004,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-20B10279",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.csv yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 3.8787090000000717,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-8F63D09D",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.tsv yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.3797920000000659,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-E44AB570",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.json yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.7506250000000136,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-417FF8D5",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.ndjson yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.0694999999999482,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-4772F98F",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.yaml yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 8.271791000000007,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-3DBF2304",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.toml yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 5.647707999999966,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-9175C9E6",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.xml yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 42.239625000000046,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-F801A28C",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.xlsx yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 44.61145799999997,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-AE13D4AE",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.xls yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 33.210916999999995,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-09042650",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.ods yields the independent golden totals",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 8.041499999999928,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-D0D5F2C6",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products-sheet.pdf text carries every product line",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1384.046625,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-09BCC3FE",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.docx text carries every product line",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 32.457000000000335,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-4B24CC11",
-      "category": "unit",
-      "title": "cross-format golden equivalence (Eagle Industries) products.pptx text carries every product line",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 2.2149169999997866,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-4D04C674",
-      "category": "unit",
-      "title": "malformed inputs fail honestly empty CSV is detected as unsupported — the drop router skips it honestly",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.3892909999999574,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-DC465449",
-      "category": "unit",
-      "title": "malformed inputs fail honestly BOM-prefixed CSV parses with a clean first header",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.064082999999755,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-5EC35587",
-      "category": "unit",
-      "title": "malformed inputs fail honestly duplicate headers are surfaced, not silently merged",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.5910830000002534,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-7A3CC960",
-      "category": "unit",
-      "title": "malformed inputs fail honestly corrupt zip + truncated PDF refuse to parse",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 2.2684159999998883,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-9B802097",
-      "category": "unit",
-      "title": "voice intent fixtures (incl. Hinglish) digits",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.359042000000045,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-EE900C8A",
-      "category": "unit",
-      "title": "voice intent fixtures (incl. Hinglish) number words",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.10350000000016735,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-CBBF5BC5",
-      "category": "unit",
-      "title": "voice intent fixtures (incl. Hinglish) no action on silence or unrelated text",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.12579199999981938,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-8B15C08A",
-      "category": "unit",
-      "title": "voice intent fixtures (incl. Hinglish) missing keys are ignored (wrong workspace)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.06791700000030687,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-E19D1A7B",
-      "category": "unit",
-      "title": "audio trim math (WAV writer, fake AudioBuffer) trims 10s → 5s between seconds 2 and 7",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.6192080000000715,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-5EE57047",
-      "category": "unit",
-      "title": "objective shaping (deterministic ask-anything) average + by-column + pie",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.3137080000001333,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-43A83221",
-      "category": "unit",
-      "title": "objective shaping (deterministic ask-anything) count + trend + line",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.17404100000021572,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-325A699B",
-      "category": "unit",
-      "title": "objective shaping (deterministic ask-anything) no keywords → no override (profile heuristic stays in charge)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.09991700000000492,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-75620EB2",
-      "category": "unit",
-      "title": "objective shaping (deterministic ask-anything) by-column only matches an existing column",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.08429200000000492,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-E84E7216",
-      "category": "unit",
-      "title": "objective shaping (deterministic ask-anything) count SQL drops the value column entirely",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.7752080000000205,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-2352ADE7",
-      "category": "unit",
-      "title": "format detection (magic bytes first) detects PDF and refuses executables",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.8980419999999185,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-864D5866",
-      "category": "unit",
-      "title": "format detection (magic bytes first) separates zip-based OOXML/ODT/EPUB from plain zip by content",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 2.2282500000000027,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-A855B71D",
-      "category": "unit",
-      "title": "format detection (magic bytes first) sniffs extension-less text by content",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.3097920000000158,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-DBAA21E0",
-      "category": "unit",
-      "title": "format detection (magic bytes first) detects gzip and rtf by magic",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.337415999999962,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-AF779E57",
-      "category": "unit",
-      "title": "tabular parsers flattens nested JSON objects and handles object/array shapes",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.778165999999942,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-05B49E0C",
-      "category": "unit",
-      "title": "tabular parsers parses NDJSON line by line",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.1307080000000269,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-77E561E6",
-      "category": "unit",
-      "title": "tabular parsers parses YAML and TOML through the same row pipeline",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 36.057500000000005,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-3CDC7E59",
-      "category": "unit",
-      "title": "tabular parsers finds the widest repeating element in XML",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 72.957041,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-56175045",
-      "category": "unit",
-      "title": "tabular parsers reads legacy XLS (BIFF8) written via SheetJS",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 40.25491699999998,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-7EA6460A",
-      "category": "unit",
-      "title": "document parsers extracts PPTX slides in order",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 5.639249999999947,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-741F8ECA",
-      "category": "unit",
-      "title": "document parsers extracts ODT paragraphs",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.7779590000000098,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-155139B2",
-      "category": "unit",
-      "title": "document parsers walks the EPUB spine in order",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.8742910000000848,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-C9C82094",
-      "category": "unit",
-      "title": "document parsers strips RTF control words and decodes escapes",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.309833000000026,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-0CB59DFA",
-      "category": "unit",
-      "title": "document parsers reduces HTML to readable text",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.5170000000000528,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-B764F95F",
-      "category": "unit",
-      "title": "document parsers parses EML headers + text body",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.840167000000065,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-4BED0612",
-      "category": "unit",
-      "title": "document parsers summarizes ICS events and VCF cards",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.9818750000000591,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-666DE406",
-      "category": "unit",
-      "title": "document parsers extracts notebook cells",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.21337500000004184,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-A0F757D9",
-      "category": "unit",
-      "title": "archive re-routing unpacks a zip into named Files",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.7081249999999955,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-A2D1A4E7",
-      "category": "unit",
-      "title": "archive re-routing gunzips back to the original file",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.012625000000071,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-E1FC2ED1",
-      "category": "unit",
-      "title": "archive re-routing enforces the archive entry cap",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 4.141499999999951,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-1CF39CA5",
-      "category": "unit",
-      "title": "stage B formats detects CFB containers: .msg parseable, legacy .doc honestly refused",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.1180419999999458,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-23D7671B",
-      "category": "unit",
-      "title": "stage B formats reads the Apache parquet test fixture via hyparquet",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/formats.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 53.77916700000003,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-8277284D",
-      "category": "unit",
-      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-001: packet carries the FULL tool inventory — local + eagle remote + jellykit",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/packet.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 2.3467079999999783,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-D2265057",
-      "category": "unit",
-      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-002: packet carries session memory events",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/packet.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.09833399999999415,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-D6562646",
-      "category": "unit",
-      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-003: system text lists exact tool ids, the aggregate data profile and memory — never sample values",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/packet.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.30041700000001015,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-3F18BEAD",
-      "category": "unit",
-      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-004: the selected-tool filter narrows the inventory in the compose system text",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/packet.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.10308299999999804,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-3DD1F289",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 0% discount → ₹27,457,000 revenue · 34.85% margin · target PASS",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 4.323709000000008,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-FCB34263",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 12% discount → ₹24,162,160 revenue · 25.97% margin · target PASS",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.9566670000000386,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-76443AE3",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 18% discount → ₹22,514,740 revenue · 20.55% margin · target FAIL",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.0562499999999773,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-FC594CE2",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 20% discount → ₹21,965,600 revenue · 18.56% margin · target FAIL (audit-confirmed)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.7137090000001081,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-7459F373",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) rapid concurrent runs never cross-contaminate (race regression)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.1391669999999294,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-2F5D7069",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) max discount at 25% margin ≈ 13.13%",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.27070800000001327,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-A3707F2D",
-      "category": "unit",
-      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) missing rule data must NEVER be a pass (audit P0)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/pricing.golden.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.4257500000001073,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-BBC5A18C",
-      "category": "unit",
-      "title": "decide — Model Access hub overrides pinned model wins over lane routing (lane: user)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/router.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.921416999999991,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-8C215830",
-      "category": "unit",
-      "title": "decide — Model Access hub overrides without a pin, deterministic lanes still apply",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/router.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.4484159999999804,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-95FEB381",
-      "category": "unit",
-      "title": "decide — Model Access hub overrides provider-aware lanes: z.ai slots route to GLM-5.x, never Fireworks ids",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/router.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.21541600000000471,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-B26F38E2",
-      "category": "unit",
-      "title": "decide — Model Access hub overrides vision requests escalate to the strongest lane model",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/router.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.6552499999999952,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-D91E6507",
-      "category": "unit",
-      "title": "SQL policy (dynamic tables) allows plain SELECT and WITH",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/sqlPolicy.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 1.900000000000034,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-1C0246BC",
-      "category": "unit",
-      "title": "SQL policy (dynamic tables) allows CREATE TABLE <name> AS SELECT (controlled CTAS)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/sqlPolicy.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.1419580000000451,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-CEC233C1",
-      "category": "unit",
-      "title": "SQL policy (dynamic tables) rejects bad table names",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/sqlPolicy.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.15783399999997982,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-1C583E8F",
-      "category": "unit",
-      "title": "SQL policy (dynamic tables) rejects writes: INSERT/UPDATE/DELETE/DDL beyond CTAS/ATTACH/PRAGMA/COPY",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/sqlPolicy.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.3561660000000302,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-C4E8AB4C",
-      "category": "unit",
-      "title": "SQL policy (dynamic tables) allows DROP only for workspace-created tables",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/sqlPolicy.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.33762500000000273,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-65856C88",
-      "category": "unit",
-      "title": "SQL policy (dynamic tables) rejects CTAS with smuggled write statements in the body",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/lib/sqlPolicy.test.ts"
-      },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
-      "environment": "node",
-      "durationMs": 0.6660830000000146,
+      "durationMs": 0.2197079999999687,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1934,9 +339,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.96875,
+      "durationMs": 2.279790999999932,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1954,9 +359,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.838457999999946,
+      "durationMs": 1.6977500000000418,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1974,9 +379,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.40116700000004357,
+      "durationMs": 2.959875000000011,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1994,9 +399,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.20591699999999946,
+      "durationMs": 0.4217079999998532,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2014,9 +419,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.877666999999974,
+      "durationMs": 1.5019999999999527,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2034,9 +439,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.1446250000000191,
+      "durationMs": 0.2972500000000764,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2054,9 +459,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.11366699999996399,
+      "durationMs": 0.22566600000004655,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2074,9 +479,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.04908299999999599,
+      "durationMs": 0.4189169999999649,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2094,9 +499,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.04604200000005676,
+      "durationMs": 0.1246249999999236,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2114,9 +519,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.054791000000022905,
+      "durationMs": 0.21233300000017152,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2134,9 +539,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.05083400000000893,
+      "durationMs": 0.15329200000019227,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2154,9 +559,9 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.08887499999991633,
+      "durationMs": 0.2564589999999498,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2174,9 +579,1669 @@
       "actual": {
         "file": "apps/web/src/state/kernel.test.ts"
       },
-      "commitSha": "cd0c9710d37efef770f1f409cc447f3f68c484bc",
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
       "environment": "node",
-      "durationMs": 0.1808330000000069,
+      "durationMs": 0.4228330000000824,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-113BA98E",
+      "category": "unit",
+      "title": "blank-aware CSV profiling (citadel roles sample) types sparse numeric measures as numbers",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.632000000000062,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-EB232D8C",
+      "category": "unit",
+      "title": "blank-aware CSV profiling (citadel roles sample) picks Role family × Minimum base pay (avg) — not Role × #",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.539041999999881,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F7B41225",
+      "category": "unit",
+      "title": "blank-aware CSV profiling (citadel roles sample) generates policy-safe SQL with quoted identifiers",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 15.480750000000171,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-056EAEF2",
+      "category": "unit",
+      "title": "blank-aware CSV profiling (citadel roles sample) keeps the pricing fixture on the pricing shape (regression)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.037665999999945,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-DDDA9603",
+      "category": "unit",
+      "title": "full 80-row file (local, skipped in CI) profiles and picks columns on the real dataset",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.265249999999924,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F947EE2E",
+      "category": "unit",
+      "title": "XLSX ingestion parses the committed workbook into typed rows",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 467.9662500000002,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-D7EE884D",
+      "category": "unit",
+      "title": "drop pipeline helpers dedupes files arriving via dt.files + entry traversal",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.9046249999998963,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-DE9ABACE",
+      "category": "unit",
+      "title": "drop pipeline helpers serializes pages to RFC-4180 CSV for DuckDB registration",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.0055409999999938,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-0BF0A68E",
+      "category": "unit",
+      "title": "drop pipeline helpers accepts SELECT over a registered document table",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/analytics.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 3.205208999999968,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-BFD6BAF8",
+      "category": "unit",
+      "title": "classifyDrop — instant family intelligence csv and xlsx land in the table family (never hijacked by money-doc)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/classifyDrop.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 33.61866700000007,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-2D297104",
+      "category": "unit",
+      "title": "classifyDrop — instant family intelligence invoice/statement names suggest the money intent",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/classifyDrop.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.4405829999999469,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-B35D248F",
+      "category": "unit",
+      "title": "classifyDrop — instant family intelligence unsupported formats are detected honestly",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/classifyDrop.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.18487500000003365,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-BB019681",
+      "category": "unit",
+      "title": "classifyDrop — instant family intelligence planned actions exist for every brief",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/classifyDrop.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.9029590000000098,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-20B10279",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.csv yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.462500000000091,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-8F63D09D",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.tsv yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.1313749999999345,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-E44AB570",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.json yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 3.1704160000001593,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-417FF8D5",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.ndjson yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 8.34854200000018,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-4772F98F",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.yaml yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 31.47137500000008,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3DBF2304",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.toml yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 48.80549999999994,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-9175C9E6",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.xml yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 287.9480000000001,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F801A28C",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.xlsx yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 113.10579200000006,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-AE13D4AE",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.xls yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 115.44720800000005,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-09042650",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.ods yields the independent golden totals",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 18.62308400000029,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-D0D5F2C6",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products-sheet.pdf text carries every product line",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1931.9579169999997,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-09BCC3FE",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.docx text carries every product line",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 110.78554200000008,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-4B24CC11",
+      "category": "unit",
+      "title": "cross-format golden equivalence (Eagle Industries) products.pptx text carries every product line",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 8.601249999999709,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-4D04C674",
+      "category": "unit",
+      "title": "malformed inputs fail honestly empty CSV is detected as unsupported — the drop router skips it honestly",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.267124999999396,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-DC465449",
+      "category": "unit",
+      "title": "malformed inputs fail honestly BOM-prefixed CSV parses with a clean first header",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 4.470749999999498,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-5EC35587",
+      "category": "unit",
+      "title": "malformed inputs fail honestly duplicate headers are surfaced, not silently merged",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.0994160000000193,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-7A3CC960",
+      "category": "unit",
+      "title": "malformed inputs fail honestly corrupt zip + truncated PDF refuse to parse",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 8.497083000000202,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-9B802097",
+      "category": "unit",
+      "title": "voice intent fixtures (incl. Hinglish) digits",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 4.796665999999277,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-EE900C8A",
+      "category": "unit",
+      "title": "voice intent fixtures (incl. Hinglish) number words",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.7746669999996811,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-CBBF5BC5",
+      "category": "unit",
+      "title": "voice intent fixtures (incl. Hinglish) no action on silence or unrelated text",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.5063330000002679,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-8B15C08A",
+      "category": "unit",
+      "title": "voice intent fixtures (incl. Hinglish) missing keys are ignored (wrong workspace)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.5453749999996944,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-E19D1A7B",
+      "category": "unit",
+      "title": "audio trim math (WAV writer, fake AudioBuffer) trims 10s → 5s between seconds 2 and 7",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 6.300832999999329,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-5EE57047",
+      "category": "unit",
+      "title": "objective shaping (deterministic ask-anything) average + by-column + pie",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.3957500000005894,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-43A83221",
+      "category": "unit",
+      "title": "objective shaping (deterministic ask-anything) count + trend + line",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.6951659999995172,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-325A699B",
+      "category": "unit",
+      "title": "objective shaping (deterministic ask-anything) no keywords → no override (profile heuristic stays in charge)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.2834579999998823,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-75620EB2",
+      "category": "unit",
+      "title": "objective shaping (deterministic ask-anything) by-column only matches an existing column",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.2522499999995489,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-E84E7216",
+      "category": "unit",
+      "title": "objective shaping (deterministic ask-anything) count SQL drops the value column entirely",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.6475829999999405,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-2352ADE7",
+      "category": "unit",
+      "title": "format detection (magic bytes first) detects PDF and refuses executables",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.048291999999947,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-864D5866",
+      "category": "unit",
+      "title": "format detection (magic bytes first) separates zip-based OOXML/ODT/EPUB from plain zip by content",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.234124999999949,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-A855B71D",
+      "category": "unit",
+      "title": "format detection (magic bytes first) sniffs extension-less text by content",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.2920000000001437,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-DBAA21E0",
+      "category": "unit",
+      "title": "format detection (magic bytes first) detects gzip and rtf by magic",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.6181249999999636,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-AF779E57",
+      "category": "unit",
+      "title": "tabular parsers flattens nested JSON objects and handles object/array shapes",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.348749999999882,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-05B49E0C",
+      "category": "unit",
+      "title": "tabular parsers parses NDJSON line by line",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.2925000000000182,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-77E561E6",
+      "category": "unit",
+      "title": "tabular parsers parses YAML and TOML through the same row pipeline",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 236.3560419999999,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3CDC7E59",
+      "category": "unit",
+      "title": "tabular parsers finds the widest repeating element in XML",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 130.7025000000001,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-56175045",
+      "category": "unit",
+      "title": "tabular parsers reads legacy XLS (BIFF8) written via SheetJS",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 372.62079200000016,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-7EA6460A",
+      "category": "unit",
+      "title": "document parsers extracts PPTX slides in order",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 4.714625000000069,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-741F8ECA",
+      "category": "unit",
+      "title": "document parsers extracts ODT paragraphs",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.0633329999998296,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-155139B2",
+      "category": "unit",
+      "title": "document parsers walks the EPUB spine in order",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.6106250000000273,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-C9C82094",
+      "category": "unit",
+      "title": "document parsers strips RTF control words and decodes escapes",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.52737500000012,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-0CB59DFA",
+      "category": "unit",
+      "title": "document parsers reduces HTML to readable text",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.30129199999987577,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-B764F95F",
+      "category": "unit",
+      "title": "document parsers parses EML headers + text body",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.8028750000000855,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-4BED0612",
+      "category": "unit",
+      "title": "document parsers summarizes ICS events and VCF cards",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.9017919999998867,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-666DE406",
+      "category": "unit",
+      "title": "document parsers extracts notebook cells",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.3319169999999758,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-A0F757D9",
+      "category": "unit",
+      "title": "archive re-routing unpacks a zip into named Files",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 4.434083000000101,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-A2D1A4E7",
+      "category": "unit",
+      "title": "archive re-routing gunzips back to the original file",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 4.195582999999942,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-E1FC2ED1",
+      "category": "unit",
+      "title": "archive re-routing enforces the archive entry cap",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 25.92533400000002,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-1CF39CA5",
+      "category": "unit",
+      "title": "stage B formats detects CFB containers: .msg parseable, legacy .doc honestly refused",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.2675409999999374,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-23D7671B",
+      "category": "unit",
+      "title": "stage B formats reads the Apache parquet test fixture via hyparquet",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/formats.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 70.04670800000008,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-8277284D",
+      "category": "unit",
+      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-001: packet carries the FULL tool inventory — local + eagle remote + jellykit",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/packet.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 3.2665410000000747,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-D2265057",
+      "category": "unit",
+      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-002: packet carries session memory events",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/packet.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.1089170000000195,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-D6562646",
+      "category": "unit",
+      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-003: system text lists exact tool ids, the aggregate data profile and memory — never sample values",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/packet.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.6684169999999767,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3F18BEAD",
+      "category": "unit",
+      "title": "CONTEXT-UNIT: context packet v2 CONTEXT-UNIT-004: the selected-tool filter narrows the inventory in the compose system text",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/packet.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.399291000000062,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3DD1F289",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 0% discount → ₹27,457,000 revenue · 34.85% margin · target PASS",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 11.565250000000106,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-FCB34263",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 12% discount → ₹24,162,160 revenue · 25.97% margin · target PASS",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.3702500000001692,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-76443AE3",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 18% discount → ₹22,514,740 revenue · 20.55% margin · target FAIL",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.9458329999999933,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-FC594CE2",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) 20% discount → ₹21,965,600 revenue · 18.56% margin · target FAIL (audit-confirmed)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.8834580000000187,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-7459F373",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) rapid concurrent runs never cross-contaminate (race regression)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.8729590000000371,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-2F5D7069",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) max discount at 25% margin ≈ 13.13%",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.35245800000006966,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-A3707F2D",
+      "category": "unit",
+      "title": "Eagle DAG pricing goldens (fixtures/pricing.csv) missing rule data must NEVER be a pass (audit P0)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/pricing.golden.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.4036670000000413,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-BBC5A18C",
+      "category": "unit",
+      "title": "decide — Model Access hub overrides pinned model wins over lane routing (lane: user)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/router.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.707125000000019,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-8C215830",
+      "category": "unit",
+      "title": "decide — Model Access hub overrides without a pin, deterministic lanes still apply",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/router.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 3.298332999999957,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-95FEB381",
+      "category": "unit",
+      "title": "decide — Model Access hub overrides provider-aware lanes: z.ai slots route to GLM-5.x, never Fireworks ids",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/router.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.3874999999999318,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-B26F38E2",
+      "category": "unit",
+      "title": "decide — Model Access hub overrides vision requests escalate to the strongest lane model",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/router.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.5876250000000027,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-D91E6507",
+      "category": "unit",
+      "title": "SQL policy (dynamic tables) allows plain SELECT and WITH",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/sqlPolicy.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.456207999999947,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-1C0246BC",
+      "category": "unit",
+      "title": "SQL policy (dynamic tables) allows CREATE TABLE <name> AS SELECT (controlled CTAS)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/sqlPolicy.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.952415999999971,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-CEC233C1",
+      "category": "unit",
+      "title": "SQL policy (dynamic tables) rejects bad table names",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/sqlPolicy.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 0.8777499999999918,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-1C583E8F",
+      "category": "unit",
+      "title": "SQL policy (dynamic tables) rejects writes: INSERT/UPDATE/DELETE/DDL beyond CTAS/ATTACH/PRAGMA/COPY",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/sqlPolicy.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 1.2469169999999394,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-C4E8AB4C",
+      "category": "unit",
+      "title": "SQL policy (dynamic tables) allows DROP only for workspace-created tables",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/sqlPolicy.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 5.228833000000009,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-65856C88",
+      "category": "unit",
+      "title": "SQL policy (dynamic tables) rejects CTAS with smuggled write statements in the body",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/sqlPolicy.test.ts"
+      },
+      "commitSha": "e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1",
+      "environment": "node",
+      "durationMs": 2.398040999999921,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
