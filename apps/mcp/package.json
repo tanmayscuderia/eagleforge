@@ -4,8 +4,16 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "bin": { "eagleforge-mcp": "src/server.mjs" },
-  "scripts": { "start": "node src/server.mjs" },
+  "bin": { "eagleforge-mcp": "dist/server.mjs" },
+  "scripts": {
+    "build": "esbuild src/server.mjs --bundle --platform=node --format=esm --outfile=dist/server.mjs",
+    "start": "npm run build && node dist/server.mjs",
+    "typecheck": "node --check src/server.mjs",
+    "test": "npm run build && node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
   "dependencies": {
     "@eagle/contracts": "workspace:*",
     "@eagle/capability-registry": "workspace:*"

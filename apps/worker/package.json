@@ -5,7 +5,8 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "start": "node src/index.mjs"
+    "start": "node src/index.mjs",
+    "typecheck": "node --check src/index.mjs"
   },
   "dependencies": {
     "bullmq": "^5.34.0",

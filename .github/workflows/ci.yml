@@ -22,6 +22,10 @@ jobs:
       - run: pnpm -r typecheck
       - name: Unit tests (JSON evidence)
         run: pnpm --filter @eagle/web exec vitest run --reporter=json --outputFile=../../quality/raw/unit-results.json
+      - name: API unit tests (key handling)
+        run: pnpm --filter @eagle/api test
+      - name: MCP server — bundle + stdio smoke
+        run: pnpm --filter @eagle/mcp test
       - run: pnpm --filter @eagle/web build
       - name: Browser E2E against local preview (tests THIS commit)
         env:
