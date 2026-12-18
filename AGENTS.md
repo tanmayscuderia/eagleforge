@@ -9,6 +9,13 @@ is backed by the Quality Ledger** (see docs/QUALITY-LEDGER.md).
 Public repo for the Fireworks Ultra-fast Buildathon. Live deployment:
 https://srv1300765.hstgr.cloud/eagleforge/ (VPS hardened box).
 
+## Toolchain
+
+Node 24 (`.nvmrc` / `.node-version` — CI runs 24) · pnpm **12.30.1** pinned via
+`packageManager` in package.json AND self-pinned in `pnpm-lock.yaml`
+(`packageManagerDependencies` — pnpm 12 fetches the exact version on install).
+Any node ≥22.13 works locally; the engines field is the contract.
+
 ## Live truth — don't trust prose, run these
 
 ```bash
