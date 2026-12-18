@@ -269,7 +269,14 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
                   title={`Select ${rowKey}`}
                   className={`cursor-pointer text-ink-2 transition-colors ${selected ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--row-bg)]'}`}
                 >
-                  {cols.map((c) => <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1">{row[c] === null || row[c] === undefined ? '—' : String(row[c])}</td>)}
+                  {cols.map((c) => {
+                    const v = row[c] === null || row[c] === undefined ? '—' : String(row[c]);
+                    return (
+                      <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1">
+                        <span className="block max-w-[30ch] truncate" title={v}>{v}</span>
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
@@ -764,7 +771,7 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   const [failReason, setFailReason] = React.useState('');
   React.useEffect(() => {
     let cancelled = false;
-    const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 45s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 25_000);
+    const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 45s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 45_000);
     const timer = window.setTimeout(() => { void boot(); }, 400); // debounce rapid dataset switches
     async function boot() {
       if (cancelled) return;
@@ -793,9 +800,26 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Pivot')} prominence={comp.props.prominence as string}>
       {state === 'fallback' ? (
-        <div className="text-xs text-muted">Perspective couldn't boot here — {failReason || pspBootFail || 'cold load too slow'} — the breakdown table carries the same data.</div>
+        <div>
+          <div className="text-[11px] text-muted mb-2">
+            Perspective needs cross-origin isolation (COOP/COEP) to boot its threads — until then the same rows render compactly here. {failReason || pspBootFail ? `(${(failReason || pspBootFail).slice(0, 60)})` : ''}
+          </div>
+          <table className="w-full text-left text-xs">
+            <thead><tr className="eagle-label">{data[0] ? Object.keys(data[0]).slice(0, 4).map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>) : null}</tr></thead>
+            <tbody>
+              {data.slice(0, 8).map((r, i) => (
+                <tr key={i} className="text-ink-2">
+                  {Object.keys(data[0] ?? {}).slice(0, 4).map((c) => {
+                    const v = r[c] === null || r[c] === undefined ? '—' : String(r[c]);
+                    return <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1"><span className="block max-w-[26ch] truncate" title={v}>{v}</span></td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <div ref={hostRef} className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }} />
+        <div ref={hostRef} data-testid="pivot-host" className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }} />
       )}
     </Card>
   );
@@ -917,6 +941,16 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     : null;
   const focused = mode === 'focus' ? (spec.components.find((c) => c.id === focusId) ?? primary) : null;
   const gridCls = (comp: WorkspaceComponent) => `col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`;
+  // auto-regions (UI-08): when the spec ships no hints, EVERY dataset still
+  // gets the pro layout — controls right, read/export bottom, rest main
+  const hasRegions = spec.components.some((c) => (c.props as Record<string, unknown>).region);
+  const DEFAULT_REGION: Record<string, string> = {
+    slider: 'right', select: 'right', badge: 'right', rulecheck: 'right', progress: 'right',
+    quote: 'bottom', text: 'bottom', card: 'bottom', export: 'bottom', dagview: 'bottom', trustgauge: 'bottom',
+  };
+  const regionOf = (c: WorkspaceComponent) => hasRegions
+    ? String((c.props as Record<string, unknown>).region ?? 'main')
+    : (DEFAULT_REGION[c.type] ?? 'main');
   const header = (
     <div className="mb-4 flex items-center gap-3">
       <h2 className="text-lg font-semibold">{spec.title}</h2>
@@ -927,8 +961,9 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     </div>
   );
   if (mode === 'workstation') {
-    // region-docked pro surface (UI-07): props.region left|right|bottom, main default
-    const byRegion = (r: string) => spec.components.filter((c) => String((c.props as Record<string, unknown>).region ?? 'main') === r);
+    // region-docked pro surface (UI-07/08): props.region left|right|bottom, main default;
+    // no hints at all → auto-assigned per type (regionOf) so every dataset gets the layout
+    const byRegion = (r: string) => spec.components.filter((c) => regionOf(c) === r);
     const left = byRegion('left');
     const right = byRegion('right');
     const bottom = byRegion('bottom');

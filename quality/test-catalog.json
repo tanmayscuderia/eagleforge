@@ -476,6 +476,27 @@
       "expected": {
         "unit": true
       }
+    },
+    {
+      "id": "PIVOT-01",
+      "title": "PIVOT-01: Perspective boots for real with cross-origin isolation",
+      "priority": "P0",
+      "expected": {
+        "crossOriginIsolated": true,
+        "viewerMounted": true,
+        "fallbackHidden": true
+      }
+    },
+    {
+      "id": "UI-08",
+      "title": "UI-08: workstation goes full-bleed with auto-regions + applied objective",
+      "priority": "P0",
+      "expected": {
+        "fullBleed": true,
+        "autoRegions": true,
+        "objectiveApplied": true,
+        "tableTruncates": true
+      }
     }
   ],
   "smoke": [
