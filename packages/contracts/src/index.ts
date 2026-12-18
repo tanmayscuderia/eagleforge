@@ -31,6 +31,14 @@ export interface CapabilityManifest {
   cacheable: boolean;
   effects: EffectLevel;
   timeoutMs: number;
+  /**
+   * Key class required for execution — the action-space compiler derives
+   * availability from this (never from hand-written prose). Absent = local.
+   *   model-key     — any provider key reaches the upstream (copilot, vision)
+   *   fireworks-key — only a Fireworks-usable key reaches the upstream (STT)
+   *   gateway       — the deployment's Eagle engine env (server/mcp targets)
+   */
+  requires?: 'model-key' | 'fireworks-key' | 'gateway';
   /** Lazy loader — the registry never imports tool code at startup. */
   execute(input: unknown, ctx: ExecutionContext): Promise<unknown>;
   validate?(output: unknown): Promise<ValidationResult>;

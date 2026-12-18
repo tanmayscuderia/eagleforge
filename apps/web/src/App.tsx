@@ -27,6 +27,9 @@ import {
   type AgentTask,
 } from './lib/agentMemory';
 import { renderFeasibilityBlock, checkFeasibility, fwUsableProvider } from './lib/feasibility';
+import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, type KeyContext } from './lib/actionSpace';
+import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './lib/sttCapability';
+import { codeRunCap } from './lib/codeCapability';
 import { TranscribeUnavailableError } from './lib/transcribe';
 import { jobs, useJobs } from './lib/jobs';
 import { events, useEvents } from './lib/events';
@@ -156,6 +159,11 @@ export default function App() {
   const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
   const buildEpochRef = useRef(0);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const mediaFileRef = useRef<File | null>(null); // capability file resolver reads the ACTIVE media at invoke time
+  mediaFileRef.current = mediaFile;
+  /** Approval gate for model-authored code (eagle.code.run.v1) — untrusted until a human approves. */
+  const codeApprovedRef = useRef(false);
+  const pendingCodeRef = useRef<{ id: string; input: Record<string, unknown> } | null>(null);
   const ingestedKindsRef = useRef<FileKind[]>([]); // FEAS-02 — availability ground truth for the compose packet
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
@@ -222,6 +230,12 @@ export default function App() {
     registry.register(tableImportCap);
     registry.register(joinCap);
     registry.register(mortarCapabilitiesCap);
+    // App-level ops as REAL capabilities — the agent reaches the same code the studio chips use.
+    const resolveActiveMedia = (ref?: string): File | null => (!ref || ref === 'active' ? mediaFileRef.current : null);
+    registry.register(makeTranscribeCap(resolveActiveMedia));
+    registry.register(makeSpectrogramCap(resolveActiveMedia));
+    registry.register(makeTtsCap());
+    registry.register(codeRunCap);
     // JellyKit JIT — the EagleKit vocabulary registers on idle (never blocks boot)
     void import('./lib/jellykit/jit').then(({ ensureJellykitTools }) => ensureJellykitTools((cap) => registry.register(cap), (id) => !!registry.get(id)).then((counts) => {
       (window as unknown as Record<string, unknown>).__eagleforgeJellykit = counts;
@@ -836,6 +850,7 @@ export default function App() {
       // attempts the compose (instant 503 → honest fallback) so the canary and
       // receipts always see the real outbound behavior.
       const canReason = modelStatus === 'available' || !!routerConfig.fireworksKey;
+      const keys: KeyContext = { hasModelKey: canReason, hasFireworksKey: fwUsableProvider(routerConfig.provider) && !!routerConfig.fireworksKey };
       void (async () => {
         try {
           const caps = registry.retrieve(objText, { limit: 12 });
@@ -880,9 +895,9 @@ export default function App() {
             selection: selection ? { componentId: selection.componentId, key: selection.key ?? null } : null,
             artifacts: st.world.artifacts.slice(-5).map((a) => ({ name: a.name, kind: a.kind })),
             permissions: { provider: String(routerConfig.provider), byok: routerConfig.provider !== 'server' },
-            // FEAS-02 — deterministic availability ground truth: the model plans ONLY what is
+            // FEAS-02 — DERIVED availability ground truth (registry-sourced): the model plans ONLY what is
             // executable here; needs-key/gateway capabilities must land in plan.deferred instead.
-            feasibility: renderFeasibilityBlock(ingestedKindsRef.current.length ? ingestedKindsRef.current : ['csv'], { hasModelKey: canReason }),
+            feasibility: renderFeasibilityBlock(registry, ingestedKindsRef.current.length ? ingestedKindsRef.current : ['csv'], keys),
           });
           events.emit('dataset.loaded', evCtx(), { rows: rows.length, columns }, 'kernel');
           // the reasoner sees the EagleKit universe: retrieval-picked catalog tools, honestly marked non-executable
@@ -1314,6 +1329,19 @@ export default function App() {
     }
   }, [appendSpecCards, addLog]);
 
+  /** Approval-gated code run — the human-approved invocation lands OUTSIDE the loop. */
+  const runApprovedCode = useCallback(async (capId: string, input: Record<string, unknown>) => {
+    pushMsg('tool', '⏳ approved — running sandboxed code…');
+    try {
+      const r = await registry.invoke(capId, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'code-approved', credentials: { apiBase: routerConfig.apiBase } });
+      pushMsg('tool', `✓ ${capId} — ${JSON.stringify(r.output).slice(0, 400)}`);
+      addLog('✓ approved code run — sandboxed, capped, validated');
+    } catch (e) {
+      pushMsg('tool', `✗ ${capId} — ${(e as Error).message}`);
+      addLog(`⚠ approved code run failed: ${(e as Error).message}`);
+    }
+  }, [registry, pushMsg, addLog]);
+
   /** Agent chat — area-aware: it knows which studio it is standing in. */
   const agentAct = useCallback(async (text: string) => {
     const t = text.trim();
@@ -1372,6 +1400,8 @@ export default function App() {
         facts: recallFacts(facts, loopQuestion),
         playbook: findPlaybook(playbooks, loopQuestion),
       });
+      // Key classes for THIS run — the compiler resolves availability against these.
+      const loopKeys: KeyContext = { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey, hasFireworksKey: fwUsableProvider(routerConfig.provider) && !!routerConfig.fireworksKey };
       const outcome = await runAgentTurn({
         config: routerConfig,
         question: loopQuestion,
@@ -1387,19 +1417,24 @@ export default function App() {
             `inputs: ${JSON.stringify(s.inputs).slice(0, 260)}`,
             `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
             `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
-            `stt: ${fwUsableProvider(routerConfig.provider) ? 'possible (Fireworks key required — check_feasibility first)' : 'NOT possible with the current provider key'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
-            renderFeasibilityBlock(ingestedKindsRef.current, { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey }),
+            `stt: ${loopKeys.hasFireworksKey ? 'possible — Fireworks key connected' : 'NOT possible with the current keys — STT needs a FIREWORKS key (a z.ai key does not reach the STT upstream)'} · files: ${mediaFile ? `${mediaFile.name} (ref "active")` : 'none'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
+            renderFeasibilityBlock(registry, ingestedKindsRef.current, loopKeys),
           ].join('\n');
         })(),
+        catalogBlock: catalogBlock(registry, loopKeys),
         executeTool: async (name, args) => {
           if (name === 'get_workspace_state') {
             const s = useEagle.getState();
-            return { ok: true, summary: 'workspace state read', data: { title: s.workspaceSpec?.title, workspaceId: s.plan?.workspaceId, revision: s.workspaceSpec?.revision, inputs: s.inputs, nodeStatuses: s.snapshot?.nodeStatuses ?? {}, businessVerification: s.snapshot?.businessVerification, events: events.log().slice(0, 6).map((e) => e.type), selection } };
+            return { ok: true, summary: 'workspace state read', data: { title: s.workspaceSpec?.title, workspaceId: s.plan?.workspaceId, revision: s.workspaceSpec?.revision, inputs: s.inputs, files: mediaFile ? [{ name: mediaFile.name, kind: mediaFile.type || 'media', ref: 'active' }] : [], nodeStatuses: s.snapshot?.nodeStatuses ?? {}, businessVerification: s.snapshot?.businessVerification, events: events.log().slice(0, 6).map((e) => e.type), selection } };
           }
           if (name === 'check_feasibility') {
             // COOP-05 — the deterministic possibility oracle: zero model calls, zero execution
-            const v = checkFeasibility(String(args.ask ?? ''), { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey });
-            return { ok: true, summary: `feasibility: ${v.verdict}`, data: v };
+            const v = checkFeasibility(registry, String(args.ask ?? ''), loopKeys);
+            return { ok: true, summary: `feasibility: ${v.verdict}${v.id ? ` (${v.id})` : ''}`, data: v };
+          }
+          if (name === 'list_capabilities') {
+            const items = listCapabilities(registry, typeof args.query === 'string' ? args.query : undefined, loopKeys);
+            return { ok: true, summary: `${items.length} capabilities listed`, data: { capabilities: items } };
           }
           if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel' }; }
           if (name === 'dispatch_action') {
@@ -1407,14 +1442,23 @@ export default function App() {
             return { ok: true, summary: `action ${String(args.actionType)} dispatched (baseRevision ${Number(args.baseRevision ?? 0)})` };
           }
           if (name === 'run_capability') {
+            const capId = String(args.capabilityId ?? '');
+            // CLOSED VOCABULARY GUARD — an unknown id never reaches invoke; the
+            // loop gets did-you-mean over the REAL registry and self-corrects.
+            const guard = unknownCapabilitySummary(registry, capId);
+            if (guard) return { ok: false, summary: guard, data: { nearest: nearestIds(registry, capId) } };
+            // APPROVAL GATE — model-authored code is untrusted until a human approves the run.
+            if (capId === 'eagle.code.run.v1' && !codeApprovedRef.current) {
+              pendingCodeRef.current = { id: capId, input: (args.input ?? {}) as Record<string, unknown> };
+              setSuggested((prev) => [...prev, { label: '✅ Approve sandboxed code run', run: () => { codeApprovedRef.current = true; const p = pendingCodeRef.current; pendingCodeRef.current = null; if (p) void runApprovedCode(p.id, p.input); } }]);
+              return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL (the code is model-authored). An approval button was shown to the user — do not re-attempt until they approve.', data: { codePreview: String((args.input as { code?: string })?.code ?? '').slice(0, 400) } };
+            }
             try {
-              const r = await registry.invoke(String(args.capabilityId), (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` } });
-              return { ok: true, summary: `${String(args.capabilityId)} executed + validated`, data: r.output };
+              const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle`, ...(loopKeys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+              return { ok: true, summary: `${capId} executed + validated`, data: r.output };
             } catch (e) {
-              // honest failure + the nearest executable alternative (FEAS)
-              const v = checkFeasibility(`${String(args.capabilityId)} ${(e as Error).message}`, { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey });
-              const alt = v.alternatives.length ? ` Alternatives: ${v.alternatives.join(' · ')}.` : '';
-              return { ok: false, summary: `${String(args.capabilityId)} failed: ${(e as Error).message}.${v.verdict !== 'unknown' ? ` Feasibility: ${v.detail}${alt}` : alt}` };
+              // honest failure — the compiler already gave the loop the unlock sentence
+              return { ok: false, summary: `${capId} failed: ${(e as Error).message} — run check_feasibility before any retry.` };
             }
           }
           if (name === 'propose_actions') {

@@ -554,6 +554,18 @@
         "honestStopReply": true,
         "jobCancelled": true
       }
+    },
+    {
+      "id": "AGENT-E2E-004",
+      "title": "AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rejected with did-you-mean, oracle is key-class honest",
+      "priority": "P0",
+      "expected": {
+        "feasibilityVerdict": "needs",
+        "hallucinatedIdRejected": true,
+        "didYouMeanContains": "eagle.audio.transcribe.v1",
+        "selfCorrectsViaListCapabilities": true,
+        "noFakeSuccess": true
+      }
     }
   ],
   "smoke": [
