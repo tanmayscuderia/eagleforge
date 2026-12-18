@@ -14,6 +14,7 @@
  *   ui-only   — interactive-studio tool; visible, not plan-executable
  */
 import type { CapabilityRegistry } from '@eagle/capability-registry';
+import type { CapabilityManifest } from '@eagle/contracts';
 import type { FileKind } from './detect';
 import { isTableKind, isDocumentKind } from './detect';
 import { catalogBlock, resolveAsk, tierOf, unlockFor, type KeyContext, type Tier, type FeasibilityVerdict } from './actionSpace';
@@ -74,3 +75,37 @@ export function renderFeasibilityBlock(registry: CapabilityRegistry, kinds: File
 export function checkFeasibility(registry: CapabilityRegistry, ask: string, keys: KeyContext): FeasibilityVerdict {
   return resolveAsk(registry, ask, keys);
 }
+
+// ─── Capability options (the "what can I do with this file" surface) ──────
+
+export interface CapabilitySuggestion {
+  id: string;
+  label: string;
+  tier: Tier;
+}
+
+const TIER_RANK: Record<Tier, number> = { local: 0, 'needs-key': 1, gateway: 2, 'ui-only': 3 };
+
+/**
+ * The user-facing option list for ONE ingested file kind — DERIVED from the
+ * registry (core kind caps first, then the headless JellyKit JIT subset).
+ * The app renders these as selectable chips (user chooses) and the loop can
+ * run the same ids automatically (one action space, two entry points).
+ */
+export function suggestCapabilities(registry: CapabilityRegistry, kind: FileKind, keys: KeyContext, limit = 6): CapabilitySuggestion[] {
+  const tags = tagsForKind(kind);
+  if (!tags.length) return [];
+  const seen = new Set<string>();
+  const out: CapabilitySuggestion[] = [];
+  const push = (c: CapabilityManifest) => {
+    if (seen.has(c.id)) return;
+    seen.add(c.id);
+    out.push({ id: c.id, label: c.description.split(/[.—]/)[0].trim(), tier: tierOf(c, keys) });
+  };
+  for (const c of registry.all().filter((cap) => !cap.tags.includes('jellykit') && cap.tags.some((t) => tags.includes(t)))) push(c);
+  for (const c of registry.retrieve(kind === 'audio' || kind === 'video' || kind === 'image' ? kind : tags[0], { limit: 8 })) {
+    if (c.tags.includes('jellykit') && !c.tags.includes('ui-only')) push(c);
+  }
+  return out.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]).slice(0, limit);
+}
+

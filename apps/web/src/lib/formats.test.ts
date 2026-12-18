@@ -196,6 +196,14 @@ describe('archive re-routing', () => {
 });
 
 describe('stage B formats', () => {
+  it('detects Opus/Ogg audio by extension AND magic — .opus with empty MIME routes to the audio studio', async () => {
+    const oggOpus = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02, 0x00, 0x00, 0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64]); // OggS + OpusHead
+    expect(await detectKind(f('memo.opus', oggOpus))).toBe('audio');
+    expect(await detectKind(f('memo.ogg', oggOpus))).toBe('audio');
+    expect(await detectKind(f('noext', oggOpus))).toBe('audio'); // magic decides when the name lies
+    expect(await detectKind(f('clip.opus', new Uint8Array([1, 2, 3, 4]), ''))).toBe('audio'); // extension fallback
+  });
+
   it('detects CFB containers: .msg parseable, legacy .doc honestly refused', async () => {
     const cfb = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
     expect(await detectKind(f('mail.msg', cfb))).toBe('msg');

@@ -23,7 +23,7 @@ export const SIZE_CAPS = {
   zipDepth: 2,
 } as const;
 
-const EXT_AUDIO = ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'weba'];
+const EXT_AUDIO = ['mp3', 'wav', 'm4a', 'ogg', 'oga', 'opus', 'flac', 'aac', 'weba'];
 const EXT_VIDEO = ['mp4', 'webm', 'mov', 'mkv', 'avi'];
 const EXT_IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'];
 const DOC_KINDS: FileKind[] = ['pdf', 'docx', 'pptx', 'odt', 'epub', 'rtf', 'html', 'markdown', 'text', 'eml', 'ics', 'vcf', 'ipynb', 'msg'];
@@ -114,6 +114,8 @@ export async function detectKind(file: File): Promise<FileKind> {
   }
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return 'unsupported'; // PE executable — never route
   if (magic.startsWith('PAR1')) return 'parquet';
+  // Ogg container: Opus/Vorbis audio (folder drops of .opus often carry empty MIME — magic decides)
+  if (magic.startsWith('OggS')) return e === 'ogv' ? 'video' : 'audio';
   if (EXT_AUDIO.includes(e) || mime.startsWith('audio/')) return 'audio';
   if (EXT_VIDEO.includes(e) || mime.startsWith('video/')) return 'video';
   if (EXT_IMAGE.includes(e) || mime.startsWith('image/')) return 'image';

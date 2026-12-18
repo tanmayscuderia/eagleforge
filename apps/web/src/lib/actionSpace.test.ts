@@ -8,7 +8,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { CapabilityRegistry } from '@eagle/capability-registry';
 import { AGENT_TOOLS } from './agentLoop';
 import { catalogBlock, listCapabilities, resolveAsk, nearestIds, unknownCapabilitySummary, tierOf } from './actionSpace';
-import { capabilitiesForKind, renderFeasibilityBlock, checkFeasibility } from './feasibility';
+import { capabilitiesForKind, renderFeasibilityBlock, checkFeasibility, suggestCapabilities } from './feasibility';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './sttCapability';
 import { codeRunCap, validateUserCode, capRows, rowsToCsv } from './codeCapability';
 import type { FileKind } from './detect';
@@ -108,6 +108,22 @@ describe('ACTION-SPACE: the agent reads only registry truth', () => {
   it('CODE-UNIT-002: outside a browser-worker env the sandbox fails HONESTLY — never a fake result', async () => {
     if (typeof Worker !== 'undefined') return; // browser-like env — the real path is E2E-covered
     await expect(codeRunCap.execute({ code: 'return 1' }, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n' })).rejects.toThrow(/E_SANDBOX_UNAVAILABLE/);
+  });
+
+  it('AGENT-UNIT-029: capability options are DERIVED per file kind — local first, every id registered, STT tier follows keys', () => {
+    const registry = buildRegistry();
+    const audio = suggestCapabilities(registry, 'audio', FW_KEY, 8);
+    expect(audio.length).toBeGreaterThan(2);
+    for (const s of audio) expect(registry.get(s.id)).toBeTruthy();
+    expect(audio[0].tier).toBe('local'); // executable-first ordering
+    expect(audio.map((s) => s.id)).toContain('eagle.audio.transcribe.v1');
+    // with only a z.ai key the SAME suggestion honestly reports needs-key
+    const audioZai = suggestCapabilities(registry, 'audio', ZAI_ONLY, 8);
+    expect(audioZai.find((s) => s.id === 'eagle.audio.transcribe.v1')?.tier).toBe('needs-key');
+    // tables suggest data caps, not audio caps
+    const tableIds = suggestCapabilities(registry, 'csv', FW_KEY, 8).map((s) => s.id);
+    expect(tableIds.some((id) => id.startsWith('eagle.data.'))).toBe(true);
+    expect(tableIds).not.toContain('eagle.audio.transcribe.v1');
   });
 
   it('AGENT-UNIT-028: the derived feasibility block names unlocks verbatim and stays registry-bound', () => {
