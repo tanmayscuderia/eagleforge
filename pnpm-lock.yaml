@@ -25,6 +25,10 @@ importers:
       '@eagle/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   apps/web:
     dependencies:
@@ -177,12 +181,6 @@ importers:
         version: link:../contracts
 
   packages/intelligence-router:
-    dependencies:
-      '@eagle/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-
-  packages/workspace-renderer:
     dependencies:
       '@eagle/contracts':
         specifier: workspace:*

@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "license": "MIT",
   "packageManager": "pnpm@11.0.0",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "pnpm --filter @eagle/web dev",
     "build": "pnpm -r build",
