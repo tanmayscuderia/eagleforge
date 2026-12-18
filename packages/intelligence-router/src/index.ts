@@ -49,12 +49,42 @@ export function decide(req: ModelRequest, pinnedModel?: string, provider?: Route
   return { model: lane.fast, lane: 'fast', reason: 'low-complexity semantic decision → fast lane' };
 }
 
+interface ToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   /** String for plain turns; OpenAI-style content parts for vision turns. */
   content: string | Array<Record<string, unknown>>;
   /** Set on 'tool' turns — must match the tool_call id of the request. */
   tool_call_id?: string;
+  /** Set on assistant turns that requested tools — REQUIRED for protocol-correct replay (turn 2+). */
+  tool_calls?: ToolCall[];
+  /** Legacy OpenAI field; forwarded when present. */
+  name?: string;
+}
+
+/**
+ * Wire normalization — the SINGLE serialization boundary for tools.
+ * Accepts bare {name, description, parameters} specs or pre-wrapped
+ * OpenAI-style tool objects and always emits {type:'function', function:{…}}.
+ * Strict upstreams (z.ai GLM-5.x) reject tools without the wrapper.
+ */
+export function normalizeTool(t: Record<string, unknown>): Record<string, unknown> {
+  if (t && typeof t === 'object' && t.type === 'function' && t.function && typeof t.function === 'object') return t;
+  const name = typeof t.name === 'string' ? t.name : '';
+  if (!name) throw new Error('tool spec missing name');
+  return {
+    type: 'function',
+    function: {
+      name,
+      description: typeof t.description === 'string' ? t.description : '',
+      parameters: (t.parameters ?? { type: 'object', properties: {} }) as Record<string, unknown>,
+    },
+  };
 }
 
 /** One model call through apps/api (or direct from the server). */
@@ -62,7 +92,7 @@ export async function chat<T = { text: string }>(
   cfg: RouterConfig,
   decision: RouteDecision,
   messages: ChatMessage[],
-  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none' } = {},
+  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none'; reasoning?: 'enable' | 'disable' } = {},
 ): Promise<ModelOutcome<T>> {
   const started = performance.now();
   const provider = cfg.provider ?? 'fireworks';
@@ -81,10 +111,13 @@ export async function chat<T = { text: string }>(
     messages,
     temperature: opts.temperature ?? 0.2,
     ...(opts.jsonSchemaHint ? { response_format: { type: 'json_object' } } : {}),
-    ...(opts.tools?.length ? { tools: opts.tools, tool_choice: opts.toolChoice ?? 'auto' } : {}),
+    // Wire normalization at the SINGLE serialization boundary — bare agent-tool
+    // specs are wrapped {type:'function', function:{…}} here, never at call sites.
+    ...(opts.tools?.length ? { tools: opts.tools.map(normalizeTool), tool_choice: opts.toolChoice ?? 'auto' } : {}),
     // GLM-5.x are reasoning models: hidden thinking burned 6k+ tokens and
-    // 80s per compose. Structured JSON tasks run with thinking disabled.
-    ...(provider.startsWith('zai') ? { thinking: { type: 'disabled' } } : {}),
+    // 80s per compose. Structured JSON tasks run with thinking disabled;
+    // agentic reflection turns opt IN via opts.reasoning.
+    ...(provider.startsWith('zai') ? { thinking: { type: opts.reasoning === 'enable' ? 'enabled' : 'disabled' } } : {}),
   });
 
   let res = await fetch(endpoint, {
@@ -117,7 +150,7 @@ export async function chat<T = { text: string }>(
     }
   }
   const toolCalls = (json.choices?.[0]?.message?.tool_calls ?? [])
-    .map((tc) => ({ name: tc.function?.name ?? '', arguments: tc.function?.arguments ?? '{}' }))
+    .map((tc) => ({ id: typeof tc.id === 'string' && tc.id ? tc.id : undefined, name: tc.function?.name ?? '', arguments: tc.function?.arguments ?? '{}' }))
     .filter((tc) => tc.name);
   return {
     data: data as T,
@@ -136,7 +169,7 @@ export async function routed<T = { text: string }>(
   cfg: RouterConfig,
   req: ModelRequest,
   messages: ChatMessage[],
-  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none' } = {},
+  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none'; reasoning?: 'enable' | 'disable' } = {},
 ): Promise<ModelOutcome<T> & { decision: RouteDecision }> {
   const decision = decide(req, cfg.modelOverride, cfg.provider);
   const outcome = await chat<T>(cfg, decision, messages, opts);

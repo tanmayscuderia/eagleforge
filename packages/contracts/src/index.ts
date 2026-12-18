@@ -348,7 +348,8 @@ export interface ModelOutcome<T = unknown> {
   latencyMs: number;
   usage?: { inputTokens: number; outputTokens: number };
   /** Normalized function/tool calls when the model chose to act (Phase: agentic loop). */
-  toolCalls?: Array<{ name: string; arguments: string }>;
+  /** `id` is the upstream tool_call id — REQUIRED for protocol-correct turn-2 replay. */
+  toolCalls?: Array<{ id?: string; name: string; arguments: string }>;
 }
 
 

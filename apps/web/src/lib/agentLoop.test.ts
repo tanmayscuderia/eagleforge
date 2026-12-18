@@ -1,0 +1,97 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { RouterConfig } from '@eagle/intelligence-router';
+
+const routedMock = vi.fn();
+vi.mock('@eagle/intelligence-router', () => ({
+  routed: (...args: unknown[]) => routedMock(...args),
+}));
+
+import { runAgentTurn, AGENT_TOOLS } from './agentLoop';
+
+const cfg = { apiBase: '/test', provider: 'zai-api' } as RouterConfig;
+
+beforeEach(() => {
+  routedMock.mockReset();
+});
+
+function outcomeWith(calls?: Array<{ id?: string; name: string; arguments: string }>, text?: string) {
+  return {
+    data: { text: text ?? '' },
+    servedModel: 'test-model',
+    latencyMs: 1,
+    toolCalls: calls && calls.length ? calls : undefined,
+  };
+}
+
+const okTool = () => async (name: string) => ({ ok: true, summary: `${name} ok` });
+
+describe('AGENT-UNIT: agent loop v2', () => {
+  it('AGENT-UNIT-001: tool surface carries memory, task, inspect and DuckDB tools; dispatch_action exposes UI mutations', () => {
+    const names = AGENT_TOOLS.map((t) => t.name);
+    for (const n of ['update_tasks', 'save_memory', 'inspect_run', 'query_data', 'list_tables']) expect(names).toContain(n);
+    const dispatch = AGENT_TOOLS.find((t) => t.name === 'dispatch_action');
+    expect(dispatch?.description).toContain('component.add');
+    expect(dispatch?.description).toContain('dataset.join');
+  });
+
+  it('AGENT-UNIT-002: protocol-correct replay — assistant turn carries real tool_call ids; tool replies reference them', async () => {
+    routedMock
+      .mockReturnValueOnce(outcomeWith([{ id: 'real-1', name: 'get_workspace_state', arguments: '{}' }]))
+      .mockReturnValueOnce(outcomeWith(undefined, 'done'));
+    const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool: okTool() });
+    expect(out.replies).toEqual(['done']);
+    expect(routedMock).toHaveBeenCalledTimes(2);
+    const secondMessages = routedMock.mock.calls[1][2] as Array<Record<string, unknown>>;
+    const assistant = secondMessages.find((m) => m.role === 'assistant' && Array.isArray(m.tool_calls)) as { tool_calls: Array<{ id: string; type: string; function: { name: string } }> };
+    expect(assistant).toBeTruthy();
+    expect(assistant.tool_calls[0].id).toBe('real-1');
+    expect(assistant.tool_calls[0].type).toBe('function');
+    const toolMsg = secondMessages.find((m) => m.role === 'tool') as { tool_call_id: string };
+    expect(toolMsg.tool_call_id).toBe('real-1');
+  });
+
+  it('AGENT-UNIT-003: update_tasks drives the task tree in-loop — plan, work, backtrack-ready statuses, onTasks fires', async () => {
+    routedMock
+      .mockReturnValueOnce(outcomeWith([{ name: 'update_tasks', arguments: JSON.stringify({ op: 'add', tasks: [{ title: 'profile data' }, { title: 'chart margin', dependsOn: [] }] }) }]))
+      .mockReturnValueOnce(outcomeWith([{ name: 'update_tasks', arguments: JSON.stringify({ op: 'update', id: '', status: 'done' }) }]))
+      .mockReturnValueOnce(outcomeWith(undefined, 'all done'));
+    const onTasks = vi.fn();
+    const out = await runAgentTurn({ config: cfg, question: 'plan it', workspaceBrief: 'b', onTasks, executeTool: okTool() });
+    // the update used the task id from the tool result data (model echoes it) — empty id is an honest no-op
+    expect(out.tasks.length).toBe(2);
+    expect(out.tasks[0].status === 'running' || out.tasks[0].status === 'done').toBe(true);
+    expect(onTasks).toHaveBeenCalled();
+  });
+
+  it('AGENT-UNIT-004: a failed tool triggers ONE bounded reflection turn with thinking enabled and an honest nudge', async () => {
+    routedMock
+      .mockReturnValueOnce(outcomeWith([{ name: 'run_capability', arguments: '{"capabilityId":"nope"}' }]))
+      .mockReturnValueOnce(outcomeWith(undefined, 'it failed honestly'));
+    const executeTool = async () => ({ ok: false, summary: 'capability not found' });
+    const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool });
+    expect(out.reflections).toBe(1);
+    const secondOpts = routedMock.mock.calls[1][3] as { reasoning?: string };
+    expect(secondOpts.reasoning).toBe('enable');
+    const secondMessages = routedMock.mock.calls[1][2] as Array<{ role: string; content: string }>;
+    expect(secondMessages.some((m) => m.role === 'system' && String(m.content).includes('tools failed'))).toBe(true);
+    expect(out.replies).toEqual(['it failed honestly']);
+  });
+
+  it('AGENT-UNIT-005: stop — a pre-aborted signal ends the run with an honest "what completed" reply, zero model calls', async () => {
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', signal: ctrl.signal, executeTool: okTool() });
+    expect(out.stopped).toBe(true);
+    expect(routedMock).not.toHaveBeenCalled();
+    expect(out.replies[0]).toContain('Stopped');
+    expect(out.replies[0]).toContain('nothing completed yet');
+  });
+
+  it('AGENT-UNIT-006: propose_actions dedupes by label within and across turns', async () => {
+    routedMock
+      .mockReturnValueOnce(outcomeWith([{ name: 'propose_actions', arguments: JSON.stringify({ actions: [{ label: 'Chart it', actionType: 'create-artifact' }, { label: 'Chart it', actionType: 'create-artifact' }] }) }]))
+      .mockReturnValueOnce(outcomeWith(undefined, 'ok'));
+    const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool: okTool() });
+    expect(out.proposedActions.length).toBe(1);
+  });
+});

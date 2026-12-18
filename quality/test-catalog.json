@@ -523,6 +523,37 @@
       "expected": {
         "honestFailure": true
       }
+    },
+    {
+      "id": "AGENT-E2E-001",
+      "title": "AGENT-E2E-001: deterministic loop-control intents — inspect and stop answer without a model",
+      "priority": "P0",
+      "expected": {
+        "inspectReply": true,
+        "stopNothingRunning": true,
+        "zeroModelCalls": true
+      }
+    },
+    {
+      "id": "AGENT-E2E-002",
+      "title": "AGENT-E2E-002: task tree + durable memory — update_tasks plans, renders, and survives a reload",
+      "priority": "P0",
+      "expected": {
+        "taskTreeRendered": true,
+        "taskProgressed": true,
+        "reloadRestoresUnfinished": true,
+        "durableFactSurvives": true
+      }
+    },
+    {
+      "id": "AGENT-E2E-003",
+      "title": "AGENT-E2E-003: stop button aborts the loop — honest 'what completed' reply, job cancelled",
+      "priority": "P0",
+      "expected": {
+        "stopButtonVisible": true,
+        "honestStopReply": true,
+        "jobCancelled": true
+      }
     }
   ],
   "smoke": [

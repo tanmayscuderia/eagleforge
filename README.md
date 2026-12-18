@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **109 unit · 67 browser** (fail: 0) |
-| Tested commit | a100e01 · deployed a100e01 ✅ |
+| Automated tests | **126 unit · 70 browser** (fail: 0) |
+| Tested commit | eda2aa0 · deployed a100e01 ⚠️ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-18T09:38:13.487Z |
+| Generated | 2026-12-18T10:22:06.834Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->

@@ -15,8 +15,9 @@ Every compose packet carries a deterministic availability matrix (local · needs
 - [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): the canonical contract — component vocabulary, capability ids, ActionRequest/dispatcher, event stream, honesty rules.
 
 ## Docs
-- [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): agent + tool-calling contract (components, capabilities, actions, events)
-- [docs/TOOL-CALLING.md](docs/TOOL-CALLING.md): the exact model-call path and compose contract
+- [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): agent + tool-calling contract (components, capabilities, actions, events) — 11 copilot tools incl. update_tasks (task tree: plan/backtrack/proceed), save_memory, inspect_run, query_data + list_tables (DuckDB)
+- [docs/AGENT-MEMORY.md](docs/AGENT-MEMORY.md): layered agent memory (L0 thread · L1 episodic · L2 facts + task tree · L3 playbooks), deterministic recall, task lifecycle, stop plumbing
+- [docs/TOOL-CALLING.md](docs/TOOL-CALLING.md): the exact model-call path and compose contract — wire normalization at the router boundary, tool_call id round-trip, reasoning opt-in
 - [docs/CAPABILITY-REGISTRY.md](docs/CAPABILITY-REGISTRY.md): every executable capability
 - [docs/UI-DYNAMIC-DESIGN.md](docs/UI-DYNAMIC-DESIGN.md): layout modes, regions, linked views
 - [docs/DAG-EXECUTION.md](docs/DAG-EXECUTION.md): executor, cache, retries, CAS snapshots

@@ -35,6 +35,21 @@ export function deltaInfo(prev: unknown, cur: unknown): { dir: 'up' | 'down'; am
   return { dir: cur > prev ? 'up' : 'down', amount: Math.abs(cur - prev) };
 }
 
+/** Validated custom chart color — hex (#rgb/#rrggbb) or simple CSS name; anything else → undefined (design tokens stay). */
+export function chartColor(v: unknown): string | undefined {
+  const s = String(v ?? '').trim();
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) return s;
+  if (/^[a-z]{3,20}$/i.test(s)) return s.toLowerCase();
+  return undefined;
+}
+
+/** Validated palette override for multi-series charts (pie/heatmap). */
+export function chartColors(v: unknown, fallback: string[]): string[] {
+  const arr = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+  const mapped = arr.map(chartColor).filter((c): c is string => !!c);
+  return mapped.length ? mapped : fallback;
+}
+
 /** Linked view (FLOW): rows narrowed to another card's published selection. */
 function linkedRows(comp: WorkspaceComponent, ctx: RenderContext, data: Array<Record<string, unknown>>): { rows: Array<Record<string, unknown>>; filtered: boolean } {
   const link = comp.props.linkedTo as { componentId?: string; keyField?: string } | undefined;
@@ -234,7 +249,7 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
             >
               <div className="w-28 truncate text-xs text-ink-2">{label}</div>
               <div className="h-3 flex-1 rounded bg-white/5">
-                <div className={`eagle-bar h-3 rounded ${selected ? 'bg-[var(--accent)]' : 'bg-gradient-to-r from-sky-500 to-sky-300'}`} style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms` }} />
+                <div className={`eagle-bar h-3 rounded ${selected ? 'bg-[var(--accent)]' : ''}`} style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms`, ...(selected ? {} : chartColor(comp.props.color) ? { background: chartColor(comp.props.color) } : { background: 'linear-gradient(to right, #0ea5e9, #7dd3fc)' }) }} />
               </div>
               <div className="eagle-mono w-16 text-right text-xs text-ink-2">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
             </div>
@@ -379,7 +394,7 @@ const LineChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Trend')}</div>
       <svg viewBox="0 0 100 44" className="mt-2 h-24 w-full" preserveAspectRatio="none">
-        <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        <polyline points={pts} fill="none" stroke={chartColor(comp.props.color) ?? 'var(--accent)'} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
     </div>
   );
@@ -390,7 +405,7 @@ const PieChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const labelKey = String(comp.props.labelKey ?? 'label');
   const valueKey = String(comp.props.valueKey ?? 'value');
   const total = data.reduce((a, d) => a + (Number(d[valueKey]) || 0), 0) || 1;
-  const colors = ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#fb923c'];
+  const colors = chartColors(comp.props.colors, ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#fb923c']);
   let acc = 0;
   return (
     <div className="eagle-panel p-4">
@@ -644,7 +659,8 @@ const Heatmap: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ c
   const raw = resolveBinding(ctx, comp.bindings?.data);
   const data = (Array.isArray(raw) ? raw : (comp.props.data as Array<{ label: string; value: number }> | undefined)) ?? [];
   const max = Math.max(...data.map((d) => Number(d.value) || 0), 1);
-  const shade = (v: number) => `color-mix(in srgb, var(--accent) ${Math.round((Number(v) / max) * 88 + 8)}%, transparent)`;
+  const base = chartColor(comp.props.color) ?? 'var(--accent)';
+  const shade = (v: number) => `color-mix(in srgb, ${base} ${Math.round((Number(v) / max) * 88 + 8)}%, transparent)`;
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Activity')} prominence={comp.props.prominence as string}>
       <div className="flex flex-wrap gap-1.5">
@@ -877,10 +893,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   slider: { description: 'numeric input that recomputes the DAG', props: 'label, min, max, suffix, region', bindings: 'value:plan-input', },
   select: { description: 'dropdown that sets a plan input', props: 'label, options:string[]', bindings: 'value:plan-input' },
   table: { description: 'grouped rows; selectable; supports props.linkedTo {componentId, keyField} to filter by another card’s selection', props: 'label, maxRows, region, linkedTo', bindings: 'value:rows' },
-  barchart: { description: 'bars over {label,value}; selectable', props: 'labelKey, valueKey, region, linkedTo', bindings: 'value:rows' },
-  line: { description: 'trend line over {label,value}', props: 'labelKey, valueKey, region', bindings: 'value:rows' },
-  pie: { description: 'share rings over {label,value}', props: 'labelKey, valueKey', bindings: 'value:rows' },
-  heatmap: { description: 'activity grid over {label,value}', props: 'label, data', bindings: 'value:rows' },
+  barchart: { description: 'bars over {label,value}; selectable; custom color', props: 'labelKey, valueKey, color (#hex), region, linkedTo', bindings: 'value:rows' },
+  line: { description: 'trend line over {label,value}; custom color', props: 'labelKey, valueKey, color (#hex), region', bindings: 'value:rows' },
+  pie: { description: 'share rings over {label,value}; custom palette', props: 'labelKey, valueKey, colors (comma-separated #hex)', bindings: 'value:rows' },
+  heatmap: { description: 'activity grid over {label,value}; custom base color', props: 'label, color (#hex), data', bindings: 'value:rows' },
   timeline: { description: 'run history rail over {label,at,detail}', props: 'label, items', bindings: 'items:rows' },
   progress: { description: 'target-vs-actual bar', props: 'label, target, format', bindings: 'value:number' },
   rulecheck: { description: 'pass/fail rule a ≥ b — the constraint card', props: 'label', bindings: 'a:number, b:number' },
