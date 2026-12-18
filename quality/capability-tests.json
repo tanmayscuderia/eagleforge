@@ -139,7 +139,8 @@
           "KIT-EMB-01"
         ],
         "browser": [
-          "KIT-EMB-01"
+          "KIT-EMB-01",
+          "KIT-EMB-02"
         ]
       }
     },

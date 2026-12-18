@@ -16,7 +16,7 @@ pnpm install
 pnpm -r typecheck                          # 0 errors expected
 pnpm --filter @eagle/web test              # 144 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
-pnpm test:e2e                              # 78 browser tests (72 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
+pnpm test:e2e                              # 79 browser tests (73 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
 pnpm quality:live-audit                     # standing audit vs the live deploy
 pnpm deploy:live                            # build → ship → SHA gate → live audit
 pnpm quality:verify-deployment             # live version.json vs tested commit
@@ -39,7 +39,7 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   staging, mutex-serialized SQL alias (see lib/duckdb.ts)
 - `packages/context-fabric` — world state + bounded context compiler
 - `packages/intelligence-router` — lanes + Fireworks client (open-weight only)
-- `apps/web` — Liquid Glass UI (21-component renderer + bento Card shell),
+- `apps/web` — Liquid Glass UI (30-component renderer incl. the `kittool` embed card + bento Card shell),
   kernel (`state/store.ts`), DuckDB layer (`lib/duckdb.ts`), universal
   ingestion (`lib/detect.ts` → `lib/tabular.ts` / `lib/docformats.ts` /
   `lib/archives.ts`), local OCR (`lib/ocr.ts`), voice intents

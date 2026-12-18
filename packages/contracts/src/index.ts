@@ -258,6 +258,7 @@ export const WORKSPACE_COMPONENT_TYPES = [
   'medialist',
   'perspective',
   'spectrogram',
+  'kittool',
 ] as const;
 
 export type WorkspaceComponentType = (typeof WORKSPACE_COMPONENT_TYPES)[number];

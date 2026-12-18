@@ -28,6 +28,8 @@ export type KitRunInput = {
   files?: File[];
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Mount the iframe VISIBLE inside this element (the kit card) instead of offscreen. */
+  container?: HTMLElement | null;
 };
 
 export type KitRunOutput = {
@@ -52,6 +54,61 @@ function pageUrl(category: string, slug: string): string {
   return `${kitBase}/${safeCategory}/${safeSlug}/`;
 }
 
+/** Same as pageUrl but exported for the visible kit card (still allowlist-only). */
+export function kitPageUrl(category: string, slug: string): string {
+  return pageUrl(category, slug);
+}
+
+type KitIndexShape = Record<string, { tools: Record<string, unknown> }>;
+type KitMetaShape = { TOOLS: Array<{ id: string; category: string }> };
+
+let embedIndexCache: Promise<KitIndexShape | null> | null = null;
+let embedMetaCache: Promise<KitMetaShape | null> | null = null;
+
+function loadEmbedIndex(): Promise<KitIndexShape | null> {
+  embedIndexCache ??= (async () => {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}jellykit/hosts/index.json`);
+      return res.ok ? ((await res.json()) as KitIndexShape) : null;
+    } catch {
+      return null;
+    }
+  })();
+  return embedIndexCache;
+}
+
+function loadEmbedMeta(): Promise<KitMetaShape | null> {
+  embedMetaCache ??= (async () => {
+    try {
+      return (await import(/* @vite-ignore */ `${import.meta.env.BASE_URL}jellykit/hosts/meta.mjs`)) as KitMetaShape;
+    } catch {
+      return null;
+    }
+  })();
+  return embedMetaCache;
+}
+
+/**
+ * Resolves a kit tool id to its embeddable page — the same build-time
+ * allowlist the JIT registers from (hosts index for the DIRECTORY category,
+ * bundled catalog for the rest). Never trust a caller-supplied URL: the card
+ * names a tool, this names its page.
+ */
+export async function resolveKitEmbed(toolId: string): Promise<{ category: string; slug: string } | null> {
+  const slug = toolId.split('.').pop() ?? '';
+  if (!slug) return null;
+  const index = await loadEmbedIndex();
+  if (index) {
+    for (const [dirCategory, entry] of Object.entries(index)) {
+      if (entry?.tools && slug in entry.tools) return { category: dirCategory, slug };
+    }
+  }
+  const meta = await loadEmbedMeta();
+  const entry = meta?.TOOLS?.find((t) => t.id === toolId || t.id === `${toolId}.v1`);
+  if (entry) return { category: entry.category, slug: entry.id.split('.').pop() ?? slug };
+  return null;
+}
+
 let availability: Promise<boolean> | null = null;
 
 /**
@@ -73,8 +130,14 @@ export function runKitTool(input: KitRunInput): Promise<KitRunOutput> {
     const iframe = document.createElement('iframe');
     iframe.src = pageUrl(category, slug);
     iframe.title = 'EagleKit tool';
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.cssText = 'position:absolute;width:0;height:0;border:0;left:-9999px;';
+    if (input.container) {
+      iframe.style.cssText = 'width:100%;height:100%;border:0;background:transparent;';
+      input.container.appendChild(iframe);
+    } else {
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.style.cssText = 'position:absolute;width:0;height:0;border:0;left:-9999px;';
+      document.body.appendChild(iframe);
+    }
 
     // Every phase registers a remover; cleanup tears all of them down.
     const removers: Array<() => void> = [];
@@ -177,12 +240,17 @@ export async function kitFilesFromRef(fileRef: string | undefined, resolveFile: 
   return file ? [file] : [];
 }
 
-/** Is the EagleKit export deployed next to us? Checked once, cached. */
+/** Is the EagleKit export deployed next to us? Checked once, cached.
+ *  Probes the marker file the installer writes — the app root would be
+ *  SPA-fallback-served (200 + index.html) by the dev/preview server and
+ *  false-positive. The marker must parse AND carry kitExport:true. */
 export function kitAppAvailable(): Promise<boolean> {
   availability ??= (async () => {
     try {
-      const res = await fetch(`${kitBase}/`, { method: 'GET' });
-      return res.ok;
+      const res = await fetch(`${kitBase}/kit-export.json`, { cache: 'no-store' });
+      if (!res.ok) return false;
+      const body = (await res.json()) as { kitExport?: boolean };
+      return body?.kitExport === true;
     } catch {
       return false;
     }

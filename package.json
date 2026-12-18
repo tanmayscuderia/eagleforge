@@ -19,6 +19,7 @@
     "quality:verify-deployment": "node scripts/quality/verify-deployment.mjs",
     "deploy:live": "bash scripts/deploy.sh",
     "build:kit-app": "node scripts/build-jellykit-app.mjs",
+    "sync:kit": "node scripts/sync-jellykit.mjs",
     "quality:live-audit": "node scripts/quality/live-smoke.mjs"
   },
   "pnpm": {

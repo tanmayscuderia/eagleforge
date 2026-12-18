@@ -1747,13 +1747,18 @@ export default function App() {
       case 'binding.update': {
         const spec = st.workspaceSpec;
         if (!spec) return;
-        // component-registry gate (Phase 1 contract) — invalid specs never land
+        // component-registry gate (Phase 1 contract) — invalid specs never land.
+        // INCREMENTAL: only the touched component's own errors block the op —
+        // the whole-spec re-run also re-checks pre-existing components, and one
+        // stale binding elsewhere must never freeze every future UI op.
+        const touchedId = action.type === 'component.add' ? action.component.id : action.componentId;
         const gate = validateComponentSpec(
           action.type === 'component.add' ? { components: [...spec.components, action.component] } : spec,
           st.plan,
           COMPONENT_TYPES,
         );
-        if (!gate.ok) { addLog(`⚠ spec rejected: ${gate.errors.slice(0, 2).join('; ')}`); return; }
+        const fatal = gate.errors.filter((e) => !touchedId || e.startsWith(`component ${touchedId}:`));
+        if (fatal.length) { console.warn('[eagleforge] spec rejected:', fatal.join('; ')); addLog(`⚠ spec rejected: ${fatal.slice(0, 2).join('; ')}`); return; }
         const next = structuredClone(spec);
         next.revision += 1;
         if (action.type === 'component.add') next.components.push(action.component);
@@ -2036,7 +2041,17 @@ export default function App() {
   useEffect(() => {
     setDispatcher(dispatchWorkspaceAction);
     const w = window as unknown as Record<string, unknown>;
-    w.__eagleforge = { ...((w.__eagleforge as Record<string, unknown>) ?? {}), dispatchAction };
+    w.__eagleforge = {
+      ...((w.__eagleforge as Record<string, unknown>) ?? {}),
+      dispatchAction,
+      dispatchOp: dispatchWorkspaceAction,
+      // test/MCP affordance: the CURRENT committed component list — lets the
+      // e2e (and future tooling) verify what the kernel actually holds.
+      state: () => {
+        const st = useEagle.getState();
+        return { revision: st.workspaceSpec?.revision ?? 0, components: (st.workspaceSpec?.components ?? []).map((c) => ({ id: c.id, type: c.type })) };
+      },
+    };
     return () => setDispatcher(null);
   }, [dispatchWorkspaceAction, setDispatcher, dispatchAction]);
 

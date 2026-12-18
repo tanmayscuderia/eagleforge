@@ -35,6 +35,16 @@ Verification per capability: [../quality/coverage-matrix.json](../quality/covera
 | `eagle.media.video.inspect.v1` | seek-and-draw thumbnail strip + metadata |
 | `eagle.search.query.v1` | semantic search over indexed documents — executes via apps/api → Eagle gateway (env-gated, honestly `E_UNAVAILABLE`) |
 
+## EagleKit JIT vocabulary (all 845 registered)
+
+The full EagleKit catalog registers at idle via `lib/jellykit/jit.ts`
+(build-time allowlist — never model URLs):
+
+| Tier | Count | How it runs |
+|---|---|---|
+| `headless` | 67 | host bundles under `/jellykit/hosts` — `calculate(input)`, `convert(text\|file, options)`, `run(text, options)` contracts execute directly through `run_capability` |
+| `embed-only` | 778 | `jellykit.embed.run.v1 {toolId}` mounts the real EagleKit tool page same-origin (`/jellykit/app/…`, built by `scripts/build-jellykit-app.mjs`); honest `E_KIT_EMBED` on a bare execute, `E_KIT_ABSENT` without the deployed export |
+
 ## Remote (Eagle engine gateway — env-gated, honestly `E_UNAVAILABLE` without env)
 
 | Id | What it does |
