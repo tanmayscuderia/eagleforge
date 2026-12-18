@@ -26,8 +26,8 @@ import {
   loadThread, appendThread, loadTasks, saveTasks, taskOutcomeSummary, hydrateFacts, hydratePlaybooks,
   type AgentTask,
 } from './lib/agentMemory';
-import { renderFeasibilityBlock, checkFeasibility, fwUsableProvider } from './lib/feasibility';
-import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, type KeyContext } from './lib/actionSpace';
+import { renderFeasibilityBlock, checkFeasibility, suggestCapabilities, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
+import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, tierOf, unlockFor, type KeyContext } from './lib/actionSpace';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './lib/sttCapability';
 import { codeRunCap } from './lib/codeCapability';
 import { TranscribeUnavailableError } from './lib/transcribe';
@@ -87,6 +87,19 @@ async function probeModel(apiBase: string, key: string): Promise<'available' | '
     if (res.status === 401 || res.status === 403) return 'rejected';
     return 'unreachable';
   } catch { return 'unreachable'; }
+}
+
+/**
+ * Server-held key probe — the deployment's hardened proxy serves models AND
+ * STT with its own key when no BYOK bearer arrives (BYOK-first, server
+ * fallback — apps/api resolveUpstreamKey). GET /fw/v1/models costs zero
+ * tokens and answers honestly whether THIS deployment can serve.
+ */
+async function probeServer(apiBase: string): Promise<'available' | 'unavailable'> {
+  try {
+    const res = await fetch(`${apiBase}/fw/v1/models`);
+    return res.ok ? 'available' : 'unavailable';
+  } catch { return 'unavailable'; }
 }
 
 function deviceLabel(): string {
@@ -164,6 +177,30 @@ export default function App() {
   /** Approval gate for model-authored code (eagle.code.run.v1) — untrusted until a human approves. */
   const codeApprovedRef = useRef(false);
   const pendingCodeRef = useRef<{ id: string; input: Record<string, unknown> } | null>(null);
+  /** Server-held key state — a lazy probe decides honestly whether THIS deployment serves (models + STT) without BYOK. */
+  const serverModelRef = useRef(false);
+  const serverProbeRef = useRef<Promise<boolean> | null>(null);
+  const [serverModel, setServerModel] = useState(false);
+  /** Probe ONCE per session — only where a decision needs it (chips, copilot), never at boot. */
+  const ensureServerProbe = useCallback((): Promise<boolean> => {
+    if (serverModelRef.current) return Promise.resolve(true);
+    serverProbeRef.current ??= probeServer(routerConfig.apiBase).then((r) => {
+      if (r === 'available') {
+        serverModelRef.current = true;
+        setServerModel(true);
+        setModelStatus('available');
+        addLogRef.current?.('ℹ deployment serves models + STT with its server-held key');
+        return true;
+      }
+      return false;
+    });
+    return serverProbeRef.current;
+  }, [setModelStatus]);
+  /** ONE key-class resolver — compose, the copilot loop and the capability chips all read the same truth. */
+  const currentKeys = useCallback((): KeyContext => ({
+    hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey || serverModel || serverModelRef.current,
+    hasFireworksKey: (fwUsableProvider(routerConfig.provider) && !!routerConfig.fireworksKey) || serverModel || serverModelRef.current,
+  }), [modelStatus, serverModel]);
   const ingestedKindsRef = useRef<FileKind[]>([]); // FEAS-02 — availability ground truth for the compose packet
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
@@ -849,8 +886,8 @@ export default function App() {
       // stage B fires for EVERY build: with a key it recomposes, keyless it still
       // attempts the compose (instant 503 → honest fallback) so the canary and
       // receipts always see the real outbound behavior.
-      const canReason = modelStatus === 'available' || !!routerConfig.fireworksKey;
-      const keys: KeyContext = { hasModelKey: canReason, hasFireworksKey: fwUsableProvider(routerConfig.provider) && !!routerConfig.fireworksKey };
+      const canReason = modelStatus === 'available' || !!routerConfig.fireworksKey || serverModelRef.current;
+      const keys: KeyContext = currentKeys();
       void (async () => {
         try {
           const caps = registry.retrieve(objText, { limit: 12 });
@@ -1038,6 +1075,55 @@ export default function App() {
     if (prev) setWorkspaceSpec({ ...prev, components: [...prev.components, ...cards] });
   }, [setWorkspaceSpec]);
 
+  /** Render ONE capability output as an honest card (shape-mapped, never faked). */
+  const renderCapabilityOutput = useCallback((id: string, output: unknown) => {
+    const o = (output ?? {}) as Record<string, unknown>;
+    if (typeof o.text === 'string' && typeof o.servedBy === 'string') {
+      appendSpecCards([{ id: `cap-${Date.now()}`, type: 'text', span: 12, props: { label: `Transcript — via ${o.servedBy}`, text: String(o.text) || '(no speech detected)' } }]);
+    } else if (typeof o.dataUrl === 'string' && String(o.dataUrl).startsWith('data:image')) {
+      appendSpecCards([{ id: `cap-${Date.now()}`, type: 'image', span: 6, props: { label: id }, bindings: { value: { source: 'literal', value: o.dataUrl } } }]);
+    } else if (o.spoken === true) {
+      appendSpecCards([{ id: `cap-${Date.now()}`, type: 'badge', span: 6, props: { label: 'Text-to-speech (local)', value: 'spoken aloud' } }]);
+    } else {
+      appendSpecCards([{ id: `cap-${Date.now()}`, type: 'text', span: 12, props: { label: `${id} — result`, text: JSON.stringify(o, null, 1).slice(0, 1200) } }]);
+    }
+  }, [appendSpecCards]);
+
+  /** Run ONE registered capability from a user chip — same path the agent uses (registry.invoke, validated). */
+  const runCapabilityChip = useCallback(async (id: string) => {
+    const cap = registry.get(id);
+    if (!cap) { pushToast(`unknown capability ${id}`, 'warn'); return; }
+    if (cap.tags.includes('ui-only')) { pushToast(`${id} runs inside its EagleKit studio — open it from the Tools search`, 'info'); return; }
+    await ensureServerProbe(); // the server key may unlock needs-key chips — decide on probed truth
+    const keys = currentKeys();
+    const tier = tierOf(cap, keys);
+    if (tier === 'needs-key') { setKeyPanel(true); pushToast(unlockFor(cap), 'warn'); return; }
+    if (tier === 'gateway') { pushToast(`${id} needs the deployment gateway env — honestly unavailable here`, 'warn'); return; }
+    const jobC = jobs.begin(`${id}`, 'capability');
+    try {
+      const props = Object.keys((cap.inputSchema.properties ?? {}) as Record<string, unknown>);
+      const input: Record<string, unknown> = props.includes('fileRef') ? { fileRef: 'active' } : {};
+      const r = await registry.invoke(id, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'chip', credentials: { apiBase: routerConfig.apiBase, ...(keys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+      renderCapabilityOutput(id, r.output);
+      jobs.done(jobC);
+      addLog(`✓ ${id} — executed + validated`);
+    } catch (e) {
+      jobs.fail(jobC, (e as Error).message);
+      if (/E_NEEDS_KEY/.test((e as Error).message)) { setKeyPanel(true); pushToast(`${id}: STT key missing — connect a Fireworks key (or this deployment must hold one)`, 'warn'); }
+      else pushToast(`${id}: ${(e as Error).message.slice(0, 140)}`, 'warn');
+    }
+  }, [registry, currentKeys, renderCapabilityOutput, pushToast, addLog, ensureServerProbe]);
+
+  /** Offer the DERIVED capability options for an ingested file — user picks, or asks the agent to run them. */
+  const offerCapabilityChips = useCallback(async (kind: FileKind) => {
+    await ensureServerProbe(); // probe once — the deployment's server key may flip needs-key chips to executable
+    const suggestions = suggestCapabilities(registry, kind, currentKeys(), 6);
+    if (!suggestions.length) return;
+    const mark = (t: CapabilitySuggestion['tier']) => (t === 'local' ? '▶' : t === 'needs-key' ? '🔑' : t === 'gateway' ? '🛰' : '🧩');
+    setSuggested(suggestions.map((s) => ({ label: `${mark(s.tier)} ${s.label}`, run: () => void runCapabilityChip(s.id) })));
+    addLog(`options for this ${kind}: ${suggestions.length} capabilities — pick one below or ask the agent`);
+  }, [registry, currentKeys, runCapabilityChip, addLog, ensureServerProbe]);
+
   /** Local WebAudio DSP — energy windows, speech ratio, ZCR pitch estimate. Honest, estimated, nothing uploaded. */
   const runVoiceProfile = useCallback(async (file: File) => {
     setMediaBusy('voice profile (local DSP)');
@@ -1144,7 +1230,8 @@ export default function App() {
     const jobT = jobs.begin('Transcribe — gateway STT', 'audio');
     try {
       const { transcribeAudio } = await import('./lib/transcribe');
-      const sttKey = fwUsableProvider(routerConfig.provider) ? routerConfig.fireworksKey : undefined;
+      // BYOK-first: a Fireworks-usable key travels as Bearer; otherwise the proxy resolves its server-held key.
+      const sttKey = fwUsableProvider(routerConfig.provider) && routerConfig.fireworksKey ? routerConfig.fireworksKey : undefined;
       const t = await transcribeAudio(file, routerConfig.apiBase, sttKey);
       appendSpecCards([{ id: 'transcript', type: 'text', span: 12, props: { label: `Transcript — via ${t.servedBy}`, text: t.text || '(no speech detected)' } }]);
       remember(useEagle.getState().world.sessionId, 'compose', `transcript on ${file.name} via ${t.servedBy}`);
@@ -1368,6 +1455,24 @@ export default function App() {
       ].join('\n'));
       return;
     }
+    if (/what can (you|i) do with (this|the|it)|what are (my|the) options|show.*(options|capabilities)/i.test(t)) {
+      const kind = ingestedKindsRef.current[0];
+      if (!kind) {
+        reply('No file ingested yet — drop audio, video, a table, a PDF or an archive, and I will offer the exact capability options (you click, or I run them).');
+        return;
+      }
+      await ensureServerProbe(); // decide on probed truth, not assumptions
+      const suggestions = suggestCapabilities(registry, kind, currentKeys(), 8);
+      if (!suggestions.length) { reply(`No registered capabilities match this ${kind} yet — the compose path can still adapt honestly.`); return; }
+      const mark = (tier: string) => (tier === 'local' ? '▶ executable now' : tier === 'needs-key' ? '🔑 needs a key' : tier === 'gateway' ? '🛰 gateway env' : '🧩 ui-only');
+      reply([
+        `Options for this ${kind} — ${mediaFile ? mediaFile.name : 'no file ref'} (${suggestions.length}). Pick a button, or just tell me what you want and I run it:`,
+        ...suggestions.map((s) => `• ${s.id} — ${s.label} [${mark(s.tier)}]`),
+      ].join('\n'));
+      const mk = (tier: string) => (tier === 'local' ? '▶' : tier === 'needs-key' ? '🔑' : '·');
+      setSuggested(suggestions.map((s) => ({ label: `${mk(s.tier)} ${s.label}`, run: () => void runCapabilityChip(s.id) })));
+      return;
+    }
     let loopQuestion = t;
     if (/^(continue|carry on|resume|proceed)\b/i.test(t)) {
       const tree = await loadTasks(sid);
@@ -1400,8 +1505,9 @@ export default function App() {
         facts: recallFacts(facts, loopQuestion),
         playbook: findPlaybook(playbooks, loopQuestion),
       });
-      // Key classes for THIS run — the compiler resolves availability against these.
-      const loopKeys: KeyContext = { hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey, hasFireworksKey: fwUsableProvider(routerConfig.provider) && !!routerConfig.fireworksKey };
+      // Key classes for THIS run — ONE resolver shared with the chips and compose, on probed truth.
+      await ensureServerProbe();
+      const loopKeys: KeyContext = currentKeys();
       const outcome = await runAgentTurn({
         config: routerConfig,
         question: loopQuestion,
@@ -1417,7 +1523,11 @@ export default function App() {
             `inputs: ${JSON.stringify(s.inputs).slice(0, 260)}`,
             `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
             `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
-            `stt: ${loopKeys.hasFireworksKey ? 'possible — Fireworks key connected' : 'NOT possible with the current keys — STT needs a FIREWORKS key (a z.ai key does not reach the STT upstream)'} · files: ${mediaFile ? `${mediaFile.name} (ref "active")` : 'none'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
+            `stt: ${mediaFile
+              ? loopKeys.hasFireworksKey
+                ? `READY — run_capability eagle.audio.transcribe.v1 on "${mediaFile.name}" (fileRef "active")`
+                : `NEEDS A FIREWORKS KEY — connect one in Model Access (provider ${routerConfig.provider}; this deployment has no server-held STT key)`
+              : 'no audio file ingested — drop one and the options appear'} · files: ${mediaFile ? `${mediaFile.name} (ref "active")` : 'none'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
             renderFeasibilityBlock(registry, ingestedKindsRef.current, loopKeys),
           ].join('\n');
         })(),
@@ -1585,7 +1695,7 @@ export default function App() {
     }
     reply('Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.');
     await buildWorkspace(t);
-  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames, modelStatus, selection, registry]); // dispatchAction/agentExplain are later consts — safe at call time
+  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames, modelStatus, selection, registry, currentKeys, runCapabilityChip, ensureServerProbe]); // dispatchAction/agentExplain are later consts — safe at call time
 
   /** The agent reads the CURRENT studio's committed outputs and answers. */
   const agentExplain = useCallback(async (question: string, ws: string) => {
@@ -1811,7 +1921,9 @@ export default function App() {
     const next: Array<{ label: string; run: () => void }> = [];
     if (ws === 'audio-studio' && mediaFile) {
       next.push({ label: '🌈 Spectrogram (local FFT)', run: () => void runSpectrogram(mediaFile) });
-      if (fwUsableProvider(routerConfig.provider)) {
+      // visibility = a viable STT path MIGHT exist (fw-usable provider config OR the deployment serves);
+      // the runtime 503 stays the honest gate and offers the key hub when it 503s.
+      if (fwUsableProvider(routerConfig.provider) || currentKeys().hasFireworksKey) {
         next.push({ label: '✦ Transcribe (whisper-v3)', run: () => void runTranscribe(mediaFile) });
       } else {
         next.push({ label: '🔑 Connect a Fireworks key → enable Transcribe', run: () => setKeyPanel(true) }); // z.ai keys cannot reach the STT upstream
@@ -1827,7 +1939,7 @@ export default function App() {
     }
     setSuggested((prev) => (prev.length ? prev : next)); // proposed actions win until consumed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan?.workspaceId, mediaFile, objective, dispatchAction, buildWorkspace, runSpectrogram, runTranscribe, runClip, runContactSheet]);
+  }, [plan?.workspaceId, mediaFile, objective, dispatchAction, buildWorkspace, runSpectrogram, runTranscribe, runClip, runContactSheet, currentKeys]);
 
   const runJoin = useCallback(async (fileB: File) => {
     const text = await fileB.text();
@@ -2066,10 +2178,12 @@ export default function App() {
       addLog(`📦 ${batch.length} workspaces built from this drop — use the bar above the canvas to switch`);
     }
     setBatchProgress(null);
+    // offer the DERIVED capability options for what was ingested — user selects, or the agent runs them
+    offerCapabilityChips(ok[0].kind);
     // the drop brief is EVIDENCE of the instant classification — it persists
     // until the next drop replaces it (clearing it here raced every consumer,
     // including tests, and hid the intent the moment parsing finished)
-  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable, buildCombinedStudio]);
+  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable, buildCombinedStudio, offerCapabilityChips]);
   routeDroppedRef.current = routeDropped;
 
   const onDrop = useCallback(async (e: React.DragEvent) => {
@@ -2594,7 +2708,7 @@ export default function App() {
                             { label: '🎙 Voice profile — pitch & delivery (local DSP)', run: () => void runVoiceProfile(mediaFile) },
                             { label: '📊 Loudness per second', run: () => void runLoudness(mediaFile) },
                             { label: '🌈 Spectrogram (local FFT)', run: () => void runSpectrogram(mediaFile) },
-                            ...(fwUsableProvider(routerConfig.provider)
+                            ...(fwUsableProvider(routerConfig.provider) || currentKeys().hasFireworksKey
                               ? [{ label: '✦ Transcribe (whisper-v3)', run: () => void runTranscribe(mediaFile) }]
                               : [{ label: '🔑 Connect a Fireworks key → enable Transcribe', run: () => setKeyPanel(true) }]),
                           ]

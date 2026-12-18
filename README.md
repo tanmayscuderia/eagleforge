@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **133 unit · 71 browser** (fail: 0) |
-| Tested commit | 894d533 · deployed 894d533 ✅ |
+| Automated tests | **135 unit · 71 browser** (fail: 0) |
+| Tested commit | 9e162cc · deployed 9e162cc ✅ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-18T12:51:07.974Z |
+| Generated | 2026-12-18T16:00:25.905Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
