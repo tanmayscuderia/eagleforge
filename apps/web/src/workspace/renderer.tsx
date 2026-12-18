@@ -9,6 +9,7 @@ import React from 'react';
 import type { ActionType, ExecutionResult, WorkspaceComponent, WorkspaceSelection, WorkspaceSpec } from '@eagle/contracts';
 import { IconCheck, IconWarn, IconExport } from '../ui/icons';
 import { runKitTool, resolveKitEmbed, kitPageUrl } from '../lib/jellykit/kitEmbed';
+import { PSP_URL } from '../lib/psp';
 
 export interface RenderContext {
   inputs: Record<string, unknown>;
@@ -756,7 +757,6 @@ const MediaList: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 
 
 /** perspective — FINOS Perspective WASM pivot: drag dimensions over the real rows. Local, lazy, honest fallback. */
-const PSP_URL = '/eagleforge/psp/standalone.js';
 let pspBooted: Promise<boolean> | null = null;
 let activeViewerHost: HTMLElement | null = null;
 let pspBootFail = "";
