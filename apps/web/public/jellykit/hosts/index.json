@@ -1,0 +1,68 @@
+{
+  "business": [
+    "amount-in-words",
+    "cagr-calculator",
+    "compound-interest-calculator",
+    "mortgage-calculator",
+    "rule-of-72",
+    "savings-goal-calculator",
+    "simple-interest-calculator"
+  ],
+  "calc": [
+    "add-subtract-days",
+    "age-calculator",
+    "aspect-ratio-calculator",
+    "big-number-calculator",
+    "bitwise-calculator",
+    "body-fat-calculator",
+    "date-difference-calculator",
+    "date-format-converter",
+    "day-of-week-finder",
+    "dpi-print-size-calculator",
+    "due-date-calculator",
+    "duration-calculator",
+    "exponent-root-calculator",
+    "final-grade-calculator",
+    "fraction-calculator",
+    "gpa-calculator",
+    "matrix-calculator",
+    "number-base-converter",
+    "number-to-words",
+    "ohms-law",
+    "ratio-calculator",
+    "relative-time-calculator",
+    "resistor-color-code",
+    "resolution-calculator",
+    "roman-numeral-converter",
+    "scientific-calculator-pro",
+    "sleep-calculator",
+    "time-calculator",
+    "time-card-calculator",
+    "week-number",
+    "working-days-calculator"
+  ],
+  "code": [
+    "css-specificity-calculator",
+    "fetch-code-generator",
+    "ip-address-converter",
+    "ip-range-to-cidr",
+    "ipv6-calculator",
+    "semver-calculator",
+    "subnet-calculator",
+    "subnet-splitter"
+  ],
+  "data": [
+    "average-calculator",
+    "normal-distribution-calculator",
+    "weighted-average-calculator"
+  ],
+  "design": [
+    "color-temperature-converter"
+  ],
+  "social": [
+    "meta-tag-generator",
+    "schema-markup-generator",
+    "serp-snippet-preview",
+    "social-image-size-guide"
+  ]
+}

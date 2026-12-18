@@ -196,6 +196,10 @@ export default function App() {
     registry.register(tableImportCap);
     registry.register(joinCap);
     registry.register(mortarCapabilitiesCap);
+    // JellyKit JIT — the EagleKit vocabulary registers on idle (never blocks boot)
+    void import('./lib/jellykit/jit').then(({ ensureJellykitTools }) => ensureJellykitTools((cap) => registry.register(cap), (id) => !!registry.get(id)).then((counts) => {
+      (window as unknown as Record<string, unknown>).__eagleforgeJellykit = counts;
+    }));
   }, [registry]);
 
   useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
@@ -1566,11 +1570,18 @@ export default function App() {
       case 'execute-tool': {
         const capId = String(req.arguments.capabilityId ?? '');
         if (!capId) { addLog('⚠ execute-tool needs arguments.capabilityId'); return; }
+        events.emit('tool.started', evCtx(), { capabilityId: capId }, 'user');
         void registry.invoke(capId, (req.arguments.input ?? {}) as Record<string, unknown>, {
           workspaceId: req.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: req.actionId,
           credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
-        }).then((r) => addLog(`✓ tool ${capId} → ${JSON.stringify(r.output).slice(0, 120)}`))
-          .catch((e: unknown) => addLog(`⚠ tool ${capId} failed: ${(e as Error).message}`));
+        }).then((r) => {
+          (window as unknown as Record<string, unknown>).__eagleforgeLastToolResult = { capabilityId: capId, output: r.output, valid: r.validation.every((v) => v.valid) };
+          events.emit('tool.completed', evCtx(), { capabilityId: capId }, 'kernel');
+          addLog(`✓ tool ${capId} → ${JSON.stringify(r.output).slice(0, 120)}`);
+        }).catch((e: unknown) => {
+          events.emit('tool.failed', evCtx(), { capabilityId: capId, error: (e as Error).message.slice(0, 80) }, 'kernel');
+          addLog(`⚠ tool ${capId} failed: ${(e as Error).message}`);
+        });
         break;
       }
       case 'request-approval':

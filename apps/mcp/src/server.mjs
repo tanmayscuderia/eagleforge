@@ -32,14 +32,27 @@ function readDoc(topic) {
 const TOOLS = [
   {
     name: 'eagleforge_catalog',
-    description: 'List every EagleForge capability (id, description, input fields) and workspace component type — read this before composing plans.',
-    inputSchema: { type: 'object', required: [], properties: {} },
-    run: () => ({
-      capabilities: registry.all().map((c) => ({ id: c.id, description: c.description, inputs: Object.keys(c.inputSchema.properties ?? {}), produces: c.produces })),
-      components: [...WORKSPACE_COMPONENT_TYPES],
-      flow: 'props.region (main|left|right|bottom) docks a card in workstation mode; props.linkedTo {componentId, keyField} filters/highlights to another card’s selection; buttons [{label, actionType, arguments}] render kernel-gated card actions.',
-      note: 'Compose {plan, workspace} envelopes; validate refs against these ids only. To ACT, use eagleforge_design_actions.',
-    }),
+    description: 'List EagleForge capabilities (id, description, input fields) and workspace component types — read this before composing plans. Now includes the full EagleKit JIT vocabulary (845 tools); filter by category or tag (headless = executable now, ui-only = honest not-yet).',
+    inputSchema: { type: 'object', required: [], properties: { category: { type: 'string', description: 'filter by capability category: data|documents|images|media|code|viz|remote' }, tag: { type: 'string', description: 'filter by tag, e.g. headless | ui-only | jellykit' } } },
+    run: ({ category, tag } = {}) => {
+      const all = registry.all();
+      let caps = all;
+      if (category) caps = caps.filter((c) => c.category === String(category));
+      if (tag) caps = caps.filter((c) => (c.tags ?? []).includes(String(tag)));
+      return {
+        total: all.length,
+        matched: caps.length,
+        availability: {
+          headlessNow: all.filter((c) => (c.tags ?? []).includes('headless')).length,
+          uiOnly: all.filter((c) => (c.tags ?? []).includes('ui-only')).length,
+          note: 'ui-only tools run inside the EagleKit web app; they never fake a result here.',
+        },
+        capabilities: caps.map((c) => ({ id: c.id, description: c.description, inputs: Object.keys(c.inputSchema.properties ?? {}), produces: c.produces })),
+        components: [...WORKSPACE_COMPONENT_TYPES],
+        flow: 'props.region (main|left|right|bottom) docks a card in workstation mode; props.linkedTo {componentId, keyField} filters/highlights to another card’s selection; buttons [{label, actionType, arguments}] render kernel-gated card actions.',
+        note: 'Compose {plan, workspace} envelopes; validate refs against these ids only. To ACT, use eagleforge_design_actions.',
+      };
+    },
   },
   {
     name: 'eagleforge_design_actions',

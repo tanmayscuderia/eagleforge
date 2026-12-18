@@ -549,6 +549,54 @@ test('PIVOT-01: Perspective boots for real with cross-origin isolation', async (
   await expect(page.getByText(/needs cross-origin isolation/)).toHaveCount(0);
 });
 
+test('JIT-01: the full EagleKit vocabulary registers (845 tools, headless subset executable)', async ({ page }) => {
+  await page.goto('./');
+  await expect.poll(
+    () => page.evaluate(() => (window as unknown as { __eagleforgeJellykit?: { total: number; headless: number } }).__eagleforgeJellykit?.total ?? 0),
+    { timeout: 30_000 },
+  ).toBe(845);
+  const counts = await page.evaluate(() => (window as unknown as { __eagleforgeJellykit?: { total: number; headless: number } }).__eagleforgeJellykit);
+  expect((counts?.headless ?? 0)).toBeGreaterThanOrEqual(50);
+});
+
+test('JIT-02: a JellyKit calculator executes headlessly through the dispatcher', async ({ page }) => {
+  await buildPricing(page);
+  await expect.poll(
+    () => page.evaluate(() => (window as unknown as { __eagleforgeJellykit?: { total: number } }).__eagleforgeJellykit?.total ?? 0),
+    { timeout: 30_000 },
+  ).toBe(845); // the JIT vocabulary must be registered before acting
+  await page.evaluate(() =>
+    (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction({
+      actionId: crypto.randomUUID(),
+      workspaceId: 'pricing-studio',
+      baseRevision: 1,
+      actionType: 'execute-tool',
+      arguments: { capabilityId: 'jellykit.business.cagr-calculator', input: { startValue: 100, endValue: 200, period: 1 } },
+    }));
+  await expect.poll(() =>
+    page.evaluate(() => (window as unknown as { __eagleforgeLastToolResult?: { output?: { rate?: number }; valid?: boolean } }).__eagleforgeLastToolResult?.valid),
+    { timeout: 20_000 },
+  ).toBe(true);
+  const out = await page.evaluate(() =>
+    (window as unknown as { __eagleforgeLastToolResult?: { output?: { result?: { sections?: Array<{ kind: string; stats?: Array<{ label: string; value: string }> }> } } } }).__eagleforgeLastToolResult?.output,
+  );
+  const stat = out?.result?.sections?.find((s) => s.kind === 'stats')?.stats?.find((st) => st.label === 'Compound annual growth rate');
+  expect(stat?.value).toBe('100%'); // 100 → 200 in 1 year = +100% CAGR, real EagleKit logic
+});
+
+test('JIT-03: UI-only EagleKit tools fail honestly — never a fake result', async ({ page }) => {
+  await buildPricing(page);
+  await page.evaluate(() =>
+    (window as unknown as { __eagleforge: { dispatchAction: (x: unknown) => void } }).__eagleforge.dispatchAction({
+      actionId: crypto.randomUUID(),
+      workspaceId: 'pricing-studio',
+      baseRevision: 1,
+      actionType: 'execute-tool',
+      arguments: { capabilityId: 'jellykit.text.word-counter', input: { text: 'hello world' } },
+    }));
+  await expect(page.getByText('tool.failed').first()).toBeVisible({ timeout: 20_000 });
+});
+
 test('UI-08: workstation goes full-bleed with auto-regions + applied objective', async ({ page }) => {
   await page.goto('./');
   await page.locator('#file-input').setInputFiles([{

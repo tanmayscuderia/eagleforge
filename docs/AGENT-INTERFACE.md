@@ -78,8 +78,13 @@ Read them from `eagleforge_catalog` (MCP) or `registry.all()` — highlights:
 eagle.data.import_table.v1 · eagle.document.extract.v1 · eagle.search.query.v1 ·
 eagle.perspective.visualize.v1 · eagle.verify.satisfiability.v1 ·
 jellykit.audio.trim.v1 · jellykit.audio.analyze.v1 · eagle.media.video.inspect.v1 ·
-jellykit.image.compress.v1`. EagleKit's 845-tool catalog is **retrieval-only**
-(reasoning vocabulary), never plan-executable.
+jellykit.image.compress.v1`.
+
+**Plus the EagleKit JIT vocabulary (all 845 tools registered).** Tools whose
+EagleKit host ships the standard `calculate(input) → Readout` contract execute
+headlessly NOW (tag `headless` — ~54 at ship, grows per adapter); the rest
+register honestly as `ui-only` — executing one returns `E_UI_ONLY`, never a
+fake result. Agents filter the MCP catalog by tag (`headless` / `ui-only`).
 
 ## 6. Events (what the UI reacts to)
 

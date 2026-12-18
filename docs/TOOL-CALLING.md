@@ -77,8 +77,10 @@ product.
 | Mark | Meaning |
 |---|---|
 | executable-now | local executor in `registry.all()` — plans run |
+| jellykit-jit (`headless`) | EagleKit JIT host with the `calculate(input) → Readout` contract — executes headlessly in the browser (build-time allowlisted bundles under `/jellykit/hosts`) |
+| jellykit `ui-only` | registered in `registry.all()` but executing returns honest `E_UI_ONLY` — the tool lives in the EagleKit web app; never faked |
 | eagle-remote | gateway MCP executor exists — runs when the gateway token is configured, honest `unavailable` receipt otherwise |
-| CATALOG-ONLY | EagleKit catalog entry — the reasoner may *mention* it in intent, never plan it (JIT loader = next stage) |
+| CATALOG-ONLY | EagleKit catalog entry — the reasoner may *mention* it in intent, never plan it (superseded for the 845: they are all registered now) |
 
 ## 5. Upgrade path
 
@@ -90,6 +92,13 @@ product.
   propose_actions`; every mutation executes through the kernel dispatcher
   (baseRevision-gated). Canonical contract: docs/AGENT-INTERFACE.md.
   Lanes without function-calling fall back to the JSON protocol, labeled.
-- **JIT catalog execution** — EagleKit's per-category lazy hosts load
-  tool modules by id at run time; the manifest schema is already
-  JIT-shaped.
+- **JIT catalog execution** — SHIPPED (Dec 18): `scripts/build-jellykit-hosts.mjs`
+  bundles EagleKit tools whose `logic.ts` exports `calculate(input) → Readout`
+  into lazy per-category host modules (`apps/web/public/jellykit/hosts/<cat>.mjs`,
+  build-time allowlist — never model URLs); `apps/web/src/lib/jellykit/jit.ts`
+  registers the full 845-tool vocabulary into the registry at idle. Headless
+  subset executes through the ONE dispatcher (`JIT-02` proves CAGR end-to-end);
+  the rest fail honestly with `E_UI_ONLY`. Without the sibling EagleKit repo
+  (CI), the build degrades to catalog-only registration — still honest.
+  Acceptance: JIT-01 (845 registered, ≥50 headless) · JIT-02 (real CAGR
+  through the dispatcher) · JIT-03 (ui-only honest failure).

@@ -497,6 +497,32 @@
         "objectiveApplied": true,
         "tableTruncates": true
       }
+    },
+    {
+      "id": "JIT-01",
+      "title": "JIT-01: the full EagleKit vocabulary registers (845 tools, headless subset executable)",
+      "priority": "P0",
+      "expected": {
+        "total845": true,
+        "headlessSubset": true
+      }
+    },
+    {
+      "id": "JIT-02",
+      "title": "JIT-02: a JellyKit calculator executes headlessly through the dispatcher",
+      "priority": "P0",
+      "expected": {
+        "cagrRate": 1,
+        "validated": true
+      }
+    },
+    {
+      "id": "JIT-03",
+      "title": "JIT-03: UI-only EagleKit tools fail honestly — never a fake result",
+      "priority": "P0",
+      "expected": {
+        "honestFailure": true
+      }
     }
   ],
   "smoke": [
