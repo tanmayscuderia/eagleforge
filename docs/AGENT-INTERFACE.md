@@ -55,11 +55,12 @@ tool loop over the same chat-completions lane. The loop carries layered memory
 
 | Tool | Effect |
 |---|---|
-| `get_workspace_state` | read-only: committed snapshot, inputs, events, selection |
-| `check_feasibility` | zero-cost deterministic oracle: is this ask executable on THIS deployment? Verdict `now / needs / gateway / ui-only / unknown` + nearest local alternatives — no tokens, no execution |
+| `get_workspace_state` | read-only: committed snapshot, inputs, ingested `files` (name/kind/`ref` — capabilities resolve media by `fileRef`), events, selection |
+| `check_feasibility` | zero-cost deterministic oracle: is this ask executable on THIS deployment? Verdict `now / needs / gateway / ui-only / unknown` + nearest local alternatives — no tokens, no execution. DERIVED: retrieval over the registry, availability resolved from each manifest's `requires` key class |
+| `list_capabilities` | browse the REAL inventory: ranked shortlist (`query`) or the core set — id, tier, input names, `requires`. Use it whenever unsure; the vocabulary is CLOSED |
 | `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) — this GENERATES UI |
 | `dispatch_action` | one ActionRequest through the dispatcher (stale-gated) — includes `component.add/update/remove` (incremental UI generation over the 27-component vocabulary), `dataset.join`, `node.*` |
-| `run_capability` | execute any registered capability, validated output returned; on failure — honest error + the feasibility verdict's nearest alternatives |
+| `run_capability` | execute any REGISTERED capability by its exact registry id, validated output returned. Unknown ids are rejected BEFORE invoke with nearest registered ids (did-you-mean); a failed id is dead for the run (circuit breaker); `eagle.code.run.v1` requires explicit user approval per session |
 | `propose_actions` | render 1–4 one-click action buttons for the user (deduped by label) |
 | `update_tasks` | maintain the session task tree: `op=add` (plan first for multi-step asks), `op=update` (done/failed/blocked + note), `op=replace` (re-plan after failure; completed history stays) — the plan/backtrack/proceed mechanism |
 | `save_memory` | persist a durable workspace fact (kinds: dataset / result / error / preference / fact) — recall is automatic on every future turn |

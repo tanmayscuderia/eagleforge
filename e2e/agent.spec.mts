@@ -112,3 +112,53 @@ test('AGENT-E2E-003: stop button aborts the loop — honest "what completed" rep
   expect(copilotCalls).toBe(1); // no further turns after abort
   await page.unrouteAll({ behavior: 'ignoreErrors' }); // the delayed fulfill may outlive the test
 });
+
+/**
+ * AGENT-E2E-004 — the capability-id incident, as a permanent regression:
+ * the model hallucinates `jellykit.audio.transcribe.v1` (exactly what the
+ * old oracle taught it to do). The loop must (1) answer feasibility
+ * key-class honestly (needs a FIREWORKS key, not "now"), (2) reject the
+ * unknown id WITHOUT executing anything, handing back the REAL nearest id,
+ * (3) self-correct through list_capabilities — and never fake a transcript.
+ */
+test('AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rejected with did-you-mean, oracle is key-class honest', async ({ page }) => {
+  test.setTimeout(120_000);
+  let copilotCalls = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    copilotCalls += 1;
+    const toolCall = (id: string, name: string, args: Record<string, unknown>) =>
+      ({ model: 'glm-mock', choices: [{ message: { tool_calls: [{ id, function: { name, arguments: JSON.stringify(args) } }] } }] });
+    if (copilotCalls === 1) {
+      // the honest ask: the oracle must say needs-FIREWORKS (no keys in this env)
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(toolCall('c-feas', 'check_feasibility', { ask: 'transcribe this call recording' })) });
+      return;
+    }
+    if (copilotCalls === 2) {
+      // the incident: the hallucinated id from the old hand-written matrix
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(toolCall('c-run', 'run_capability', { capabilityId: 'jellykit.audio.transcribe.v1', input: {} })) });
+      return;
+    }
+    if (copilotCalls === 3) {
+      // self-correction — browse the REAL inventory
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(toolCall('c-list', 'list_capabilities', { query: 'transcribe audio' })) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: 'Speech-to-text is possible but needs a FIREWORKS key in Model Access — and eagle.audio.transcribe.v1 is the real id. I did not fake a transcript.' } }] }) });
+  });
+  await buildPricing(page);
+  await ask(page, 'transcribe this call recording');
+  const thread = page.getByTestId('copilot-thread');
+  // the oracle is key-class honest — needs, never "executable right now"
+  await expect(thread.getByText(/feasibility: needs \(eagle\.audio\.transcribe\.v1\)/)).toBeVisible({ timeout: 25_000 });
+  // the hallucinated id is REJECTED with the real nearest id attached
+  await expect(thread.getByText(/✗ run_capability — unknown capability "jellykit\.audio\.transcribe\.v1"/)).toBeVisible({ timeout: 25_000 });
+  await expect(thread.getByText(/closest registered ids:.*eagle\.audio\.transcribe\.v1/s)).toBeVisible({ timeout: 25_000 });
+  // self-correction happened through the real inventory
+  await expect(thread.getByText(/✓ list_capabilities — \d+ capabilities listed/)).toBeVisible({ timeout: 25_000 });
+  // and NOTHING faked success
+  await expect(thread.getByText('executed + validated')).toHaveCount(0);
+  await expect(thread.getByText(/did not fake a transcript/)).toBeVisible({ timeout: 25_000 });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});

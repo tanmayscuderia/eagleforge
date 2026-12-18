@@ -105,20 +105,39 @@ product.
 
 - **Repair loop** — shipped: validation errors feed back to the model
   once; it fixes its own plan or we fall back.
-- **Agentic tool loop** — SHIPPED (Dec 17, extended Dec 18 — v2):
-  `apps/web/src/lib/agentLoop.ts` runs a bounded (≤8 turn, wall-clock-capped,
-  stoppable) function-calling loop with tools `get_workspace_state ·
-  check_feasibility · compose_workspace · dispatch_action (incl.
-  component.add/update/remove UI mutation, dataset.join) · run_capability ·
-  propose_actions · update_tasks · save_memory · inspect_run · query_data ·
-  list_tables`; every mutation executes through the kernel dispatcher
-  (baseRevision-gated). Wire correctness lives at the SINGLE serialization
-  boundary (`packages/intelligence-router`): bare tool specs are normalized to
+- **Agentic tool loop** — SHIPPED (Dec 17, extended Dec 18 — v2, action-space
+  compiler Dec 18): `apps/web/src/lib/agentLoop.ts` runs a bounded (≤8 turn,
+  wall-clock-capped, stoppable) function-calling loop with tools
+  `get_workspace_state · check_feasibility · list_capabilities ·
+  compose_workspace · dispatch_action (incl. component.add/update/remove UI
+  mutation, dataset.join) · run_capability · propose_actions · update_tasks ·
+  save_memory · inspect_run · query_data · list_tables`; every mutation
+  executes through the kernel dispatcher (baseRevision-gated). Wire
+  correctness lives at the SINGLE serialization boundary
+  (`packages/intelligence-router`): bare tool specs are normalized to
   `{type:'function', function:{…}}` (fixes the strict z.ai
   `tools[0].type` 400), real upstream `tool_call.id`s round-trip into
   protocol-correct turn-2 replay (assistant turns carry their `tool_calls`),
   and `reasoning: 'enable'|'disable'` controls GLM-5.x thinking — off for
   compose, ON for the bounded reflection turn after a tool failure.
+  **The action-space compiler** (`apps/web/src/lib/actionSpace.ts`) DERIVES
+  everything the model reads about possibility from the registry at runtime:
+  the brief's `CAPABILITY CATALOG` block, `check_feasibility` verdicts
+  (retrieval over real ids — no hand-written regex matrix, no `op.*` chip
+  ids), `list_capabilities`, and the unknown-id guard with did-you-mean.
+  The id vocabulary is CLOSED; a hallucinated id is rejected before invoke
+  with the nearest REGISTERED ids attached, a per-run circuit breaker blocks
+  blind retries, and AGENT-UNIT-024 enforces the invariant (every advertised
+  id resolves) as a unit gate. Key classes are honest: STT declares
+  `requires: 'fireworks-key'`, so a z.ai-only deployment reads
+  *needs — connect a Fireworks key*, never a fake "now".
+  App-level ops are real capabilities now: `eagle.audio.transcribe.v1`
+  (whisper-v3 via the hardened proxy), `eagle.audio.spectrogram.v1` (local
+  FFT), `eagle.tts.v1` (local Web Speech), and `eagle.code.run.v1` — a
+  SANDBOXED JS code interpreter over committed tables (fresh worker per
+  run, no network/DOM/storage, 10s wall, ≤20KB code / ≤1MB output / 5000
+  rows, named-table writes only through the controlled DuckDB CTAS path,
+  first run per session behind an explicit user approval).
   The task tree (`update_tasks`) is the plan/backtrack/proceed mechanism;
   layered memory rides every brief (docs/AGENT-MEMORY.md);
   `stop / continue / go back / what did you do` are deterministic control
