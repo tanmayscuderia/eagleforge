@@ -6,7 +6,24 @@
  * Keyless deployments never enter the loop (deterministic replies stay).
  */
 import type { RouterConfig, ChatMessage } from '@eagle/intelligence-router';
+import { WORKSPACE_COMPONENT_TYPES } from '@eagle/contracts';
 import { addTasks, updateTask, taskTreeSummary, taskOutcomeSummary, type AgentTask, type TaskStatus } from './agentMemory';
+
+/**
+ * The component vocabulary the loop advertises is DERIVED from the contracts
+ * registry — never hand-listed (the old prose list had drifted: it named
+ * `textblock`/`statusbadge`/`video`/`pivot`, none of which exist, and omitted
+ * `kittool`). AGENT-UNIT-031 pins this description to the registry: a type
+ * added to contracts is advertised automatically; a stale name fails CI.
+ * Per-type design docs stay in the compose prompt (COMPONENT_DOCS) — this
+ * description carries only the closed id set + the kittool road, bounded.
+ */
+const COMPONENT_VOCAB = [
+  WORKSPACE_COMPONENT_TYPES.join(' · '),
+  'kittool embeds a live EagleKit tool run — props.toolId MUST be a jellykit.* id from list_capabilities (embed-only ids need the deployed EagleKit app export and fail honestly with E_KIT_ABSENT; headless ids run in-browser without it)',
+  'per-type design docs (description, props, bindings) come from the compose COMPONENT_DOCS',
+].join(' — ');
+
 
 export interface AgentToolSpec {
   name: string;
@@ -18,7 +35,7 @@ export const AGENT_TOOLS: AgentToolSpec[] = [
   { name: 'get_workspace_state', description: 'Read the CURRENT committed workspace: title, workspaceId, revision, inputs, node statuses, verification badge, last events, selection. Read-only.', parameters: { type: 'object', properties: {} } },
   { name: 'check_feasibility', description: 'Deterministic possibility oracle (FEAS): answers whether an ask is possible on THIS deployment — "now" (executable), "needs" (possible after the user connects a named key), "gateway" (deployment env), "ui-only" (interactive studio), or "unknown" (outside the matrix, compose adapts honestly). ZERO cost, NO execution, NO guessing. Call BEFORE promising anything multi-step.', parameters: { type: 'object', required: ['ask'], properties: { ask: { type: 'string', description: 'the capability ask in plain words, e.g. "transcribe this call recording"' } } } },
   { name: 'compose_workspace', description: 'Recompose the workspace for an objective — deterministic stage A lands instantly, model upgrade follows. Use for build/rebuild asks. This GENERATES UI: cards, charts, tables bound to committed outputs.', parameters: { type: 'object', required: ['objective'], properties: { objective: { type: 'string' } } } },
-  { name: 'dispatch_action', description: 'Apply ONE typed kernel action through the ONE dispatcher (baseRevision-gated; stale is rejected honestly). actionTypes: compute|filter (set a plan input via arguments.key/value) · open-panel · create-artifact (table/chart from the committed snapshot; arguments.kind = table|barchart|line|pie) · compose-workspace · execute-tool · request-approval · component.add / component.update / component.remove (INCREMENTAL UI EDIT — component vocabulary: stattile, barchart, line, pie, heatmap, timeline, table, textblock, statusbadge, dagview, quote, select, card, list, search, evidence, waveform, audio, spectrogram, video, image, trustgauge, pivot; props include label, span, region "main|left|right|bottom", linkedTo {componentId, keyField}, buttons [{label, actionType, arguments}]) · dataset.join (arguments: leftTable, rightTable, onA, onB, kind "inner|left") · node.* ops on the plan graph. After any UI mutation, call get_workspace_state to verify.', parameters: { type: 'object', required: ['actionType', 'baseRevision', 'arguments'], properties: { actionType: { type: 'string' }, baseRevision: { type: 'number' }, arguments: { type: 'object', additionalProperties: true } } } },
+  { name: 'dispatch_action', description: `Apply ONE typed kernel action through the ONE dispatcher (baseRevision-gated; stale is rejected honestly). actionTypes: compute|filter (set a plan input via arguments.key/value) · open-panel · create-artifact (table/chart from the committed snapshot; arguments.kind = table|barchart|line|pie) · compose-workspace · execute-tool · request-approval · component.add / component.update / component.remove (INCREMENTAL UI EDIT — the component vocabulary is CLOSED and DERIVED from the registry: ${COMPONENT_VOCAB}; common props: label, span, region "main|left|right|bottom", linkedTo {componentId, keyField}, buttons [{label, actionType, arguments}]) · dataset.join (arguments: leftTable, rightTable, onA, onB, kind "inner|left") · node.* ops on the plan graph. After any UI mutation, call get_workspace_state to verify.`, parameters: { type: 'object', required: ['actionType', 'baseRevision', 'arguments'], properties: { actionType: { type: 'string' }, baseRevision: { type: 'number' }, arguments: { type: 'object', additionalProperties: true } } } },
   { name: 'run_capability', description: 'Execute a REGISTERED capability by its exact registry id and read its validated output. Capability ids come ONLY from the CAPABILITY CATALOG in this brief, from list_capabilities, from check_feasibility, or from tool results — the vocabulary is CLOSED and inventing an id is a protocol violation. On an unknown-id failure, call list_capabilities and self-correct; never retry a failed id.', parameters: { type: 'object', required: ['capabilityId'], properties: { capabilityId: { type: 'string' }, input: { type: 'object', additionalProperties: true } } } },
   { name: 'list_capabilities', description: 'Browse the REAL capability inventory (the same registry run_capability executes). With a query: ranked shortlist of matching capabilities with id, tier (local / needs-key / gateway / ui-only) and input names. Without: the core local set. Use it whenever unsure about ids or schemas — never guess.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'e.g. "transcribe audio", "optimize routes", "pdf tables"' } } } },
   { name: 'propose_actions', description: 'Offer the user 1-4 one-click action buttons in the chat. Each: {label, actionType, arguments}. Call once when a follow-up action helps.', parameters: { type: 'object', required: ['actions'], properties: { actions: { type: 'array', items: { type: 'object', required: ['label', 'actionType'], properties: { label: { type: 'string' }, actionType: { type: 'string' }, arguments: { type: 'object', additionalProperties: true } } } } } } },

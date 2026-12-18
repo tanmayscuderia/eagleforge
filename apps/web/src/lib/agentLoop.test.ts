@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { RouterConfig } from '@eagle/intelligence-router';
+import { WORKSPACE_COMPONENT_TYPES } from '@eagle/contracts';
 
 const routedMock = vi.fn();
 vi.mock('@eagle/intelligence-router', () => ({
@@ -93,5 +94,20 @@ describe('AGENT-UNIT: agent loop v2', () => {
       .mockReturnValueOnce(outcomeWith(undefined, 'ok'));
     const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool: okTool() });
     expect(out.proposedActions.length).toBe(1);
+  });
+
+  it('AGENT-UNIT-031: dispatch_action advertises the DERIVED component vocabulary — every contracts type named, stale hand-list names absent, kittool road stated', () => {
+    const desc = AGENT_TOOLS.find((t) => t.name === 'dispatch_action')!.description;
+    // derivation pin: every registry type is advertised; a type added to
+    // contracts without re-deriving (or a hand-written list that drops one)
+    // fails here — exactly the drift the old prose vocabulary had.
+    for (const t of WORKSPACE_COMPONENT_TYPES) expect(desc).toContain(t);
+    // the old hand-written list advertised ids that do not exist
+    for (const stale of ['textblock', 'statusbadge', 'video', 'pivot', 'search']) {
+      expect(new RegExp(`\\b${stale}\\b`).test(desc)).toBe(false);
+    }
+    // the kittool road is stated with its input contract
+    expect(desc).toContain('toolId');
+    expect(desc).toContain('E_KIT_ABSENT');
   });
 });

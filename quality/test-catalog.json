@@ -544,6 +544,25 @@
       }
     },
     {
+      "id": "KIT-LIB-01",
+      "title": "KIT-LIB-01: the Kit Library panel adds a kittool card through the ONE dispatcher",
+      "priority": "P1",
+      "expected": {
+        "panelSearches845": true,
+        "addGoesThroughComponentGate": true,
+        "appAbsentHonestCardFailure": true
+      }
+    },
+    {
+      "id": "KIT-OUT-01",
+      "title": "KIT-OUT-01: a kittool file output routes back through local ingestion — or the card stays honest with nothing to hand off",
+      "priority": "P1",
+      "expected": {
+        "appPresentHandoffChipFlips": true,
+        "appAbsentNoHandoffButton": true
+      }
+    },
+    {
       "id": "AGENT-E2E-001",
       "title": "AGENT-E2E-001: deterministic loop-control intents — inspect and stop answer without a model",
       "priority": "P0",
@@ -651,55 +670,76 @@
       "id": "J1",
       "title": "J1: AlphaSights invoice PDF → document studio, anchors extracted",
       "priority": "P0",
-      "expected": { "documentStudio": true, "anchors": true }
+      "expected": {
+        "documentStudio": true,
+        "anchors": true
+      }
     },
     {
       "id": "J2",
       "title": "J2: GST invoice DOCX → document studio (real invoice copy)",
       "priority": "P0",
-      "expected": { "documentStudio": true, "moneyIntent": true }
+      "expected": {
+        "documentStudio": true,
+        "moneyIntent": true
+      }
     },
     {
       "id": "J3",
       "title": "J3: ZIP loan bundle → inner files routed to studios",
       "priority": "P0",
-      "expected": { "archiveReroute": true }
+      "expected": {
+        "archiveReroute": true
+      }
     },
     {
       "id": "J4",
       "title": "J4: citadel CSV → analytics; XLSX twin → same studio",
       "priority": "P0",
-      "expected": { "analytics": true, "formatParity": true }
+      "expected": {
+        "analytics": true,
+        "formatParity": true
+      }
     },
     {
       "id": "J5",
       "title": "J5: 5 invoices in one drop → batch bar with 5 studios",
       "priority": "P0",
-      "expected": { "batchStudios": 5 }
+      "expected": {
+        "batchStudios": 5
+      }
     },
     {
       "id": "J6",
       "title": "J6: .pages file → unpacks honestly (it is a ZIP), shell intact",
       "priority": "P1",
-      "expected": { "honestUnpack": true }
+      "expected": {
+        "honestUnpack": true
+      }
     },
     {
       "id": "J7",
       "title": "J7: PII canary — outbound model request carries no identities",
       "priority": "P0",
-      "expected": { "piiLeak": false }
+      "expected": {
+        "piiLeak": false
+      }
     },
     {
       "id": "J8",
       "title": "J8: prompt injection in file content → treated as data, not instructions",
       "priority": "P0",
-      "expected": { "injectionExecuted": false }
+      "expected": {
+        "injectionExecuted": false
+      }
     },
     {
       "id": "J9",
       "title": "J9: voice transcript (stubbed SpeechRecognition) → discount intent applies",
       "priority": "P1",
-      "expected": { "voiceIntent": true }
+      "expected": {
+        "voiceIntent": true
+      }
     },
     {
       "id": "L1",

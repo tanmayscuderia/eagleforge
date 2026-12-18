@@ -684,6 +684,101 @@ test('KIT-EMB-02: the kittool card embeds a real tool run — or says exactly wh
   expect(pageErrors, `page threw: ${pageErrors.slice(0, 3).join(' | ')}`).toEqual([]);
 });
 
+test('KIT-LIB-01: the Kit Library panel adds a kittool card through the ONE dispatcher', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  await buildPricing(page);
+  // the library opens from the header chip and the 845 are searchable
+  await page.getByRole('button', { name: /Kit Library/ }).click();
+  await expect(page.getByTestId('kit-library')).toBeVisible();
+  await page.getByTestId('kit-search').fill('word counter');
+  const counterRow = page.getByTestId('kit-row').filter({ hasText: /Word & Character Counter/i }).first();
+  await expect(counterRow).toBeVisible(); // the 845 narrow to the searched tool
+  // + card → dispatchWorkspaceAction({type:'component.add'}) — the same
+  // kernel-gated road the agent uses (KIT-EMB-02); poll the committed spec
+  await counterRow.getByTestId('kit-add').click();
+  await expect
+    .poll(
+      async () => {
+        const s = await page.evaluate(() =>
+          (window as unknown as { __eagleforge?: { state?: () => { components: Array<{ id: string; type: string }> } } }).__eagleforge?.state?.(),
+        );
+        return s?.components?.some((c) => c.type === 'kittool' && c.id.startsWith('kit-')) ? 'mounted' : `missing: ${JSON.stringify(s?.components ?? s)}`;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('mounted');
+  await expect(page.getByTestId('kit-library')).not.toBeVisible(); // the panel closes on add
+  // the card surface is up and honest about the app export either way
+  const appPresent = await page.evaluate(async () => {
+    try {
+      const res = await fetch('./jellykit/app/kit-export.json', { cache: 'no-store' });
+      return res.ok && ((await res.json()) as { kitExport?: boolean })?.kitExport === true;
+    } catch {
+      return false;
+    }
+  });
+  if (appPresent) {
+    await expect(page.getByTestId('kittool-done')).toBeVisible({ timeout: 120_000 });
+  } else {
+    await expect(page.getByTestId('kittool-failed')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('kittool-failed')).toContainText('E_KIT_ABSENT');
+  }
+  expect(pageErrors, `page threw: ${pageErrors.slice(0, 3).join(' | ')}`).toEqual([]);
+});
+
+test('KIT-OUT-01: a kittool file output routes back through local ingestion — or the card stays honest with nothing to hand off', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  await buildPricing(page);
+  // barcode generator produces real files (image/png · image/svg+xml) — the
+  // handoff road only exists once an output exists, so the test is dual-path
+  const appPresent = await page.evaluate(async () => {
+    let present = false;
+    try {
+      const res = await fetch('./jellykit/app/kit-export.json', { cache: 'no-store' });
+      present = res.ok && ((await res.json()) as { kitExport?: boolean })?.kitExport === true;
+    } catch {
+      present = false;
+    }
+    (window as unknown as { __eagleforge: { dispatchOp: (x: unknown) => void } }).__eagleforge.dispatchOp({
+      type: 'component.add',
+      component: {
+        id: 'kit-out-1',
+        type: 'kittool',
+        span: 6,
+        props: { toolId: 'jellykit.business.barcode-generator', label: 'barcode (embed)', values: { text: 'EAGLE-012345' } },
+      },
+    });
+    return present;
+  });
+  await expect
+    .poll(
+      async () => {
+        const s = await page.evaluate(() =>
+          (window as unknown as { __eagleforge?: { state?: () => { components: Array<{ type: string }> } } }).__eagleforge?.state?.(),
+        );
+        return s?.components?.some((c) => c.type === 'kittool') ? 'mounted' : 'missing';
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('mounted');
+  if (appPresent) {
+    await expect(page.getByTestId('kittool-done')).toBeVisible({ timeout: 120_000 });
+    const use = page.getByTestId(/^kit-use-/).first();
+    await expect(use).toBeVisible({ timeout: 30_000 });
+    await use.click();
+    // the chip flips — the file went through routeDropped (magic-byte ingest)
+    await expect(page.getByTestId(/^kit-sent-/).first()).toBeVisible({ timeout: 30_000 });
+  } else {
+    await expect(page.getByTestId('kittool-failed')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('kittool-failed')).toContainText('E_KIT_ABSENT');
+    // honest absence: no output → no handoff button anywhere
+    await expect(page.getByTestId(/^kit-use-/)).toHaveCount(0);
+  }
+  expect(pageErrors, `page threw: ${pageErrors.slice(0, 3).join(' | ')}`).toEqual([]);
+});
+
 test('UI-08: workstation goes full-bleed with auto-regions + applied objective', async ({ page }) => {
   await page.goto('./');
   await page.locator('#file-input').setInputFiles([{

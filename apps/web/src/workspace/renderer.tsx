@@ -28,6 +28,8 @@ export interface RenderContext {
   onSelect: (componentId: string, key?: string, value?: unknown) => void;
   /** Card button → the ONE dispatcher (kernel-gated). */
   onCardAction: (actionType: ActionType, args: Record<string, unknown>) => void;
+  /** kittool output file → the app's local ingestion road (routeDropped) — optional, absent in tests. */
+  onUseFile?: (file: File) => void;
 }
 
 /** Delta between the previous and current value of the same binding. */
@@ -865,7 +867,18 @@ const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   const [message, setMessage] = React.useState('');
   const [result, setResult] = React.useState<KitRunResult | null>(null);
   const [page, setPage] = React.useState<{ category: string; slug: string } | null>(null);
+  const [sent, setSent] = React.useState<Set<string>>(new Set());
   const valuesKey = JSON.stringify(values ?? {});
+
+  /** Output → workspace: the file goes through the app's local ingestion road
+   *  (magic-byte detection + studio routing) — it becomes a first-class
+   *  session file, plan-bindable like any dropped input. */
+  const sendToWorkspace = async (f: { name: string; type: string; url: string }) => {
+    if (!ctx.onUseFile) return;
+    const blob = await (await fetch(f.url)).blob();
+    ctx.onUseFile(new File([blob], f.name, { type: f.type || 'application/octet-stream' }));
+    setSent((prev) => new Set(prev).add(f.name));
+  };
 
   const run = React.useCallback(async () => {
     const runNo = ++runNoRef.current;
@@ -940,9 +953,25 @@ const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
           {result.files.length ? (
             <div className="flex flex-wrap gap-1">
               {result.files.map((f) => (
-                <a key={f.name} href={f.url} download={f.name} className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]">
-                  ⬇ {f.name}
-                </a>
+                <span key={f.name} className="inline-flex items-center gap-1">
+                  <a href={f.url} download={f.name} className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]">
+                    ⬇ {f.name}
+                  </a>
+                  {ctx.onUseFile ? (
+                    sent.has(f.name) ? (
+                      <span className="eagle-chip bg-emerald-500/10 !text-emerald-600 !px-2 !py-0.5 !text-[10px]" data-testid={`kit-sent-${f.name}`}>✓ in workspace</span>
+                    ) : (
+                      <button
+                        title="Route this output through local ingestion — it becomes a workspace file (magic-byte detected, studio-routed)"
+                        className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]"
+                        data-testid={`kit-use-${f.name}`}
+                        onClick={() => void sendToWorkspace(f)}
+                      >
+                        → workspace
+                      </button>
+                    )
+                  ) : null}
+                </span>
               ))}
             </div>
           ) : null}

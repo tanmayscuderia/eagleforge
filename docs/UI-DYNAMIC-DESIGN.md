@@ -66,3 +66,22 @@ regress them. Motion rules live at the bottom (Layer 1 system).
   single region-docked spec; CSVs keep their SQL studio (labeled card).
 - Copilot — bounded tool loop (`lib/agentLoop.ts`) + event-driven checklist +
   suggested actions; chat contract in `docs/AGENT-INTERFACE.md`.
+
+## Kit Library + embed cards (Dec 19 — shipped)
+
+- **`kittool` card** (30th component) — an EagleKit tool embedded IN the card:
+  the iframe is the real tool page (same-origin), phases are `running →
+  done | failed` and failures are coded-first and honest (`E_KIT_ABSENT`
+  without the deployed app export, `E_KIT_UNKNOWN` off-allowlist, `E_KIT_TIMEOUT`
+  on a silent page). Outputs land inline: text, readout, file chips
+  (download + **→ workspace**, which routes the file through local ingestion —
+  magic-byte detection, studio routing — making tool output a first-class,
+  plan-bindable session file).
+- **Kit Library panel** (header chip `◈ Kit Library`) — the human counterpart
+  of `list_capabilities`: the 845-tool universe becomes browsable. Tinted
+  in-card header (rule 10), search box, category chip scroller, icon-chip rows
+  (rule 7: glyph + title + one-line description) with honest badges —
+  `runs now` (headless) vs `embed` / `embed · no app` + an availability dot
+  for the deployed app export. Row action **+ card** adds a `kittool` card
+  through the ONE dispatcher (`component.add`) — the exact road the agent
+  uses (KIT-EMB-02); no side door.

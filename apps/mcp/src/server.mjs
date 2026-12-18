@@ -59,8 +59,9 @@ const TOOLS = [
     description: 'The ACTION contract: how an agent mutates a workspace — ActionRequest {actionId, workspaceId, baseRevision, actionType, arguments} through the ONE dispatcher (stale baseRevision is rejected). Returns the ActionRequest shape, actionTypes and examples.',
     inputSchema: { type: 'object', required: [], properties: {} },
     run: () => ({
-      actionRequest: { actionId: 'uuid', workspaceId: 'workspace-id', baseRevision: 'current workspace revision', actionType: 'compute|filter|open-panel|execute-tool|compose-workspace|request-approval|create-artifact', arguments: {} },
-      rules: ['baseRevision must equal the live revision — stale is rejected', 'compute/filter set a plan input (DAG recomputes)', 'create-artifact writes from the committed snapshot only', 'mutations never bypass the dispatcher'],
+      actionRequest: { actionId: 'uuid', workspaceId: 'workspace-id', baseRevision: 'current workspace revision', actionType: 'compute|filter|open-panel|execute-tool|compose-workspace|request-approval|create-artifact|component.add|component.update|component.remove', arguments: {} },
+      rules: ['baseRevision must equal the live revision — stale is rejected', 'compute/filter set a plan input (DAG recomputes)', 'create-artifact writes from the committed snapshot only', 'component ops are INCREMENTAL UI EDITs — the vocabulary is CLOSED and derived from the registry (below); kittool embeds a live EagleKit tool run (props.toolId MUST be a jellykit.* id from eagleforge_catalog; embed-only ids need the deployed EagleKit app export and fail honestly with E_KIT_ABSENT)', 'common component props: label, span (1..12), region "main|left|right|bottom", linkedTo {componentId, keyField}, buttons [{label, actionType, arguments}]', 'mutations never bypass the dispatcher'],
+      components: [...WORKSPACE_COMPONENT_TYPES],
       browserLoop: 'apps/web/src/lib/agentLoop.ts — tools: get_workspace_state, check_feasibility, compose_workspace, dispatch_action (incl. component.add/update/remove, dataset.join), run_capability, propose_actions, update_tasks (task tree: plan/backtrack/proceed), save_memory, inspect_run, query_data + list_tables (DuckDB, read-only) — ≤8 turns, bounded reflection with thinking on after failures, AbortController stop, layered memory',
     }),
   },

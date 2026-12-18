@@ -10,11 +10,17 @@ step: agents propose, the kernel validates and executes.
 the renderer registry, validators, compose prompts and the MCP server all read
 the same array. Current set:
 
-`metric · trustgauge · slider · select · table · barchart · line · pie · rulecheck · badge · text · dagview · export · card · list · searchinput · evidence · waveform · videoinspector · image · audio · stattile · heatmap · timeline · progress · quote · medialist · perspective · spectrogram`
+`metric · trustgauge · slider · select · table · barchart · line · pie · rulecheck · badge · text · dagview · export · card · list · searchinput · evidence · waveform · videoinspector · image · audio · stattile · heatmap · timeline · progress · quote · medialist · perspective · spectrogram · kittool`
 
 Design hints per type (purpose · props · bindings) live in
 `apps/web/src/workspace/renderer.tsx → COMPONENT_DOCS` and are injected into
 the compose prompt verbatim — the model never designs from a stale list.
+**kittool** embeds a live EagleKit tool run in the card: `props.toolId` must be
+a `jellykit.*` id from the catalog; embed-only ids need the deployed EagleKit
+app export and fail honestly with `E_KIT_ABSENT` (headless ids run in-browser
+regardless). The copilot's `dispatch_action` description derives the same
+vocabulary from the registry (AGENT-UNIT-031 pins them together) — no surface
+hand-lists components.
 
 ### Flow dimensions (what makes the UI dynamic)
 
