@@ -5,6 +5,12 @@
  * detection, parallel-ready ordering, deterministic content-addressed
  * caching, bounded retries, timeout, cancellation, explicit statuses,
  * parameter invalidation (only affected dependents go stale), receipts.
+ *
+ * Multi-level plans (PLAN-02): `plan.milestones` partitions nodes into
+ * ordered checkpoint groups. Each group runs to its checkpoint — all-done
+ * advances, any-failure HALTS the run honestly (later milestones are
+ * `skipped`, never silently attempted). Milestone evidence lands on the
+ * receipt.
  */
 import type {
   ExecutionNode,
@@ -12,7 +18,9 @@ import type {
   ExecutionResult,
   ExecutionReceipt,
   ExecutionContext,
+  MilestoneStatus,
   NodeStatus,
+  PlanMilestone,
 } from '@eagle/contracts';
 import type { CapabilityRegistry } from '@eagle/capability-registry';
 
@@ -65,6 +73,37 @@ export function topoOrder(nodes: ExecutionNode[]): ExecutionNode[] {
   return out;
 }
 
+/**
+ * Structural checks for a milestone plan (PLAN-02): ids resolve, no overlap,
+ * full node coverage, and dependencies never point INTO a later milestone.
+ * Returns human-readable issues; empty array = valid.
+ */
+export function milestoneIssues(plan: Pick<ExecutionPlan, 'nodes' | 'milestones'>): string[] {
+  const issues: string[] = [];
+  const milestones = plan.milestones ?? [];
+  if (!milestones.length) return issues;
+  const nodeIds = new Set(plan.nodes.map((n) => n.id));
+  const milestoneOf = new Map<string, number>();
+  milestones.forEach((m, i) => {
+    if (!m.id || !m.title) issues.push(`milestone ${i}: id and title are required`);
+    if (!m.nodeIds.length) issues.push(`milestone '${m.id}': has no nodes`);
+    for (const id of m.nodeIds) {
+      if (!nodeIds.has(id)) issues.push(`milestone '${m.id}': unknown node '${id}'`);
+      if (milestoneOf.has(id)) issues.push(`node '${id}': assigned to both '${milestones[milestoneOf.get(id)!].id}' and '${m.id}'`);
+      milestoneOf.set(id, i);
+    }
+  });
+  for (const n of plan.nodes) {
+    if (!milestoneOf.has(n.id)) issues.push(`node '${n.id}': not assigned to any milestone`);
+    for (const dep of n.dependencies) {
+      if (milestoneOf.has(dep) && milestoneOf.get(dep)! > milestoneOf.get(n.id)!) {
+        issues.push(`node '${n.id}' (milestone ${milestoneOf.get(n.id)!}): depends on '${dep}' from a LATER milestone ${milestoneOf.get(dep)!}`);
+      }
+    }
+  }
+  return issues;
+}
+
 export class PlanExecutor {
   constructor(private registry: CapabilityRegistry) {}
   private cache = new Map<string, { output: unknown; validations: ExecutionResult['validation'] }>();
@@ -113,7 +152,12 @@ export class PlanExecutor {
     plan: ExecutionPlan,
     registry: CapabilityRegistry,
     inputs: Record<string, unknown>,
-    opts: { credentials?: Record<string, string>; onNodeStatus?: (nodeId: string, status: NodeStatus, result?: ExecutionResult) => void } = {},
+    opts: {
+      credentials?: Record<string, string>;
+      onNodeStatus?: (nodeId: string, status: NodeStatus, result?: ExecutionResult) => void;
+      /** PLAN-02 — fires when a milestone reaches its checkpoint. */
+      onMilestone?: (index: number, milestone: PlanMilestone, status: MilestoneStatus['status'], error?: string) => void;
+    } = {},
   ): Promise<ExecutionReceipt> {
     const cycle = detectCycle(plan.nodes);
     if (cycle) throw Object.assign(new Error(`plan has a cycle at ${cycle}`), { code: 'E_PLAN_CYCLE', recoverable: false });
@@ -125,9 +169,54 @@ export class PlanExecutor {
     const results: ExecutionResult[] = [];
     const validatorsRun = new Set<string>();
 
-    for (const node of topoOrder(plan.nodes)) {
+    // ── PLAN-02: milestone checkpoints ──
+    const milestones = plan.milestones ?? [];
+    const milestoneOf = new Map<string, number>();
+    milestones.forEach((m, i) => m.nodeIds.forEach((id) => milestoneOf.set(id, i)));
+    const milestoneStatus: MilestoneStatus[] = milestones.map((m) => ({ id: m.id, title: m.title, status: 'skipped' as const, nodeIds: m.nodeIds }));
+    const terminal = new Map<string, 'succeeded' | 'failed' | 'cancelled'>();
+    let frontier = 0; // the milestone currently running toward its checkpoint
+    let halted = false;
+    const settleMilestones = () => {
+      while (frontier < milestones.length) {
+        const states = milestones[frontier].nodeIds.map((id) => terminal.get(id));
+        if (states.some((s) => s === undefined)) return; // checkpoint not reached yet
+        const bad = milestones[frontier].nodeIds.find((id) => terminal.get(id) === 'failed');
+        if (bad) {
+          // honest halt — later milestones stay 'skipped', never silently attempted
+          const err = results.find((r) => r.nodeId === bad)?.error?.message ?? 'node failed';
+          milestoneStatus[frontier].status = 'halted';
+          milestoneStatus[frontier].error = err;
+          opts.onMilestone?.(frontier, milestones[frontier], 'halted', err);
+          halted = true;
+          controller.abort();
+          return;
+        }
+        milestoneStatus[frontier].status = 'done';
+        opts.onMilestone?.(frontier, milestones[frontier], 'done');
+        frontier += 1;
+      }
+    };
+    const settle = (id: string, status: 'succeeded' | 'failed' | 'cancelled') => {
+      terminal.set(id, status);
+      if (!halted) settleMilestones();
+    };
+
+    // milestone grouping never breaks topological order: every dep points to
+    // the same or an EARLIER milestone, so a stable sort by milestone index
+    // preserves a valid execution order (legacy plans: order untouched).
+    let order = topoOrder(plan.nodes);
+    if (milestones.length) {
+      order = order
+        .map((n, i) => ({ n, mi: milestoneOf.get(n.id) ?? Number.MAX_SAFE_INTEGER, i }))
+        .sort((a, b) => a.mi - b.mi || a.i - b.i)
+        .map((x) => x.n);
+    }
+
+    for (const node of order) {
       if (controller.signal.aborted) {
         results.push({ runId, nodeId: node.id, status: 'cancelled', artifacts: [], durationMs: 0, validation: [] });
+        settle(node.id, 'cancelled');
         continue;
       }
       const ctx: ExecutionContext = {
@@ -149,6 +238,7 @@ export class PlanExecutor {
         cached.validations.forEach((v) => validatorsRun.add(v.validator));
         opts.onNodeStatus?.(node.id, 'succeeded', result);
         results.push(result);
+        settle(node.id, 'succeeded');
         continue;
       }
 
@@ -191,6 +281,7 @@ export class PlanExecutor {
       }
       opts.onNodeStatus?.(node.id, status, result);
       results.push(result);
+      settle(node.id, status);
     }
 
     this.controllers.delete(runId);
@@ -199,6 +290,7 @@ export class PlanExecutor {
       runId, planId: plan.planId, workspaceId: plan.workspaceId, revision: plan.revision,
       startedAt: new Date(started).toISOString(), finishedAt: new Date().toISOString(),
       nodes: results, modelCalls: [], validatorsRun: [...validatorsRun], verified,
+      ...(milestoneStatus.length ? { milestones: milestoneStatus } : {}),
     };
   }
 

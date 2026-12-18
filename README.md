@@ -5,15 +5,15 @@
 
 | | |
 |---|---|
-| Automated tests | **106 unit · 55 browser** (fail: 0) |
-| Tested commit | cd0c971 · deployed cd0c971 ✅ |
+| Automated tests | **109 unit · 67 browser** (fail: 0) |
+| Tested commit | e0cc3bb · deployed e0cc3bb ✅ |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-18T05:55:46.763Z |
+| Generated | 2026-12-18T09:25:04.513Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
@@ -27,6 +27,10 @@ with; every number kernel-verified with receipts. Works fully offline.
 
 - **Liquid two-stage build** — instant deterministic base, background model
   recompose, supersede-guarded ([architecture](docs/LIQUID-ARCHITECTURE.md))
+- **Feasibility-gated planning** — the packet carries a deterministic
+  availability matrix (local · needs-key · gateway · ui-only); the model
+  plans only what runs in THIS deployment and defers the rest, unlock named
+  ([tool calling](docs/TOOL-CALLING.md))
 - **How the LLM gets tools + context** — the packet, the compose contract,
   where it connects ([tool calling](docs/TOOL-CALLING.md))
 - **Agent copilot panel** — reasoning stream, memory, area-aware chat, live jobs
@@ -73,9 +77,9 @@ slot / pinned model / deterministic fallback`.
 
 ## Status
 
-- 16 registered capabilities (data · SQL · documents + OCR · media · Eagle-engine remote)
+- 16 manifest capabilities + the 845-tool EagleKit JIT vocabulary (headless executes; ui-only fails honestly)
 - 21 workspace components · Liquid Glass design system · dynamic bento layouts
-- 86 unit tests + 25 browser E2E (CI vs preview) · nightly live audit vs the deploy · CI green · sessions persist locally
+- 109 unit tests + 73 browser E2E (CI vs preview — 67 + 6 llm-tier) · nightly live audit vs the deploy · CI green · sessions persist locally
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
@@ -99,8 +103,8 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 86 unit tests (parsers, kernel, goldens)
-pnpm test:e2e                             # 25 browser tests (E2E_LOCAL=1 → preview; default → live deploy)
+pnpm --filter @eagle/web test             # 109 unit tests (parsers, kernel, goldens)
+pnpm test:e2e                             # 73 browser tests (E2E_LOCAL=1 → preview; default → live deploy)
 pnpm quality:report                       # assemble the quality ledger
 ```
 

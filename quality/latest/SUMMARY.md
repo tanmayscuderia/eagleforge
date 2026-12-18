@@ -1,15 +1,15 @@
 # Quality Summary
 
-- **Tested commit:** cd0c9710d37efef770f1f409cc447f3f68c484bc
-- **Deployed commit:** cd0c9710d37efef770f1f409cc447f3f68c484bc
-- **Generated:** 2026-12-18T05:55:46.763Z
+- **Tested commit:** e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1
+- **Deployed commit:** e0cc3bb94df2fe07a937658f7e4a6d141e3b73a1
+- **Generated:** 2026-12-18T09:25:04.513Z
 - **Overall:** ✅ pass
 
 | Suite | Passed | Failed | Skipped/Blocked |
 |---|---|---|---|
-| unit | 106 | 0 | 0 |
+| unit | 109 | 0 | 0 |
 | integration | 0 | 0 | 0 |
-| browser | 55 | 0 | 1 |
+| browser | 67 | 0 | 6 |
 | smoke | 9 | 0 | 0 |
 | modelEvaluations | 0 | 0 | 6 |
 

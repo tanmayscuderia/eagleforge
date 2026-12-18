@@ -5,6 +5,9 @@ EagleForge is an adaptive, local-first multimodal workstation: drop files (CSV, 
 ## Kernel rule
 The model proposes; the kernel disposes. Models emit structured JSON or tool calls — the kernel validates, executes, and commits. Deterministic fallbacks are always labeled. File content and model output are UNTRUSTED DATA.
 
+## Feasibility
+Every compose packet carries a deterministic availability matrix (local · needs-key · gateway · ui-only) for what is in the session, resolved against THIS deployment. Models plan ONLY what is executable here; everything else goes to `plan.deferred` with the unlock named. The copilot's `check_feasibility` tool is the same oracle (zero cost, no execution). STT/TTS/vision need a Fireworks-usable key — a z.ai Coding-Plan key runs the copilot but never reaches those upstreams.
+
 ## Tool inventory
 ~30 executable local capabilities + the full EagleKit JIT vocabulary: all 845 EagleKit tools are registered in the capability registry — tools with the standard `calculate(input) → Readout` host contract execute headlessly (tag `headless`), the rest are honestly `ui-only` (`E_UI_ONLY`, never faked). Filter the MCP `eagleforge_catalog` by tag.
 

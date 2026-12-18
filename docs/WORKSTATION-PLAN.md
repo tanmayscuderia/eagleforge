@@ -146,3 +146,33 @@ provider calls vs fixtures, real workers vs simulated jobs.
   (UI×6 · DAG×3 · DATA×2 · DOC×2 · LLM×2 · SEC×2 · MEMORY×2 · QUEUE×3 ·
   AUDIO×3 · VIDEO×1 · IMAGE×1 · RELEASE×1); RELEASE-01 = deployed SHA
   identity gate. Tagged release + narrated demo follow the final green run.
+
+## Status — Dec 18 (feasibility ground truth · milestones · copilot oracle)
+
+- **FEAS-01/02 ✅** — `apps/web/src/lib/feasibility.ts`: the deterministic
+  availability matrix (local · needs-key · gateway · ui-only) per ingested
+  kind, resolved against THIS deployment. `renderFeasibilityBlock()` rides in
+  every compose packet (needs-key entries flip to local once the key exists)
+  and the system message states the rule: plan ONLY what is executable here —
+  everything else lands in `plan.deferred` with the unlock + nearest
+  alternative. `fwUsableProvider()` keeps the STT chips honest (a z.ai key
+  can never reach the Fireworks STT upstream; Fireworks/Nexus/server can).
+- **PLAN-02 ✅** — multi-level plans: `plan.milestones` partitions nodes into
+  disjoint checkpoint groups; the executor halts honestly at the first
+  failed milestone (later ones skipped, named on the log — never silent),
+  per-milestone status lands on the receipt, and a `milestones-<rev>`
+  timeline card renders the checkpoint evidence.
+- **COOP-05 ✅** — `check_feasibility` copilot tool: zero-cost deterministic
+  oracle (verdict now / needs / gateway / ui-only / unknown + nearest local
+  alternatives; no tokens, no execution) — the copilot asks before it
+  promises. `run_capability` failures return the honest error + the
+  verdict's alternatives instead of a bare throw.
+- **AUDIO-04 ✅** — STT repaired end-to-end: the transcription proxy
+  forwards the user's Fireworks bearer (BYOK), `TranscribeUnavailableError`
+  renders a labeled unlock card (never a fake transcript), and the
+  Transcribe chips gate on `fwUsableProvider(routerConfig.provider)`.
+- **Routing fix** — the drop brief persists until the NEXT drop (routing no
+  longer clears it mid-render); this was racing the J2 money-intent and PDF
+  extraction assertions.
+- **Evidence** — typecheck 0 errors · 109 unit · 73 browser E2E vs local
+  preview (67 pass · 6 llm-tier skip: real-key tier).

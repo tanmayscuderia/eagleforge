@@ -53,9 +53,10 @@ same chat-completions lane. Tools:
 | Tool | Effect |
 |---|---|
 | `get_workspace_state` | read-only: committed snapshot, inputs, events, selection |
+| `check_feasibility` | zero-cost deterministic oracle: is this ask executable on THIS deployment? Verdict `now / needs / gateway / ui-only / unknown` + nearest local alternatives — no tokens, no execution |
 | `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) |
 | `dispatch_action` | one ActionRequest through the dispatcher (stale-gated) |
-| `run_capability` | execute any registered capability, validated output returned |
+| `run_capability` | execute any registered capability, validated output returned; on failure — honest error + the feasibility verdict's nearest alternatives |
 | `propose_actions` | render 1–4 one-click action buttons for the user |
 
 Mutations execute only through the dispatcher. Lanes without function-calling
@@ -70,6 +71,14 @@ invalid → bounded repair (≤2 rounds, 8-turn budget, 20-node cap) → still
 invalid → **labeled deterministic fallback**. The executor runs validated nodes
 locally (DuckDB-WASM, WebAudio, canvas, tesseract) or via the Eagle gateway,
 then commits one CAS-guarded snapshot.
+
+Plans may also declare **`milestones`** (ordered checkpoint groups over node
+ids — the executor halts honestly at the first failed milestone instead of
+burning the rest of the run; per-milestone status lands on the receipt and a
+`milestones-<rev>` timeline card) and **`deferred`** steps (needs-key/gateway
+work — named with its unlock reason + nearest alternative, never faked). Both
+lean on the packet's feasibility matrix (docs/TOOL-CALLING.md §2) as the
+availability ground truth.
 
 ## 5. Capability ids (executable today)
 

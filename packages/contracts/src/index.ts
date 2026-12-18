@@ -98,7 +98,41 @@ export interface ExecutionPlan {
   nodes: ExecutionNode[];
   /** User-adjustable inputs the workspace binds to. */
   inputs: Record<string, PlanInput>;
+  /**
+   * Multi-level planning (PLAN-02): ordered milestone groups over node ids.
+   * Each milestone is a checkpoint — the executor halts honestly at the first
+   * failed milestone instead of burning the rest of the run.
+   */
+  milestones?: PlanMilestone[];
+  /** Parts of the objective that are NOT executable here, with the honest reason. */
+  deferred?: DeferredStep[];
   createdAt: string;
+}
+
+/** One checkpointed level of a multi-level plan — a named, verifiable phase. */
+export interface PlanMilestone {
+  id: string;
+  title: string;
+  /** Human-checkable criterion; shown in progress UI and receipts. */
+  successCriterion: string;
+  /** Node ids in this milestone — disjoint, union ⊆ plan node ids, deps stay ≤ milestone. */
+  nodeIds: string[];
+}
+
+/** A step the planner HONESTLY refuses: why, and what the nearest alternative is. */
+export interface DeferredStep {
+  ask: string;
+  reason: string;
+  alternative?: string;
+}
+
+/** Per-milestone terminal state on the receipt (checkpoint evidence). */
+export interface MilestoneStatus {
+  id: string;
+  title: string;
+  status: 'done' | 'halted' | 'skipped';
+  nodeIds: string[];
+  error?: string;
 }
 
 export interface PlanInput {
@@ -134,6 +168,8 @@ export interface ExecutionReceipt {
   validatorsRun: string[];
   /** Execution-level: every node succeeded. */
   verified: boolean;
+  /** Checkpoint evidence for milestone plans (PLAN-02) — one entry per milestone. */
+  milestones?: MilestoneStatus[];
   /** Business-level: workspace rule constraints satisfied. */
   businessVerified?: boolean;
   /** Detailed business state for badges and export gating. */
