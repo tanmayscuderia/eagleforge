@@ -16,6 +16,7 @@ import LensPanel from './components/LensPanel';
 import { loadProviderKeys } from './lib/secureKey';
 import { QualityLab } from './components/QualityLab';
 import { ModelAccessHub } from './components/ModelAccessHub';
+import { KitLibrary } from './components/KitLibrary';
 import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
@@ -128,6 +129,7 @@ export default function App() {
   const [sessions, setSessions] = useState<StoredSession[]>([]);
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
   const [keyPanel, setKeyPanel] = useState(false);
+  const [kitPanel, setKitPanel] = useState(false);
   const lastModelCall = useRef<Array<{ purpose: string; model: string; latencyMs?: number }> | null>(null);
   const [shotIdx, setShotIdx] = useState(0);
   const [traceOpen, setTraceOpen] = useState(true);
@@ -2277,6 +2279,17 @@ export default function App() {
     setInterimText('');
   }, []);
 
+  // Kit Library row → a kittool card through the ONE dispatcher (component.add,
+  // the same kernel-gated road the agent uses — KIT-EMB-02's contract).
+  const addKitToolCard = useCallback((toolId: string, title: string) => {
+    void dispatchWorkspaceAction({
+      type: 'component.add',
+      component: { id: `kit-${crypto.randomUUID().slice(0, 8)}`, type: 'kittool', span: 4, props: { toolId, label: title } },
+    });
+    setKitPanel(false);
+    pushToast(`${title} added as a kit card`, 'ok');
+  }, [dispatchWorkspaceAction, pushToast]);
+
   // previous committed snapshot — powers the renderer's delta chips
   const lastSnapshotRef = useRef<ExecutionSnapshot | null>(null);
   const prevOutputsRef = useRef<Map<string, unknown>>(new Map());
@@ -2310,8 +2323,9 @@ export default function App() {
     selection,
     onSelect,
     onCardAction: (actionType: ActionType, args: Record<string, unknown>) => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType, arguments: args }),
+    onUseFile: (file: File) => void routeDropped([file]),
     });
-  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog, selection, onSelect, dispatchAction]);
+  }, [snapshot, inputs, nodeStatuses, receipt, dispatch, runSearch, addLog, selection, onSelect, dispatchAction, routeDropped]);
 
   const badge = verificationBadge(snapshot);
 
@@ -2410,6 +2424,13 @@ export default function App() {
             />
           </label>
           <button
+            onClick={() => setKitPanel((v) => !v)}
+            title="Kit Library — browse all 845 EagleKit tools and add any as a live kit card"
+            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
+          >
+            ◈ Kit Library
+          </button>
+          <button
             onClick={() => setKeyPanel((v) => !v)}
             title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys never leave this browser."
             className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
@@ -2443,6 +2464,9 @@ export default function App() {
             addLog(`model access: ${ms.mode === 'pinned' ? `${ms.pinnedModel} (pinned)` : 'auto routing'} via ${slot}${key ? '' : ' — server fallback'}`);
           }}
         />
+      )}
+      {kitPanel && (
+        <KitLibrary onClose={() => setKitPanel(false)} onAddTool={addKitToolCard} />
       )}
 
       <div className="flex flex-1 gap-4 min-h-0">

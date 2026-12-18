@@ -52,7 +52,11 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 
 ## ⏳ Stage 4 — Multimodal
 - [x] Local document OCR (tesseract)
-- [ ] JellyKit real engine adapters (audio/media deep transforms)
+- [x] JellyKit real engine adapters — JIT v2 SHIPPED: the 845-tool EagleKit
+      vocabulary registered (67 headless execute in-browser, 778 embed-only
+      run through the same-origin kit embed bridge — honest `E_KIT_ABSENT`
+      without the app export); `kittool` card + Kit Library panel + output→
+      workspace handoff (docs/UI-DYNAMIC-DESIGN.md)
 - [ ] SpeechProvider contract (+ observation mode default)
 - [ ] Screen OCR adapter (L2) · Mortar + Perspective gateways
 - [ ] Image OCR (images currently go to Image Studio)

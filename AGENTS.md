@@ -14,9 +14,9 @@ https://srv1300765.hstgr.cloud/eagleforge/ (VPS hardened box).
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 144 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 145 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
-pnpm test:e2e                              # 79 browser tests (73 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
+pnpm test:e2e                              # 81 browser tests (75 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
 pnpm quality:live-audit                     # standing audit vs the live deploy
 pnpm deploy:live                            # build → ship → SHA gate → live audit
 pnpm quality:verify-deployment             # live version.json vs tested commit
@@ -32,7 +32,7 @@ LIVE deployment and commits the ledger with `[skip ci]`.
 
 - `packages/contracts` — ALL shared types: capabilities, DAG, ExecutionSnapshot,
   WorkspaceAction patches, verificationBadge matrix, WorkspaceComponentType
-  (21 types). Change types here first.
+  (30 types). Change types here first.
 - `packages/capability-registry` — 16 capability manifests (data/SQL/media/
   documents/remote) + CSV parser with duplicate-header normalization
 - `packages/dag-adapter` — executor: topo, cycle detect, cache, retries,

@@ -6,8 +6,10 @@ the **world model**. (`packages/context-fabric`, types in `packages/contracts`.)
 ## ContextPacket v2 (the model-facing compile)
 
 `compilePacket(world, opts)` emits the model-facing bundle: objective,
-families, session memory (last 6 events), full tool inventory (26
-executors + retrieval-picked EagleKit catalog tools marked CATALOG-ONLY)
+families, session memory (last 6 events), the full registered capability
+vocabulary (26 local executors + the 845-tool EagleKit JIT registration —
+67 headless, 778 embed-only; retrieval-picked entries marked CATALOG-ONLY
+are the pre-JIT legacy slice)
 and an **aggregate-only data profile**: columns, types, distinct/missing
 counts, numeric min-max gated at ≥5 rows (k-anonymity — zero sample
 values ever leave the device; enforced by the PII canary).
