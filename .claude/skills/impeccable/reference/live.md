@@ -4,7 +4,7 @@ Interactive live variant mode: select elements in the browser, pick a design act
 
 Requires a local checkout with an HMR dev server or a static HTML file. Probe a busy default port before starting another server. Production sites are unsupported: inspect them with `.claude/skills/impeccable/scripts/impeccable detect <url>` or the browser extension, and never weaken production CSP or browser security.
 
-If context printed PLAN: pro or PLAN: team, run `.claude/skills/impeccable/scripts/impeccable designer --wait` in the background beside the dev server; do what it prints, then rerun it.
+Codex: run live helper commands, the app dev server, and any dependency-installing setup with `sandbox_permissions: "require_escalated"` from the start; live mode depends on localhost and package-manager network access that the sandbox blocks.
 
 ## The contract (read once)
 
@@ -64,7 +64,7 @@ Boot config states (load [live-setup.md](live-setup.md) only for `config_missing
 - `config_invalid` (`message`, `path`): repair only the named field at `path` via [live-setup.md](live-setup.md), keeping other fields, then re-boot.
 - `config_missing` (`path`): if `.claude/skills/impeccable/scripts/impeccable detect-csp` returns `shape: null` in a static HTML folder, write `{"files":["<page>.html"],"insertBefore":"</body>","commentSyntax":"html","cspChecked":true}` at `path` and re-boot; else follow [live-setup.md](live-setup.md).
 - Non-null `configDrift`: list uncovered HTML files once and suggest adding them or a glob; never auto-edit.
-- `no_page`: tell the user Live has no page yet and offer `/impeccable craft <what they want>`; never create a page unasked.
+- `no_page`: tell the user Live has no page yet and offer `$impeccable craft <what they want>`; never create a page unasked.
 
 ## Recovery commands
 
