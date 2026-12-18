@@ -7,8 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEagle, routerConfig, setByokKey } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
-  pricingInputs, modelComposition, validateComposition, describeImage, fileToDownscaledDataUrl,
-  genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective, understandDocument,
+  pricingInputs, modelComposition, validateComposition, genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective, understandDocument,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
 import { WorkspaceRenderer, COMPONENT_TYPES } from './workspace/renderer';
@@ -20,22 +19,15 @@ import { KitLibrary } from './components/KitLibrary';
 import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
+import { listFacts, listPlaybooks } from './lib/agentMemory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
-import { runAgentTurn } from './lib/agentLoop';
-import {
-  saveFact, recallFacts, listFacts, findPlaybook, listPlaybooks, renderMemoryBlock,
-  loadThread, appendThread, loadTasks, saveTasks, taskOutcomeSummary, hydrateFacts, hydratePlaybooks,
-  type AgentTask,
-} from './lib/agentMemory';
-import { renderFeasibilityBlock, checkFeasibility, suggestCapabilities, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
-import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, tierOf, unlockFor, type KeyContext } from './lib/actionSpace';
+import { renderFeasibilityBlock, suggestCapabilities, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
+import { tierOf, unlockFor, type KeyContext } from './lib/actionSpace';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './lib/sttCapability';
 import { codeRunCap } from './lib/codeCapability';
-import { TranscribeUnavailableError } from './lib/transcribe';
 import { jobs, useJobs } from './lib/jobs';
 import { events, useEvents } from './lib/events';
-
-const PSP_URL = '/eagleforge/psp/standalone.js';
+import { PSP_URL } from './lib/psp';
 import { profileTable } from '@eagle/capability-registry';
 import { agentAudioCaps, searchCap } from './lib/mediaCapabilities';
 import { sqlCapability, tableCreateCap, tablesListCap } from './lib/sqlCapability';
@@ -47,15 +39,19 @@ import { makeLocalTranscribeCap } from './lib/localTranscribe';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
 import { filesFromZip, fileFromGz } from './lib/archives';
-import { listTables, registerDataset, warmDuckDB, queryTables, describeTable } from './lib/duckdb';
+import { listTables, registerDataset, warmDuckDB } from './lib/duckdb';
 import { speak } from './lib/tts';
-import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from './lib/storage';
 import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
 import { validateComponentSpec } from '@eagle/contracts';
 import type { WorkspaceSelection, ActionRequest } from '@eagle/contracts';
 import { classifyDrop, type DropBrief } from './lib/classifyDrop';
 import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
 import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec, ActionType } from '@eagle/contracts';
+import { useActivityLog } from './shell/useActivityLog';
+import { useSessions } from './shell/useSessions';
+import { useMediaOps } from './shell/useMediaOps';
+import { useAgentCopilot } from './shell/useAgentCopilot';
+import { useVoiceControl } from './shell/useVoiceControl';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -124,63 +120,35 @@ export default function App() {
 
   const [objective, setObjective] = useState('Build an enterprise pricing calculator with a minimum margin of 25%');
   const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
-  const [toasts, setToasts] = useState<Array<{ id: number; text: string; tone: 'info' | 'ok' | 'warn' }>>([]);
-  const [sessions, setSessions] = useState<StoredSession[]>([]);
+  const { log, toasts, pushToast, addLog, addLogRef } = useActivityLog();
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
   const [keyPanel, setKeyPanel] = useState(false);
   const [kitPanel, setKitPanel] = useState(false);
-  const lastModelCall = useRef<Array<{ purpose: string; model: string; latencyMs?: number }> | null>(null);
   const [shotIdx, setShotIdx] = useState(0);
   const [traceOpen, setTraceOpen] = useState(true);
   const [vaultTab, setVaultTab] = useState<'artifacts' | 'lab'>('artifacts');
   const [keyHelpOpen, setKeyHelpOpen] = useState(false);
   const [connectCardDismissed, setConnectCardDismissed] = useState(() => localStorage.getItem('eagleforge.hubcard') === '1');
-  const lastImageFile = useRef<File | null>(null);
-  const [visionBusy, setVisionBusy] = useState(false);
-  const [visionBullets, setVisionBullets] = useState<string[] | null>(null);
-  const [lastReasoning, setLastReasoning] = useState<{ model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
-  const [agentStream, setAgentStream] = useState<{ phase: string; model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
-  const [agentMessages, setAgentMessages] = useState<Array<{ id: number; role: 'you' | 'agent' | 'tool'; text: string }>>([]);
-  const agentAbortRef = useRef<AbortController | null>(null); // stop plumbing — the loop + tools see this signal
-  const [agentBusy, setAgentBusy] = useState(false);
-  const [taskTree, setTaskTree] = useState<AgentTask[]>([]); // L2 task state — persisted per session
-  const [memTick, setMemTick] = useState(0); // re-render tick after async memory hydration
-  const [agentInput, setAgentInput] = useState('');
-  const threadIdRef = useRef(0);
-  const threadEndRef = useRef<HTMLDivElement | null>(null);
   const [suggested, setSuggested] = useState<Array<{ label: string; run: () => void }>>([]);
-  const pushMsg = useCallback((role: 'you' | 'agent' | 'tool', m: string) => {
-    setAgentMessages((prev) => [...prev.slice(-40), { id: threadIdRef.current++, role, text: m }]);
-  }, []);
-  const copilotDownRef = useRef(false); // session-sticky: one network failure parks the loop, recovery on model-available
-  useEffect(() => { threadEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [agentMessages]);
-  useEffect(() => { if (modelStatus === 'available') copilotDownRef.current = false; }, [modelStatus]);
-  // Restore the agent's persisted state (L0 thread + L2 task tree + L2 facts + L3 playbooks)
-  // after a reload — unfinished tasks reappear so "continue" picks up mid-task.
-  useEffect(() => {
-    const sid = world.sessionId || 'session';
-    let alive = true;
-    void (async () => {
-      const [tree] = await Promise.all([loadTasks(sid), hydrateFacts(world.workspaceId || 'workspace'), hydratePlaybooks()]);
-      if (alive) {
-        setTaskTree(tree.filter((x) => x.status === 'pending' || x.status === 'running' || x.status === 'blocked'));
-        setMemTick((t) => t + 1); // re-render the Memory panel once durable state is hydrated
-      }
-    })();
-    return () => { alive = false; };
-  }, [world.sessionId, world.workspaceId]);
+
+  /** Append result cards to the current workspace spec (media options land here). */
+  const appendSpecCards = useCallback((cards: WorkspaceComponent[]) => {
+    const prev = useEagle.getState().workspaceSpec;
+    if (prev) setWorkspaceSpec({ ...prev, components: [...prev.components, ...cards] });
+  }, [setWorkspaceSpec]);
+
+  // Media operations — local DSP / gateway ops for audio, video and image studios.
+  const {
+    mediaFile, setMediaFile, mediaFileRef, mediaBusy, setMediaBusy,
+    lastImageFile, visionBusy, setVisionBusy, visionBullets, setVisionBullets, lastModelCall,
+    runVoiceProfile, runLoudness, runSpectrogram, runTranscribe, runClip,
+    runImageCompare, sampleFrames, runContactSheet, runDescribeFrames, runVisionDescribe,
+  } = useMediaOps({ appendSpecCards, addLog, setKeyPanel, setSuggested });
   const jobsList = useJobs();
   const eventList = useEvents();
   const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
   const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
   const buildEpochRef = useRef(0);
-  const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const mediaFileRef = useRef<File | null>(null); // capability file resolver reads the ACTIVE media at invoke time
-  mediaFileRef.current = mediaFile;
-  /** Approval gate for model-authored code (eagle.code.run.v1) — untrusted until a human approves. */
-  const codeApprovedRef = useRef(false);
-  const pendingCodeRef = useRef<{ id: string; input: Record<string, unknown> } | null>(null);
   /** Server-held key state — a lazy probe decides honestly whether THIS deployment serves (models + STT) without BYOK. */
   const serverModelRef = useRef(false);
   const serverProbeRef = useRef<Promise<boolean> | null>(null);
@@ -207,7 +175,6 @@ export default function App() {
   }), [modelStatus, serverModel]);
   const ingestedKindsRef = useRef<FileKind[]>([]); // FEAS-02 — availability ground truth for the compose packet
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
-  const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const userTouchedRef = useRef(false);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   // cross-component selection (Phase 2) — table rows / chart bars publish here
@@ -237,19 +204,6 @@ export default function App() {
     localStorage.setItem('eagleforge.theme', theme);
     return () => mq.removeEventListener?.('change', apply);
   }, [theme]);
-  const toastId = useRef(0);
-  const pushToast = useCallback((text: string, tone: 'info' | 'ok' | 'warn' = 'info') => {
-    const id = ++toastId.current;
-    setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 6000);
-  }, []);
-  const addLog = useCallback((l: string) => {
-    setLog((prev) => [`${new Date().toLocaleTimeString()} — ${l}`, ...prev].slice(0, 40));
-    const tone = l.startsWith('✓') ? 'ok' as const : l.startsWith('⚠') ? 'warn' as const : 'info' as const;
-    pushToast(l.replace(/^[✓⚠ℹ⏳]\s*/, ''), tone);
-  }, [pushToast]);
-  const addLogRef = useRef<(l: string) => void>(() => undefined);
-  addLogRef.current = addLog;
   const lastNodeOutputs = useRef(new Map<string, unknown>()); // staging only — renderer reads the snapshot
   const revisionRef = useRef(0);
   /** Live event envelope — reads the kernel store at emit time, never stale. */
@@ -287,7 +241,6 @@ export default function App() {
     }));
   }, [registry]);
 
-  useEffect(() => { void listSessions().then(setSessions).catch(() => undefined); }, []);
     void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800)))(() => {
       warmDuckDB();
       void loadCatalog();
@@ -310,25 +263,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const persist = useCallback(async (spec: WorkspaceSpec, snap: ExecutionSnapshot, rec: ExecutionReceipt | null, titleOverride?: string) => {
-    const st = useEagle.getState();
-    const session: StoredSession = {
-      id: st.plan?.planId ?? crypto.randomUUID(),
-      title: titleOverride ?? spec.title,
-      savedAt: new Date().toISOString(),
-      world: st.world,
-      plan: st.plan,
-      workspaceSpec: spec,
-      inputs: st.inputs,
-      nodeOutputs: [],
-      snapshot: snap,
-      receipt: rec,
-      businessVerified: snap.businessVerification === 'passed',
-    };
-    await saveSession(session);
-    void listSessions().then(setSessions).catch(() => undefined);
-    return session.id;
-  }, []);
+  // Session persistence — save/restore/remove + activity heatmap (shell hook).
+  const { sessions, setSessions, persist, removeSession, restoreSession, heatmap } = useSessions({ lastNodeOutputs, addLog });
 
   const ingest = useCallback(async (name: string, text: string) => {
     setBusy(true);
@@ -1072,16 +1008,11 @@ export default function App() {
       return committedA?.sessionId ?? null;
     } finally {
       setBusy(false);
+      const { listSessions } = await import('./lib/storage');
       void listSessions().then(setSessions).catch(() => undefined);
     }
   }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
 
-
-  /** Append result cards to the current workspace spec (media options land here). */
-  const appendSpecCards = useCallback((cards: WorkspaceComponent[]) => {
-    const prev = useEagle.getState().workspaceSpec;
-    if (prev) setWorkspaceSpec({ ...prev, components: [...prev.components, ...cards] });
-  }, [setWorkspaceSpec]);
 
   /** Render ONE capability output as an honest card (shape-mapped, never faked). */
   const renderCapabilityOutput = useCallback((id: string, output: unknown) => {
@@ -1132,176 +1063,6 @@ export default function App() {
     addLog(`options for this ${kind}: ${suggestions.length} capabilities — pick one below or ask the agent`);
   }, [registry, currentKeys, runCapabilityChip, addLog, ensureServerProbe]);
 
-  /** Local WebAudio DSP — energy windows, speech ratio, ZCR pitch estimate. Honest, estimated, nothing uploaded. */
-  const runVoiceProfile = useCallback(async (file: File) => {
-    setMediaBusy('voice profile (local DSP)');
-    const jobVp = jobs.begin('Voice profile — local DSP', 'audio');
-    try {
-      const buf = await file.arrayBuffer();
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const actx = new AC();
-      const audio = await actx.decodeAudioData(buf.slice(0));
-      const ch = audio.getChannelData(0);
-      const win = Math.floor(audio.sampleRate * 0.1);
-      const rms: number[] = [];
-      const zcr: number[] = [];
-      for (let i = 0; i + win < ch.length; i += win) {
-        let sum = 0, cross = 0, prevS = ch[i];
-        for (let j = 0; j < win; j++) { const v = ch[i + j]; sum += v * v; if ((v >= 0) !== (prevS >= 0)) cross++; prevS = v; }
-        rms.push(Math.sqrt(sum / win));
-        zcr.push(cross);
-      }
-      const maxRms = Math.max(...rms, 1e-9);
-      const voiced = rms.map((r) => r > maxRms * 0.15);
-      const speechRatio = Math.round((voiced.filter(Boolean).length / Math.max(voiced.length, 1)) * 100);
-      let pauses = 0;
-      for (let i = 1; i < voiced.length; i++) if (voiced[i - 1] && !voiced[i]) pauses++;
-      const vz = zcr.filter((_, i) => voiced[i]).sort((a, b) => a - b);
-      const pitchEst = Math.round(((vz[Math.floor(vz.length / 2)] ?? 0) / 2) * (audio.sampleRate / win));
-      const peakDb = Math.round(20 * Math.log10(maxRms || 1e-9));
-      actx.close();
-      appendSpecCards([
-        { id: 'ai-voice', type: 'quote', span: 7, props: { label: '✦ Voice profile — local DSP', text: `Estimated pitch ~${pitchEst} Hz · active-speech ${speechRatio}% · ${pauses} pause(s) · peak ${peakDb} dB. Delivery reads as ${speechRatio > 70 ? 'dense and continuous' : speechRatio > 45 ? 'measured, with breathing room' : 'spare and deliberate'}.`, attribution: 'estimated locally — WebAudio DSP, nothing uploaded' }, bindings: {} },
-        { id: 'voice-energy', type: 'barchart', span: 5, props: { label: 'Energy by second (RMS)', labelKey: 'category', valueKey: 'rms' }, bindings: { value: { source: 'literal', value: rms.slice(0, 24).map((r, i) => ({ category: `${i}s`, rms: Math.round(r * 1000) / 1000 })) } } },
-      ]);
-      remember(useEagle.getState().world.sessionId, 'compose', `voice profile on ${file.name} — local DSP`);
-      jobs.done(jobVp);
-      addLog('✓ voice profile computed locally — WebAudio DSP, nothing uploaded');
-    } catch (e) {
-      jobs.fail(jobVp, (e as Error).message);
-      addLog(`⚠ voice profile failed: ${(e as Error).message}`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [appendSpecCards, addLog]);
-
-  /** Loudness/energy bars per second. */
-  const runLoudness = useCallback(async (file: File) => {
-    setMediaBusy('loudness profile');
-    const jobL = jobs.begin('Loudness profile', 'audio');
-    try {
-      const buf = await file.arrayBuffer();
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const actx = new AC();
-      const audio = await actx.decodeAudioData(buf.slice(0));
-      const ch = audio.getChannelData(0);
-      const win = audio.sampleRate; // 1s windows
-      const segs: Array<{ category: string; rms: number }> = [];
-      for (let i = 0, s2 = 0; i + win < ch.length; i += win, s2++) {
-        let sum = 0;
-        for (let j = 0; j < win; j += 16) sum += ch[i + j] * ch[i + j];
-        segs.push({ category: `${s2}s`, rms: Math.round(Math.sqrt(sum / Math.ceil(win / 16)) * 1000) / 1000 });
-        if (segs.length >= 30) break;
-      }
-      actx.close();
-      appendSpecCards([{ id: 'loudness', type: 'barchart', span: 12, props: { label: 'Loudness per second', labelKey: 'category', valueKey: 'rms' }, bindings: { value: { source: 'literal', value: segs } } }]);
-      remember(useEagle.getState().world.sessionId, 'compose', `loudness profile on ${file.name}`);
-      jobs.done(jobL);
-      addLog('✓ loudness profile computed locally');
-    } catch (e) {
-      jobs.fail(jobL, (e as Error).message);
-      addLog(`⚠ loudness profile failed: ${(e as Error).message}`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [appendSpecCards, addLog]);
-
-  /** Phase 6 — spectrogram heatmap (local FFT). */
-  const runSpectrogram = useCallback(async (file: File) => {
-    setMediaBusy('spectrogram (local FFT)');
-    const jobS = jobs.begin('Spectrogram — local FFT', 'audio');
-    try {
-      const buf = await file.arrayBuffer();
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const actx = new AC();
-      const audio = await actx.decodeAudioData(buf.slice(0));
-      const { computeSpectrogram } = await import('./lib/spectrogram');
-      const spec = computeSpectrogram(audio);
-      actx.close();
-      appendSpecCards([{ id: 'spectrogram', type: 'spectrogram', span: 12, props: { label: `Spectrogram — ${spec.durationSec}s · ${spec.frames} frames (local FFT)` }, bindings: { value: { source: 'literal', value: spec } } }]);
-      remember(useEagle.getState().world.sessionId, 'compose', `spectrogram on ${file.name} — local FFT`);
-      jobs.done(jobS);
-      addLog('✓ spectrogram rendered locally — WebAudio FFT, nothing uploaded');
-    } catch (e) {
-      jobs.fail(jobS, (e as Error).message);
-      addLog(`⚠ spectrogram failed: ${(e as Error).message}`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [appendSpecCards, addLog]);
-
-  /** Phase 6 — speech-to-text through the hardened proxy, honestly labeled.
-   *  AUDIO-04: the BYOK Fireworks key travels as Bearer (z.ai keys never
-   *  reach the STT upstream — the chip offers the key hub instead). */
-  const runTranscribe = useCallback(async (file: File) => {
-    setMediaBusy('speech-to-text (gateway)');
-    const jobT = jobs.begin('Transcribe — gateway STT', 'audio');
-    try {
-      const { transcribeAudio } = await import('./lib/transcribe');
-      // BYOK-first: a Fireworks-usable key travels as Bearer; otherwise the proxy resolves its server-held key.
-      const sttKey = fwUsableProvider(routerConfig.provider) && routerConfig.fireworksKey ? routerConfig.fireworksKey : undefined;
-      const t = await transcribeAudio(file, routerConfig.apiBase, sttKey);
-      appendSpecCards([{ id: 'transcript', type: 'text', span: 12, props: { label: `Transcript — via ${t.servedBy}`, text: t.text || '(no speech detected)' } }]);
-      remember(useEagle.getState().world.sessionId, 'compose', `transcript on ${file.name} via ${t.servedBy}`);
-      jobs.done(jobT);
-      addLog(`✓ transcript served by ${t.servedBy}`);
-    } catch (e) {
-      jobs.fail(jobT, (e as Error).message);
-      // honesty: the unavailable path is labeled, never faked — with the ONE remedy that applies
-      const needsKey = e instanceof TranscribeUnavailableError;
-      appendSpecCards([{ id: 'transcript-unavailable', type: 'text', span: 12, props: { label: 'Transcript — unavailable (labeled)', text: needsKey
-        ? 'Speech-to-text needs a Fireworks key: connect one in Model Access (STT runs on Fireworks whisper-v3). Local analysis (waveform, loudness, spectrogram, clip) still works fully offline.'
-        : `Speech-to-text failed on this deployment: ${(e as Error).message}. Local analysis (waveform, loudness, spectrogram, clip) still works fully offline.` } }]);
-      setSuggested((prev) => [...prev, { label: '🔑 Connect a Fireworks key → enable STT', run: () => setKeyPanel(true) }]);
-      addLog(`⚠ transcript unavailable — ${(e as Error).message} (labeled; local analysis remains)`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [appendSpecCards, addLog]);
-
-  /** Phase 6 — clip editor: trim bounds → local WAV (WebAudio DSP). */
-  const runClip = useCallback(async (file: File, startSec: number, endSec: number) => {
-    setMediaBusy('clip export (local DSP)');
-    const jobC = jobs.begin('Clip export — local WAV', 'audio');
-    try {
-      if (!(endSec > startSec)) throw new Error('clip end must be after start');
-      const { audioTrimCap } = await import('./lib/mediaCapabilities');
-      const out = await audioTrimCap.execute({ file, startSec, endSec, fadeSec: 0.02 }, {
-        workspaceId: useEagle.getState().world.workspaceId,
-        sessionId: useEagle.getState().world.sessionId,
-        runId: crypto.randomUUID(),
-        nodeId: 'clip',
-      }) as { wavUrl: string; bytes: number };
-      appendSpecCards([
-        { id: 'clip-audio', type: 'audio', span: 8, props: { label: `Clip ${startSec}–${endSec}s — ${Math.round(out.bytes / 1024)}KB` }, bindings: { value: { source: 'literal', value: out.wavUrl } } },
-        { id: 'clip-note', type: 'text', span: 4, props: { label: 'Clip editor', text: 'Trimmed locally with the WebAudio DSP chain — adjust the bounds and export again; the original file is untouched.' } },
-      ]);
-      remember(useEagle.getState().world.sessionId, 'compose', `clip ${startSec}–${endSec}s on ${file.name}`);
-      jobs.done(jobC);
-      addLog(`✓ clip ${startSec}–${endSec}s exported locally`);
-    } catch (e) {
-      jobs.fail(jobC, (e as Error).message);
-      addLog(`⚠ clip failed: ${(e as Error).message}`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [appendSpecCards, addLog]);
-
-  /** Phase 6 — image compare: side-by-side cards, byte stats, local. */
-  const runImageCompare = useCallback(async (fileB: File) => {
-    const fileA = lastImageFile.current;
-    if (!fileA) { addLog('⚠ no first image to compare — ingest an image first'); return; }
-    const urlA = URL.createObjectURL(fileA);
-    const urlB = URL.createObjectURL(fileB);
-    appendSpecCards([
-      { id: 'cmp-a', type: 'image', span: 6, props: { label: `A · ${fileA.name} (${Math.round(fileA.size / 1024)}KB)` }, bindings: { value: { source: 'literal', value: urlA } } },
-      { id: 'cmp-b', type: 'image', span: 6, props: { label: `B · ${fileB.name} (${Math.round(fileB.size / 1024)}KB)` }, bindings: { value: { source: 'literal', value: urlB } } },
-      { id: 'cmp-note', type: 'text', span: 12, props: { label: 'Compare — observable properties only', text: `A is ${fileA.size >= fileB.size ? 'larger' : 'smaller'} by ${Math.abs(fileA.size - fileB.size)} bytes. Dimensions and content judgments are yours to make — EagleForge shows pixels and sizes, never verdicts about quality.` } },
-    ]);
-    remember(useEagle.getState().world.sessionId, 'compose', `image compare ${fileA.name} × ${fileB.name}`);
-    addLog('✓ side-by-side compare — local, nothing uploaded');
-  }, [appendSpecCards, addLog]);
-
   /** Phase 6 — consent screen capture with a visible, honest indicator. */
   const toggleCapture = useCallback(async () => {
     if (captureStream) {
@@ -1326,76 +1087,6 @@ export default function App() {
       addLog(`⚠ capture declined or unavailable: ${(e as Error).message}`);
     }
   }, [captureStream, addLog]);
-
-  /** Sample video frames to data URLs via canvas. */
-  const sampleFrames = useCallback(async (file: File, n: number): Promise<string[]> => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement('video');
-    video.src = url; video.muted = true;
-    await new Promise<void>((res) => { video.onloadedmetadata = () => res(); });
-    const out: string[] = [];
-    const canvas = document.createElement('canvas');
-    canvas.width = 480; canvas.height = Math.round(480 * (video.videoHeight / Math.max(video.videoWidth, 1)));
-    const g = canvas.getContext('2d')!;
-    for (const frac of Array.from({ length: n }, (_, i) => (i + 0.5) / n)) {
-      video.currentTime = Math.min(video.duration * frac, Math.max(video.duration - 0.1, 0));
-      await new Promise<void>((res) => { video.onseeked = () => res(); });
-      g.drawImage(video, 0, 0, canvas.width, canvas.height);
-      out.push(canvas.toDataURL('image/jpeg', 0.6));
-    }
-    URL.revokeObjectURL(url);
-    return out;
-  }, []);
-
-  /** Contact sheet — frame thumbnails, fully local. */
-  const runContactSheet = useCallback(async (file: File) => {
-    setMediaBusy('contact sheet');
-    const jobCs = jobs.begin('Contact sheet — frame sampling', 'video');
-    try {
-      const frames = await sampleFrames(file, 6);
-      appendSpecCards([{ id: 'contact', type: 'medialist', span: 12, props: { label: 'Contact sheet — sampled frames', items: frames.map((src, i) => ({ label: `frame ${i + 1}`, src, detail: `t+${Math.round(((i + 0.5) / frames.length) * 100)}%` })) }, bindings: {} }]);
-      remember(useEagle.getState().world.sessionId, 'compose', `contact sheet on ${file.name} — 6 frames local`);
-      jobs.done(jobCs);
-      addLog('✓ contact sheet sampled locally — canvas, nothing uploaded');
-    } catch (e) {
-      jobs.fail(jobCs, (e as Error).message);
-      addLog(`⚠ contact sheet failed: ${(e as Error).message}`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [sampleFrames, appendSpecCards, addLog]);
-
-  /** Describe key frames — vision model over sampled stills. */
-  const runDescribeFrames = useCallback(async (file: File) => {
-    setMediaBusy('describing key frames (vision)');
-    const jobDf = jobs.begin('Describe key frames', 'vision');
-    try {
-      const frames = await sampleFrames(file, 2);
-      const { describeImage } = await import('./lib/workflows');
-      const bullets: string[] = [];
-      let served: string | null = null;
-      for (const f of frames) {
-        const r = await describeImage(f, 'Describe this video frame in 1-2 short bullets — scene, action, any text.');
-        bullets.push(...r.bullets.slice(0, 2));
-        served = r.servedModel ?? served;
-      }
-      if (bullets.length) {
-        appendSpecCards([{ id: 'ai-frames', type: 'quote', span: 12, props: { label: '✦ AI frame read', text: bullets.join(' · '), attribution: served ? `vision by ${served}` : 'vision' }, bindings: {} }]);
-        remember(useEagle.getState().world.sessionId, 'vision', `key frames of ${file.name} described via ${served ?? 'model'}`);
-        jobs.done(jobDf, served ?? undefined);
-        addLog(`✓ key frames described (served by ${served ?? 'model'})`);
-      } else {
-        jobs.fail(jobDf, 'vision unavailable');
-        addLog('⚠ vision unavailable — the contact sheet remains fully local');
-        appendSpecCards([{ id: 'contact', type: 'medialist', span: 12, props: { label: 'Contact sheet — sampled frames', items: frames.map((src, i) => ({ label: `frame ${i + 1}`, src })) }, bindings: {} }]);
-      }
-    } catch (e) {
-      jobs.fail(jobDf, (e as Error).message);
-      addLog(`⚠ frame describe failed: ${(e as Error).message}`);
-    } finally {
-      setMediaBusy(null);
-    }
-  }, [sampleFrames, appendSpecCards, addLog]);
 
   /** Table suggestion chips — real SQL on the local engine, results as cards. */
   const runTableSuggestion = useCallback(async (label: string, tc: { csvText: string; groupBy: string; valueColumn: string }) => {
@@ -1423,298 +1114,6 @@ export default function App() {
       setMediaBusy(null);
     }
   }, [appendSpecCards, addLog]);
-
-  /** Approval-gated code run — the human-approved invocation lands OUTSIDE the loop. */
-  const runApprovedCode = useCallback(async (capId: string, input: Record<string, unknown>) => {
-    pushMsg('tool', '⏳ approved — running sandboxed code…');
-    try {
-      const r = await registry.invoke(capId, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'code-approved', credentials: { apiBase: routerConfig.apiBase } });
-      pushMsg('tool', `✓ ${capId} — ${JSON.stringify(r.output).slice(0, 400)}`);
-      addLog('✓ approved code run — sandboxed, capped, validated');
-    } catch (e) {
-      pushMsg('tool', `✗ ${capId} — ${(e as Error).message}`);
-      addLog(`⚠ approved code run failed: ${(e as Error).message}`);
-    }
-  }, [registry, pushMsg, addLog]);
-
-  /** Agent chat — area-aware: it knows which studio it is standing in. */
-  const agentAct = useCallback(async (text: string) => {
-    const t = text.trim();
-    if (!t) return;
-    const reply = (m: string) => pushMsg('agent', m);
-    pushMsg('you', t);
-    const ws = plan?.workspaceId ?? '';
-
-    // ── deterministic loop-control intents — no model call, always available ──
-    const sid = world.sessionId || 'session';
-    const wId = useEagle.getState().world.workspaceId || 'workspace';
-    if (/^stop\b/i.test(t)) {
-      if (agentAbortRef.current) { agentAbortRef.current.abort(); reply('Stopping — the run will report what completed.'); }
-      else reply('Nothing is running right now.');
-      return;
-    }
-    if (/what did you do|what have you done|what.*(completed|finished)|task status|where are we/i.test(t)) {
-      const tree = await loadTasks(sid);
-      const s = useEagle.getState();
-      reply([
-        tree.length ? `Task tree — ${taskOutcomeSummary(tree)}` : 'No active task tree.',
-        s.snapshot ? `Last run: ${s.snapshot.runId.slice(0, 8)} · execution ${s.snapshot.executionVerified ? 'verified' : 'incomplete'} · business ${s.snapshot.businessVerification ?? 'n/a'} · ${Object.keys(s.snapshot.nodeStatuses).length} nodes` : 'No runs yet.',
-        `Recent events: ${events.log().slice(0, 5).map((e) => e.type).join(', ') || 'none'}.`,
-      ].join('\n'));
-      return;
-    }
-    if (/what can (you|i) do with (this|the|it)|what are (my|the) options|show.*(options|capabilities)/i.test(t)) {
-      const kind = ingestedKindsRef.current[0];
-      if (!kind) {
-        reply('No file ingested yet — drop audio, video, a table, a PDF or an archive, and I will offer the exact capability options (you click, or I run them).');
-        return;
-      }
-      await ensureServerProbe(); // decide on probed truth, not assumptions
-      const suggestions = suggestCapabilities(registry, kind, currentKeys(), 8);
-      if (!suggestions.length) { reply(`No registered capabilities match this ${kind} yet — the compose path can still adapt honestly.`); return; }
-      const mark = (tier: string) => (tier === 'local' ? '▶ executable now' : tier === 'needs-key' ? '🔑 needs a key' : tier === 'gateway' ? '🛰 gateway env' : '🧩 ui-only');
-      reply([
-        `Options for this ${kind} — ${mediaFile ? mediaFile.name : 'no file ref'} (${suggestions.length}). Pick a button, or just tell me what you want and I run it:`,
-        ...suggestions.map((s) => `• ${s.id} — ${s.label} [${mark(s.tier)}]`),
-      ].join('\n'));
-      const mk = (tier: string) => (tier === 'local' ? '▶' : tier === 'needs-key' ? '🔑' : '·');
-      setSuggested(suggestions.map((s) => ({ label: `${mk(s.tier)} ${s.label}`, run: () => void runCapabilityChip(s.id) })));
-      return;
-    }
-    let loopQuestion = t;
-    if (/^(continue|carry on|resume|proceed)\b/i.test(t)) {
-      const tree = await loadTasks(sid);
-      if (!tree.some((x) => x.status === 'pending' || x.status === 'running')) { reply('Nothing pending — the task tree is complete. What next?'); return; }
-      loopQuestion = 'Continue the task tree from the first pending/running task. Mark progress with update_tasks (done/failed + note) as you go.';
-    }
-    if (/\bgo back\b|backtrack|re-?plan\b|redo\b/i.test(t)) {
-      const tree = await loadTasks(sid);
-      const target = tree.find((x) => x.status === 'running') ?? [...tree].reverse().find((x) => x.status === 'done');
-      if (!target) { reply('Nothing to backtrack — no task has run yet.'); return; }
-      loopQuestion = `Backtrack: the step "${target.title}" was rejected by the user. Mark it failed (update_tasks op=update), re-plan the remaining steps (op=replace), and continue.`;
-    }
-
-    // ── agentic tool loop when a model may be reachable; deterministic otherwise ──
-    const canLoop = !copilotDownRef.current;
-    if (canLoop) {
-      const abort = new AbortController();
-      agentAbortRef.current = abort;
-      setAgentBusy(true);
-      const jobA = jobs.begin('agent loop — ' + t.slice(0, 40), 'agent');
-      try {
-      reply('Operating the kernel…');
-      // Layered memory: L0 thread (persisted) · L1 episodic · L2 facts + tree · L3 playbook
-      const [hist, tree, facts, playbooks] = await Promise.all([
-        loadThread(sid), loadTasks(sid), hydrateFacts(wId), hydratePlaybooks(),
-      ]);
-      setTaskTree(tree);
-      const memoryText = renderMemoryBlock({
-        episodic: memoryBlock(world.sessionId, 6),
-        facts: recallFacts(facts, loopQuestion),
-        playbook: findPlaybook(playbooks, loopQuestion),
-      });
-      // Key classes for THIS run — ONE resolver shared with the chips and compose, on probed truth.
-      await ensureServerProbe();
-      const loopKeys: KeyContext = currentKeys();
-      const outcome = await runAgentTurn({
-        config: routerConfig,
-        question: loopQuestion,
-        taskTree: tree,
-        memoryText,
-        history: hist.slice(-8).map((h) => ({ role: h.role, text: h.text })),
-        signal: abort.signal,
-        onTasks: (next) => { setTaskTree(next); void saveTasks(sid, next); },
-        workspaceBrief: (() => {
-          const s = useEagle.getState();
-          return [
-            `title: ${s.workspaceSpec?.title ?? 'none'} · workspaceId: ${s.plan?.workspaceId ?? 'none'} · rev: ${s.workspaceSpec?.revision ?? 0}`,
-            `inputs: ${JSON.stringify(s.inputs).slice(0, 260)}`,
-            `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
-            `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
-            `stt: ${mediaFile
-              ? loopKeys.hasFireworksKey
-                ? 'READY — eagle.audio.transcribe.v1 (whisper-v3 via proxy, best quality); eagle.audio.transcribe.local.v1 also works (local whisper, no key)'
-                : 'READY (local, NO key needed) — eagle.audio.transcribe.local.v1 runs whisper in-browser on this file (fileRef "active"); whisper-v3 would additionally need a FIREWORKS key'
-              : 'no audio file ingested — drop one and the options appear'} · files: ${mediaFile ? `${mediaFile.name} (ref "active")` : 'none'} · ingested kinds: ${ingestedKindsRef.current.join(',') || 'none'}`,
-            renderFeasibilityBlock(registry, ingestedKindsRef.current, loopKeys),
-          ].join('\n');
-        })(),
-        catalogBlock: catalogBlock(registry, loopKeys),
-        executeTool: async (name, args) => {
-          if (name === 'get_workspace_state') {
-            const s = useEagle.getState();
-            return { ok: true, summary: 'workspace state read', data: { title: s.workspaceSpec?.title, workspaceId: s.plan?.workspaceId, revision: s.workspaceSpec?.revision, inputs: s.inputs, files: mediaFile ? [{ name: mediaFile.name, kind: mediaFile.type || 'media', ref: 'active' }] : [], nodeStatuses: s.snapshot?.nodeStatuses ?? {}, businessVerification: s.snapshot?.businessVerification, events: events.log().slice(0, 6).map((e) => e.type), selection } };
-          }
-          if (name === 'check_feasibility') {
-            // COOP-05 — the deterministic possibility oracle: zero model calls, zero execution
-            const v = checkFeasibility(registry, String(args.ask ?? ''), loopKeys);
-            return { ok: true, summary: `feasibility: ${v.verdict}${v.id ? ` (${v.id})` : ''}`, data: v };
-          }
-          if (name === 'list_capabilities') {
-            const items = listCapabilities(registry, typeof args.query === 'string' ? args.query : undefined, loopKeys);
-            return { ok: true, summary: `${items.length} capabilities listed`, data: { capabilities: items } };
-          }
-          if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel' }; }
-          if (name === 'dispatch_action') {
-            dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
-            return { ok: true, summary: `action ${String(args.actionType)} dispatched (baseRevision ${Number(args.baseRevision ?? 0)})` };
-          }
-          if (name === 'run_capability') {
-            const capId = String(args.capabilityId ?? '');
-            // CLOSED VOCABULARY GUARD — an unknown id never reaches invoke; the
-            // loop gets did-you-mean over the REAL registry and self-corrects.
-            const guard = unknownCapabilitySummary(registry, capId);
-            if (guard) return { ok: false, summary: guard, data: { nearest: nearestIds(registry, capId) } };
-            // APPROVAL GATE — model-authored code is untrusted until a human approves the run.
-            if (capId === 'eagle.code.run.v1' && !codeApprovedRef.current) {
-              pendingCodeRef.current = { id: capId, input: (args.input ?? {}) as Record<string, unknown> };
-              setSuggested((prev) => [...prev, { label: '✅ Approve sandboxed code run', run: () => { codeApprovedRef.current = true; const p = pendingCodeRef.current; pendingCodeRef.current = null; if (p) void runApprovedCode(p.id, p.input); } }]);
-              return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL (the code is model-authored). An approval button was shown to the user — do not re-attempt until they approve.', data: { codePreview: String((args.input as { code?: string })?.code ?? '').slice(0, 400) } };
-            }
-            try {
-              const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle`, ...(loopKeys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
-              return { ok: true, summary: `${capId} executed + validated`, data: r.output };
-            } catch (e) {
-              // honest failure — the compiler already gave the loop the unlock sentence
-              return { ok: false, summary: `${capId} failed: ${(e as Error).message} — run check_feasibility before any retry.` };
-            }
-          }
-          if (name === 'propose_actions') {
-            const actions = (args.actions as Array<{ label: string; actionType: string; arguments?: Record<string, unknown> }>) ?? [];
-            setSuggested(actions.filter((a) => a.label && a.actionType).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: (a.arguments ?? {}) as Record<string, unknown> }) })));
-            return { ok: true, summary: `${actions.length} suggested actions shown to the user` };
-          }
-          if (name === 'save_memory') {
-            const kind = String(args.kind ?? 'fact');
-            const text = String(args.text ?? '');
-            const list = await saveFact(wId, kind, text);
-            remember(world.sessionId, kind, text.slice(0, 220));
-            return { ok: true, summary: `saved [${kind}] — ${list.length} durable facts on this workspace` };
-          }
-          if (name === 'inspect_run') {
-            const s = useEagle.getState();
-            const snap = s.snapshot
-              ? { runId: s.snapshot.runId, inputVersion: s.snapshot.inputVersion, executionVerified: s.snapshot.executionVerified, businessVerification: s.snapshot.businessVerification }
-              : null;
-            return {
-              ok: true,
-              summary: 'execution record read (ground truth)',
-              data: {
-                snapshot: snap,
-                nodes: s.snapshot?.nodeStatuses ?? {},
-                events: events.log().slice(0, 8).map((e) => ({ type: e.type, at: e.timestamp, origin: e.origin })),
-                receiptModelCalls: s.receipt?.modelCalls?.length ?? 0,
-              },
-            };
-          }
-          if (name === 'query_data') {
-            try {
-              const rows = await queryTables(String(args.sql ?? ''));
-              return { ok: true, summary: `${rows.length} rows (cap 200)`, data: { rows: rows.slice(0, 50), rowCount: rows.length } };
-            } catch (e) {
-              return { ok: false, summary: `sql rejected or failed: ${(e as Error).message}` };
-            }
-          }
-          if (name === 'list_tables') {
-            const tables = await listTables();
-            const withSchema = await Promise.all(tables.slice(0, 10).map(async (tb) => ({ name: tb.name, kind: tb.kind, columns: await describeTable(tb.name).catch(() => []) })));
-            return { ok: true, summary: `${tables.length} tables registered`, data: { tables: withSchema } };
-          }
-          return { ok: false, summary: `unknown tool ${name}` };
-        },
-      });
-      for (const tr of outcome.toolTrace) pushMsg('tool', `${tr.ok ? '✓' : '✗'} ${tr.name} — ${tr.summary}`);
-      if (outcome.servedModel) remember(useEagle.getState().world.sessionId, 'compose', `copilot loop via ${outcome.servedModel}`);
-      // L0 thread persistence — the conversation survives reloads
-      void appendThread(sid, 'you', t);
-      for (const r of outcome.replies) void appendThread(sid, 'agent', r);
-      if (outcome.proposedActions.length) {
-        const seenA = new Set<string>();
-        setSuggested(outcome.proposedActions.filter((a) => { if (seenA.has(a.label)) return false; seenA.add(a.label); return true; }).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: a.arguments }) })));
-      }
-      for (const r of outcome.replies) reply(r);
-      if (!outcome.replies.length && outcome.proposedActions.length) reply('Done — pick a next step below.');
-      if (!outcome.replies.length && !outcome.proposedActions.length) reply('No tool path found — the deterministic chips below still work.');
-      if (outcome.stopped) jobs.cancel(jobA, 'stopped by user'); else jobs.done(jobA, `${outcome.toolTrace.length} tools · ${outcome.reflections} re-plan(s)`);
-      return;
-      } catch (loopError) {
-        jobs.fail(jobA, (loopError as Error).message);
-        copilotDownRef.current = true; // park the loop — recovers when the model returns
-        pushMsg('tool', `✗ copilot loop — ${(loopError as Error).message}`);
-        addLog(`⚠ copilot loop unavailable (${(loopError as Error).message}) — deterministic answers continue`);
-      } finally {
-        setAgentBusy(false);
-        agentAbortRef.current = null;
-      }
-    }
-
-    // ── AUDIO studio: audio-scoped actions, answers from the audio snapshot ──
-    if (ws === 'audio-studio' && mediaFile) {
-      if (/profile|pitch|delivery|voice|psychometric|analyse|analyze/i.test(t)) {
-        reply('Running the voice profile — local WebAudio DSP, nothing uploaded.');
-        await runVoiceProfile(mediaFile);
-        return;
-      }
-      if (/loud|energy|volume|bars/i.test(t)) {
-        reply('Computing the loudness profile per second.');
-        await runLoudness(mediaFile);
-        return;
-      }
-      reply('Reading this audio\'s analysis…');
-      await agentExplain(t, ws);
-      return;
-    }
-
-    // ── VIDEO studio ──
-    if (ws === 'video-inspector' && mediaFile) {
-      if (/sheet|thumbnail|frames/i.test(t)) {
-        reply('Sampling frames for the contact sheet.');
-        await runContactSheet(mediaFile);
-        return;
-      }
-      if (/describe|vision|see|ai/i.test(t)) {
-        reply('Describing key frames with the vision model.');
-        await runDescribeFrames(mediaFile);
-        return;
-      }
-      reply('Reading this video\'s inspection…');
-      await agentExplain(t, ws);
-      return;
-    }
-
-    // ── DOCUMENT studio: answers from the extracted text ──
-    if (ws === 'document-studio') {
-      reply('Reading the extracted document…');
-      await agentExplain(t, ws);
-      return;
-    }
-
-    // ── TABLE (analytics/pricing): chart words, explain, recompose ──
-    const chart = /\bpie\b|donut/i.test(t) ? 'pie' : /\bbar\b/i.test(t) ? 'barchart' : /\bline\b/i.test(t) ? 'line' : null;
-    if (chart && /chart|plot|graph|make|show|use|as a/i.test(t)) {
-      reply(`Recomposing with a ${chart} — the deterministic kernel executes it.`);
-      await buildWorkspace(`${objective}, as a ${chart}`);
-      return;
-    }
-    if (/^explain|^why|^what does|^read the/i.test(t) || ws === 'document-studio') {
-      reply('Reading the committed snapshot…');
-      await agentExplain(t, ws);
-      return;
-    }
-    reply('Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.');
-    await buildWorkspace(t);
-  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames, modelStatus, selection, registry, currentKeys, runCapabilityChip, ensureServerProbe]); // dispatchAction/agentExplain are later consts — safe at call time
-
-  /** The agent reads the CURRENT studio's committed outputs and answers. */
-  const agentExplain = useCallback(async (question: string, ws: string) => {
-    const st = useEagle.getState();
-    const outputs = JSON.stringify(st.snapshot?.outputs ?? {}).slice(0, 1200);
-    const meta = ws === 'audio-studio' ? 'This is an AUDIO workspace — answer about the audio analysis.' : ws === 'video-inspector' ? 'This is a VIDEO workspace — answer about the video inspection.' : ws === 'document-studio' ? 'This is a DOCUMENT workspace — answer from the extracted text.' : 'This is a TABLE workspace — answer from the aggregated rows.';
-    const { understandDocument } = await import('./lib/workflows');
-    const ai = await understandDocument({ name: `${st.workspaceSpec?.title ?? 'workspace'} — ${ws}`, pages: 1, words: outputs.length, excerpt: `${meta}\nCommitted outputs: ${outputs}\nQuestion: ${question}` });
-    remember(useEagle.getState().world.sessionId, 'compose', `agent answered about ${ws} via ${ai.servedModel ?? 'model'}`);
-    pushMsg('agent', ai.summary || 'could not read the snapshot right now');
-  }, [pushMsg]);
 
   /**
    * Central dispatch — the ONLY mutation path for workspace actions
@@ -1928,6 +1327,18 @@ export default function App() {
     }
   }, [addLog, dispatchWorkspaceAction, buildWorkspace, setArea, registry]);
 
+  // The copilot — agent loop + layered memory + task tree (shell hook). Declared
+  // AFTER dispatchAction/buildWorkspace: agentAct's dep array reads them here.
+  const {
+    agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, taskTree, memTick,
+    agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct,
+  } = useAgentCopilot({
+    objective, mediaFile, selection, ingestedKindsRef, currentKeys, ensureServerProbe,
+    buildWorkspace, dispatchAction, runCapabilityChip,
+    runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames,
+    setKeyPanel, setSuggested, addLog,
+  });
+
   /** Contextual one-click actions per studio (deterministic — always available). */
   useEffect(() => {
     const ws = plan?.workspaceId;
@@ -1959,6 +1370,9 @@ export default function App() {
     addLog(`join: registering ${fileB.name} (${Math.max(1, Math.round(text.length / 1024))}KB) through the dispatcher…`);
     dispatch({ type: 'dataset.join', csvB: text, kind: 'inner' });
   }, [addLog, dispatch]);
+
+  // talk from anywhere: command-bar voice (same intents as Lens) — shell hook
+  const { listening, interimText, startVoice, stopVoice } = useVoiceControl({ pushToast, buildWorkspace, setObjective });
 
   const onWorkspaceInput = useCallback((key: string, value: unknown) => {
     dispatch({ type: 'input.update', key, value }); // audit P0: ONE path for every input change
@@ -2009,34 +1423,6 @@ export default function App() {
       addLog(`⚠ ${(e as Error).message}`);
     }
   }, [registry, addLog, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, receipt]);
-
-  const removeSession = useCallback(async (id: string) => {
-    const { deleteSession } = await import('./lib/storage');
-    await deleteSession(id);
-    setSessions((prev) => prev.filter((x) => x.id !== id));
-  }, []);
-
-  const restoreSession = useCallback(async (id: string) => {
-    const s = await getSession(id);
-    if (!s) return;
-    if (s.plan) setPlan(s.plan);
-    setWorkspaceSpec(s.workspaceSpec);
-    setInputs(s.inputs);
-    setWorld(s.world);
-    setArea('canvas');
-    if (s.snapshot) {
-      // audit P0: restore the committed snapshot atomically — no model, no recompute
-      const published = commitSnapshot(s.snapshot, { inputVersion: s.snapshot.inputVersion, revision: s.snapshot.revision, runId: s.snapshot.runId });
-      lastNodeOutputs.current = new Map(s.snapshot.outputs ? Object.entries(s.snapshot.outputs) : []);
-      setReceipt(s.receipt);
-      addLog(`session restored — ${s.title} (${s.snapshot.status}${s.businessVerified ? ', verified' : ''})`);
-      speak('Session restored.');
-      if (!published) addLog('⚠ snapshot was stale — change an input to recompute');
-    } else {
-      setReceipt(s.receipt);
-      addLog(`⚠ ${s.title} has no stored snapshot — change an input to recompute`);
-    }
-  }, [addLog, setArea, setPlan, setReceipt, setInputs, setWorkspaceSpec, setWorld, commitSnapshot, speak]);
 
   // dispatcher registration (Lens + command bar + sliders route through here);
   // dispatchAction is exposed for kernel clients (MCP/tests) — the SAME gate
@@ -2227,58 +1613,6 @@ export default function App() {
     await routeDropped(files);
   }, [routeDropped]);
 
-  // ── talk from anywhere: command-bar voice (same intents as Lens) ──
-  const [listening, setListening] = useState(false);
-  const [interimText, setInterimText] = useState('');
-  const voiceRec = useRef<{ stop: () => void } | null>(null);
-
-  const handleVoice = useCallback((text: string) => {
-    const st = useEagle.getState();
-    pushToast(`voice: "${text}"`, 'info');
-    const d = text.match(/discount\D{0,16}(\d{1,2})(?!\d)/i);
-    const m = text.match(/(?:margin\s*target|target\s*margin)\D{0,16}(\d{1,3})(?!\d)/i);
-    let acted = false;
-    if (d && 'discount' in st.inputs) { st.dispatch({ type: 'input.update', key: 'discount', value: Math.max(0, Math.min(30, Number(d[1]))) }); acted = true; }
-    if (m && 'marginTarget' in st.inputs) { st.dispatch({ type: 'input.update', key: 'marginTarget', value: Math.max(0, Math.min(60, Number(m[1]))) }); acted = true; }
-    if (acted) { speak('Updated.'); return; }
-    setObjective(text);
-    void buildWorkspace(text); // anything else becomes the objective — hands-free build
-  }, [pushToast, buildWorkspace]);
-
-  const startVoice = useCallback(() => {
-    const w = window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown };
-    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!Ctor) { pushToast('Voice recognition unavailable in this browser — try Chrome or Edge', 'warn'); return; }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rec = new (Ctor as new () => any)();
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.lang = navigator.language || 'en-US';
-    rec.onresult = (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => {
-      let finalText = '';
-      let interim = '';
-      for (let i = 0; i < e.results.length; i++) {
-        const t = (e.results[i] as unknown as ArrayLike<{ transcript: string }>)[0].transcript.trim();
-        if ((e.results[i] as { isFinal: boolean }).isFinal) finalText += ` ${t}`;
-        else interim += ` ${t}`;
-      }
-      setInterimText(interim.trim());
-      if (finalText.trim()) handleVoice(finalText.trim());
-    };
-    rec.onerror = () => { setListening(false); setInterimText(''); };
-    rec.onend = () => { setListening(false); setInterimText(''); };
-    voiceRec.current = rec as { stop: () => void };
-    rec.start();
-    setListening(true);
-    pushToast('Listening… speak your objective or \'change the discount to 18%\'', 'info');
-  }, [handleVoice, pushToast]);
-
-  const stopVoice = useCallback(() => {
-    voiceRec.current?.stop();
-    setListening(false);
-    setInterimText('');
-  }, []);
-
   // Kit Library row → a kittool card through the ONE dispatcher (component.add,
   // the same kernel-gated road the agent uses — KIT-EMB-02's contract).
   const addKitToolCard = useCallback((toolId: string, title: string) => {
@@ -2353,24 +1687,6 @@ export default function App() {
     return out.filter((sg) => !dismissed.has(sg.id)).slice(0, 2);
   })();
 
-  const heatmap = (() => {
-    const counts = new Map<string, number>();
-    for (const sess of sessions) {
-      const d = new Date(sess.savedAt);
-      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    const arr: number[] = [];
-    const labels: string[] = [];
-    const today = new Date();
-    for (let i = 55; i >= 0; i--) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      arr.push(counts.get(key) ?? 0);
-      labels.push(`${d.toDateString()} — ${counts.get(key) ?? 0} run(s)`);
-    }
-    return { arr, labels } as { arr: number[]; labels: string[] };
-  })();
   const heatmapArr = heatmap.arr;
   const heatmapLabels = heatmap.labels;
 
@@ -2845,28 +2161,7 @@ export default function App() {
                     <button
                       className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs"
                       disabled={visionBusy || !lastImageFile.current}
-                      onClick={() => void (async () => {
-                        if (!lastImageFile.current) return;
-                        setVisionBusy(true);
-                        setVisionBullets(null);
-                        try {
-                          const dataUrl = await fileToDownscaledDataUrl(lastImageFile.current);
-                          const { bullets, servedModel, modelLatencyMs } = await describeImage(dataUrl);
-                          if (bullets.length) {
-                            setVisionBullets(bullets);
-                            lastModelCall.current = [{ purpose: 'describe_image', model: servedModel ?? 'unknown', latencyMs: modelLatencyMs }];
-                            remember(useEagle.getState().world.sessionId, 'vision', `describe via ${servedModel ?? 'model'} — floor plan`);
-                            addLog(`✓ vision describe (served by ${servedModel ?? 'model'})`);
-                          } else {
-                            setVisionBullets([]);
-                            addLog('⚠ vision describe unavailable — deterministic fallback');
-                          }
-                        } catch {
-                          setVisionBullets([]);
-                          addLog('⚠ could not read this image format for vision (HEIC is not decodable in this browser)');
-                        }
-                        setVisionBusy(false);
-                      })()}
+                      onClick={() => void runVisionDescribe()}
                     >
                       ✦ {visionBusy ? 'Looking…' : 'Describe with AI'}
                     </button>

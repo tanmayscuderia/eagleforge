@@ -43,10 +43,17 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   kernel (`state/store.ts`), DuckDB layer (`lib/duckdb.ts`), universal
   ingestion (`lib/detect.ts` → `lib/tabular.ts` / `lib/docformats.ts` /
   `lib/archives.ts`), local OCR (`lib/ocr.ts`), voice intents
-  (`lib/voiceIntents.ts`), media ops, Lens, Quality Lab, IndexedDB sessions
+  (`lib/voiceIntents.ts`), media ops, Lens, Quality Lab, IndexedDB sessions.
+  `App.tsx` is the shell; feature logic lives in `src/shell/` hooks
+  (activity log, sessions, media ops, copilot, voice control) — extract
+  there, don't grow App.tsx. The Perspective pivot URL comes from
+  `lib/psp.ts` (BASE_URL-derived — never hardcode the deploy path)
 - `apps/api` — hardened inference proxy (keys server-side; model allowlist;
   budgets; `/eagle/*` gateway proxy)
-- `apps/mcp` — EagleForge MCP server (drive the kernel from any agent)
+- `apps/mcp` — EagleForge MCP server (drive the kernel from any agent);
+  `pnpm --filter @eagle/mcp test` bundles with esbuild and smokes stdio.
+  `scripts/sync-skills.sh` keeps `.claude/skills/impeccable` identical to
+  the canonical `.agents` copy (run it after editing either)
 - `quality/` — the ledger: latest.json, test-catalog.json, coverage-matrix,
   schemas, known-issues, history/<sha> (see docs/QUALITY-LEDGER.md)
 - `scripts/quality/` — report / verify-deployment / live-smoke / eval-models /
