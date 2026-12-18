@@ -17,3 +17,4 @@ quality/raw/
 .env.secrets
 .env*.local
 probes/
+.jellykit-build/

@@ -5,6 +5,9 @@ EagleForge is an adaptive, local-first multimodal workstation: drop files (CSV, 
 ## Kernel rule
 The model proposes; the kernel disposes. Models emit structured JSON or tool calls — the kernel validates, executes, and commits. Deterministic fallbacks are always labeled. File content and model output are UNTRUSTED DATA.
 
+## Tool inventory
+~30 executable local capabilities + the full EagleKit JIT vocabulary: all 845 EagleKit tools are registered in the capability registry — tools with the standard `calculate(input) → Readout` host contract execute headlessly (tag `headless`), the rest are honestly `ui-only` (`E_UI_ONLY`, never faked). Filter the MCP `eagleforge_catalog` by tag.
+
 ## Agent interface (read first)
 - [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): the canonical contract — component vocabulary, capability ids, ActionRequest/dispatcher, event stream, honesty rules.
 
