@@ -1,5 +1,18 @@
 packages:
   - apps/*
   - packages/*
-onlyBuiltDependencies:
-  - esbuild
+# pnpm 12 permissions: explicit decisions for every dep with lifecycle
+# scripts. `false` = skip (the proven-green local baseline: none of these
+# need to build — esbuild's binary arrives via optionalDependencies,
+# sharp/msgpackr/tesseract/onnxruntime ship prebuilt artifacts). Legacy
+# onlyBuiltDependencies/ignoredBuiltDependencies keys are dead config in
+# pnpm 12 — under CI=true any undecided script fails the install
+# (ERR_PNPM_IGNORED_BUILDS), which is what red every CI run since the
+# toolchain bump.
+allowBuilds:
+  esbuild: false
+  msgpackr-extract: false
+  onnxruntime-node: false
+  protobufjs: false
+  sharp: false
+  tesseract.js: false
