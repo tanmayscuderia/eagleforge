@@ -34,7 +34,7 @@ export const QualityLab: React.FC<{ buildSha: string }> = ({ buildSha }) => {
     <div className="glass mt-4 p-6">
       <div className="flex items-center justify-between">
         <div className="font-semibold text-ink">Eagle Lab — quality ledger</div>
-        {latest && chip(latest.overallStatus, latest.overallStatus === 'pass' ? 'bg-emerald-500/10 !text-emerald-600' : latest.overallStatus === 'fail' ? 'bg-red-500/10 !text-red-600' : 'bg-amber-500/10 !text-amber-600')}
+        {latest && chip(latest.overallStatus, latest.overallStatus === 'pass' ? 'bg-emerald-500/10 text-emerald-600' : latest.overallStatus === 'fail' ? 'bg-red-500/10 text-red-600' : 'bg-amber-500/10 text-amber-600')}
       </div>
 
       {error && <p className="mt-3 text-xs text-red-600">ledger unavailable: {error}</p>}
@@ -59,7 +59,7 @@ export const QualityLab: React.FC<{ buildSha: string }> = ({ buildSha }) => {
             <span className="eagle-chip bg-[var(--chip)] text-muted">tested {latest.testedCommit.slice(0, 7)}</span>
             {latest.deploymentCommit && chip(
               latest.deploymentCommit.slice(0, 7) === buildSha.slice(0, 7) ? 'deploy matches build ✅' : `deploy ${latest.deploymentCommit.slice(0, 7)} ≠ build ${buildSha.slice(0, 7)}`,
-              latest.deploymentCommit.slice(0, 7) === buildSha.slice(0, 7) ? 'bg-emerald-500/10 !text-emerald-600' : 'bg-amber-500/10 !text-amber-600',
+              latest.deploymentCommit.slice(0, 7) === buildSha.slice(0, 7) ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600',
             )}
             <span className="eagle-chip bg-[var(--chip)] text-muted">generated {new Date(latest.generatedAt).toLocaleString()}</span>
             <a className="eagle-chip bg-[var(--chip)] text-muted hover:text-slate-700" href="https://github.com/tanmayscuderia/eagleforge/blob/main/quality/coverage-matrix.json" target="_blank" rel="noreferrer">coverage matrix ↗</a>

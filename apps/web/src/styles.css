@@ -2,6 +2,9 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/fraunces';
 
+/* dark: utilities follow the app's data-theme attribute, not the OS */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /* ═══════════════════════════════════════════════════════════════
    EagleForge 2.0 — Warm Editorial Bento
    Ivory canvas · color-wash blobs · ink-navy anchors · display serif
@@ -94,7 +97,28 @@
   --hairline: rgba(255, 255, 255, 0.09);
 }
 
-html { scrollbar-color: rgba(124, 131, 152, 0.4) transparent; }
+/* ── Token → utility bridge ────────────────────────────────────
+   Runtime vars above flip on [data-theme]; `inline` keeps the
+   utility pointing at the var, so text-ink / bg-navy / etc.
+   re-theme automatically. Layer order matters and is deliberate:
+   theme → base → components → utilities → eagle-context.
+   eagle-context (declared last) is the ONLY place allowed to
+   beat a utility — hero descendants, workstation density, and
+   the reduced-motion kill switch live there. No !important. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-navy: var(--navy);
+  --color-accent: var(--accent);
+  --color-coral: var(--coral);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  html { scrollbar-color: rgba(124, 131, 152, 0.4) transparent; }
 
 body {
   background: var(--bg-stage);
@@ -112,11 +136,13 @@ body {
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
 }
 
 /* ── Type ──────────────────────────────────────────────────── */
+@layer components {
 .font-display {
   font-family: var(--font-display);
   font-variation-settings: 'SOFT' 40, 'WONK' 0;
@@ -176,7 +202,10 @@ body {
   box-shadow: var(--shadow-card);
 }
 
-/* ink-navy hero — the single dark anchor per screen */
+/* ink-navy hero — the single dark anchor per screen.
+   The hero surface itself is a component; everything that must
+   override utilities INSIDE the hero lives in @layer eagle-context
+   at the bottom of this file. */
 .eagle-hero {
   background: linear-gradient(140deg, var(--navy) 0%, var(--navy-2) 100%);
   border: none;
@@ -184,20 +213,6 @@ body {
   color: #fff;
   box-shadow: 0 28px 64px -30px rgba(13, 24, 48, 0.75), 0 4px 16px -8px rgba(13, 24, 48, 0.4);
 }
-.eagle-hero .eagle-label { color: rgba(255, 255, 255, 0.56); }
-.eagle-hero .eagle-num, .eagle-hero .font-display { color: #fff; }
-.eagle-hero .font-semibold { color: #fff; }
-.eagle-hero .eagle-collapse { color: rgba(255, 255, 255, 0.56); }
-.eagle-hero .eagle-collapse:hover { background: rgba(255, 255, 255, 0.1); }
-.eagle-hero .eagle-panel { background: rgba(255, 255, 255, 0.055); box-shadow: none; }
-.eagle-hero textarea { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
-.eagle-hero textarea::placeholder { color: rgba(255, 255, 255, 0.42); }
-.eagle-hero .eagle-chip { background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.9); }
-.eagle-hero .eagle-btn-ghost { background: rgba(255, 255, 255, 0.09); color: #fff; }
-.eagle-hero .text-muted { color: rgba(255, 255, 255, 0.62); }
-.eagle-hero .text-slate-300 { color: rgba(255, 255, 255, 0.38); }
-.eagle-hero select { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
-.eagle-hero .eagle-row { background: rgba(255, 255, 255, 0.05); }
 
 /* floating chrome — the OS shell */
 .eagle-shell-pill {
@@ -369,18 +384,40 @@ input[type='range'].eagle-range::-webkit-slider-thumb:hover { transform: scale(1
 .eagle-collapse:hover { background: rgba(23, 32, 53, 0.07); }
 [data-theme='dark'] .eagle-collapse:hover { background: rgba(255, 255, 255, 0.08); }
 
-.text-ink { color: var(--ink); }
-.text-ink-2 { color: var(--ink-2); }
-.text-muted { color: var(--muted); }
-
-@media (prefers-reduced-motion: reduce) {
-  .eagle-stagger > *, .eagle-delta, .eagle-bar, .eagle-theater-chip, .eagle-theater-model { animation: none !important; }
-  .eagle-batchbar.eagle-busy::after { animation: none !important; }
 }
 
-/* Workstation mode — dense pro surface over the same spec (UI-01) */
-[data-mode='workstation'] .eagle-panel,
-[data-mode='workstation'] .eagle-card { padding: 0.75rem !important; }
-[data-mode='workstation'] .eagle-num { font-size: 2.1rem !important; line-height: 1.1 !important; }
-[data-mode='workstation'] .eagle-hero { padding: 0.9rem !important; }
+/* ═══ eagle-context — the ONLY layer above utilities ═══
+   Contextual overrides that must beat utilities: hero ink,
+   workstation density, reduced-motion kill switch. No !important —
+   the layer order (after utilities) provides the precedence. */
+@layer eagle-context {
+  /* ink-navy hero descendants — utilities applied inside the hero
+     must not override the hero's ink */
+  .eagle-hero .eagle-label { color: rgba(255, 255, 255, 0.56); }
+  .eagle-hero .eagle-num, .eagle-hero .font-display { color: #fff; }
+  .eagle-hero .font-semibold { color: #fff; }
+  .eagle-hero .eagle-collapse { color: rgba(255, 255, 255, 0.56); }
+  .eagle-hero .eagle-collapse:hover { background: rgba(255, 255, 255, 0.1); }
+  .eagle-hero .eagle-panel { background: rgba(255, 255, 255, 0.055); box-shadow: none; }
+  .eagle-hero textarea { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
+  .eagle-hero textarea::placeholder { color: rgba(255, 255, 255, 0.42); }
+  .eagle-hero .eagle-chip { background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.9); }
+  .eagle-hero .eagle-btn-ghost { background: rgba(255, 255, 255, 0.09); color: #fff; }
+  .eagle-hero .text-muted { color: rgba(255, 255, 255, 0.62); }
+  .eagle-hero .text-slate-300 { color: rgba(255, 255, 255, 0.38); }
+  .eagle-hero select { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
+  .eagle-hero .eagle-row { background: rgba(255, 255, 255, 0.05); }
+
+  /* Workstation mode — dense pro surface over the same spec (UI-01) */
+  [data-mode='workstation'] .eagle-panel,
+  [data-mode='workstation'] .eagle-card { padding: 0.75rem; }
+  [data-mode='workstation'] .eagle-num { font-size: 2.1rem; line-height: 1.1; }
+  [data-mode='workstation'] .eagle-hero { padding: 0.9rem; }
+
+  /* Reduced motion — kill authored animation, beats components + utilities */
+  @media (prefers-reduced-motion: reduce) {
+    .eagle-stagger > *, .eagle-delta, .eagle-bar, .eagle-theater-chip, .eagle-theater-model { animation: none; }
+    .eagle-batchbar.eagle-busy::after { animation: none; }
+  }
+}
 

@@ -184,7 +184,7 @@ export const ModelAccessHub: React.FC<{
           <input id="hub-remember" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           remember on this device (encrypted)
         </label>
-        <button id="hub-connect" className="eagle-btn eagle-btn-primary mt-1.5 w-full !py-1.5" disabled={busy || !keyInput.trim()} onClick={() => void connect()}>
+        <button id="hub-connect" className="eagle-btn eagle-btn-primary mt-1.5 w-full py-1.5" disabled={busy || !keyInput.trim()} onClick={() => void connect()}>
           {busy ? 'Verifying…' : `Connect ${providerDef(addSlot).label} · ${providerDef(addSlot).plan}`}
         </button>
         {msg && <div className="mt-1.5 text-xs text-muted">{msg}</div>}
@@ -214,7 +214,7 @@ export const ModelAccessHub: React.FC<{
                     onClick={() => pinModel(settings.activeSlot, m)}
                   >
                     <span className="eagle-mono truncate text-ink-2" title={m}>{shortModel(m)}</span>
-                    {settings.mode === 'pinned' && settings.pinnedModel === m && <span className="eagle-chip bg-emerald-500/10 !text-emerald-600">pinned</span>}
+                    {settings.mode === 'pinned' && settings.pinnedModel === m && <span className="eagle-chip bg-emerald-500/10 text-emerald-600">pinned</span>}
                   </button>
                 ))}
                 {!filtered.length && <div className="text-xs text-muted">no models match</div>}
@@ -228,12 +228,12 @@ export const ModelAccessHub: React.FC<{
         <div className="eagle-label">Routing</div>
         <div className="mt-1.5 flex gap-2">
           <button
-            className={`eagle-chip ${settings.mode === 'auto' ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2'}`}
+            className={`eagle-chip ${settings.mode === 'auto' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2'}`}
             onClick={() => setMode('auto')}
             title="Deterministic lanes: model chosen per task type"
           >Auto routing</button>
           <button
-            className={`eagle-chip ${settings.mode === 'pinned' ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2'}`}
+            className={`eagle-chip ${settings.mode === 'pinned' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2'}`}
             onClick={() => setMode('pinned')}
             title="Pin the model from the catalog above"
           >Pin model</button>
