@@ -37,9 +37,27 @@ Tracks the implementation blueprint stages. Status is honest: items move to
       IDs + CI browser job (local preview) + live quality-report workflow —
       docs/QUALITY-LEDGER.md
 
+- [x] **UI rewrite foundations** (Dec 19 — commits bf3832d · 1dc6ee9 · 14b29e5):
+      self-enforcing cascade design system (layer order + dead-bang ban,
+      UI-ARCH-01..05), 114 dead leading-bang utilities converted to live
+      utilities, UI primitives vocabulary (PRIM-01..11), responsive shell
+      (copilot slide-over per mode, ⋯ header menu, dev chrome removed,
+      0px overflow at 390/768), dense bento packing + tile-fluid numerals +
+      focus stage — apps/web/DESIGN.md · docs/UI-CONTRACT.md
+
 ## 🔨 Stage 2 — Experience (in progress)
 - [x] Canvas density pass: 4 metrics/row @1440 + bento prominence
-- [ ] Responsive breakpoints 360/768/1024/1440 (mobile screenshot covered)
+- [x] Responsive breakpoints 360/768/1024/1440 — 0px horizontal overflow at
+      390 and 768 (measured); container-fluid numerals; copilot placement per
+      mode (liquid ≥1280 · workstation ≥1024 · focus hidden)
+- [ ] Perspective power-up: shared worker engine (many viewers), real pivot
+      config (row/value/agg currently computed but unapplied), datagrid past
+      row threshold, cross-filter selection, live `update()` on recompute,
+      edit-port write-back through the dispatcher, save/restore layouts
+- [ ] Eagle Intelligent UI: OpenUI-Lang renderer over committed snapshots
+      (2-day spike → go/no-go → packages/intelligent-ui, actions through the
+      ONE dispatcher)
+- [ ] Visual goldens (`test:visual`) + axe pass on all surfaces
 - [ ] Authoritative component registry (schema-derived validation)
 - [ ] Incremental workspace patches (typed ops + baseRevision)
 - [ ] Template gallery (6 P0 templates as declarative bundles)

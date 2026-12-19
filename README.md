@@ -78,13 +78,18 @@ slot / pinned model / deterministic fallback`.
 ## Status
 
 - 16 manifest capabilities + the 845-tool EagleKit JIT vocabulary (headless executes; ui-only fails honestly)
-- 21 workspace components · Liquid Glass design system · dynamic bento layouts
-- 136 unit tests + 77 browser E2E (CI vs preview — 71 + 6 llm-tier) · nightly live audit vs the deploy · CI green · sessions persist locally
+- 30 workspace components · warm-editorial design system
+  ([DESIGN.md](apps/web/DESIGN.md)) · dense bento layouts with tile-fluid
+  numerals · responsive shell — copilot slide-over per layout mode, 0px
+  horizontal overflow at 390/768 ([UI contract](docs/UI-CONTRACT.md))
+- 161 unit tests + 81 browser E2E (75 + 6 llm-tier, CI vs preview) · nightly live audit vs the deploy · CI green · sessions persist locally
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
 ## Docs
 
+[Product brief](apps/web/PRODUCT.md) · [Design system](apps/web/DESIGN.md) ·
+[UI contract](docs/UI-CONTRACT.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Capability Registry](docs/CAPABILITY-REGISTRY.md) ·
 [Context Fabric](docs/CONTEXT-FABRIC.md) · [DAG Execution](docs/DAG-EXECUTION.md) ·
 [Model Routing](docs/MODEL-ROUTING.md) · [Workspace Renderer](docs/WORKSPACE-RENDERER.md) ·

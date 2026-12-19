@@ -15,8 +15,9 @@ regress them. Motion rules live at the bottom (Layer 1 system).
 3. **Pastel tint families by function** (`.eagle-tint` + `--card-tint`):
    data=mint · money=peach · AI=lavender · verify=emerald · media=sky ·
    system=slate. Cards carry tint; never gray-on-gray.
-4. **Giant tabular numbers + micro-labels.** Metric values 36–48px
-   (`eagle-mono`, tracking-tight); labels 10px uppercase `eagle-label`.
+4. **Giant tabular numbers + micro-labels.** Metric values are fluid — they
+   scale with their TILE (cqw clamps on the card container), landing in the
+   20–56px band; labels 10px uppercase `eagle-label`; always `tabular-nums`.
 5. **Deltas inline, always colored, right of the value.** `eagle-delta`
    pops (eaglePop) on every change; never a bare number move.
 6. **Rings, bars, heatmaps are native vocabulary.** Trust rings sweep
@@ -47,7 +48,48 @@ regress them. Motion rules live at the bottom (Layer 1 system).
 ## Tokens (styles.css)
 
 `--tint-data/--tint-money/--tint-ai/--tint-verify/--tint-media/--tint-slate`
-+ `.eagle-tint` + `.eagle-row` primitives. Radius 22–24px on cards.
++ `.eagle-tint` + `.eagle-row` primitives. Radius 22–24px on cards. The full
+token set, cascade contract and primitive vocabulary live in
+[apps/web/DESIGN.md](../apps/web/DESIGN.md).
+
+## Cascade architecture + primitives (Dec 19 — shipped, UI rewrite Phase 1)
+
+The design system now enforces itself — violations fail the build
+(`src/styles.cascade.test.ts`, UI-ARCH-01..05):
+
+- **Layer order**: tokens (`:root` / `[data-theme='dark']`) → `@theme inline`
+  (token→utility bridge: `text-ink`, `bg-navy`, `text-accent`, … re-theme
+  automatically) → `@layer base` → `@layer components` → utilities →
+  `@layer eagle-context`. Components never beat utilities; **`eagle-context`
+  is the only layer allowed above utilities** (hero descendants, workstation
+  density, reduced-motion kill switch).
+- **No `!important`** outside the base reduced-motion rule. Tailwind v4's
+  important modifier is TRAILING (`text-xs!`); leading-bang classes generate
+  nothing and are banned by test.
+- **`dark:` utilities** follow `[data-theme='dark']` via `@custom-variant`.
+- **Primitives** (`src/ui/primitives.tsx`) are the approved chrome vocabulary:
+  Card · Chip · Badge · Button · Row · Stat · Ring · Bar · Slider · Table ·
+  SegmentedControl (PRIM-01..11). New UI composes these before writing CSS.
+- **The frozen DOM/test hooks** are listed in [UI-CONTRACT.md](UI-CONTRACT.md) —
+  a hook may only change in the same commit that updates its specs and that
+  document.
+
+## Responsive shell + canvas (Dec 19 — shipped, UI rewrite Phases 2–3)
+
+- **Copilot placement**: liquid docks the rail at ≥1280px and shows a
+  slide-over (backdrop + `✦ Copilot` FAB + in-panel close) below it;
+  **workstation docks at ≥1024px** (the dense pro surface keeps its rail
+  earlier — UI-01 asserts this at 1100px); focus hides it.
+- **Header**: single row at 390px — compact `＋` / `✦ AI` chips; Theme and
+  Kit Library move into the `⋯` menu below md; dev chrome
+  (`Connected · …`, build id) is gone.
+- **Bento packing**: `grid-flow-row-dense` on the liquid, workstation-main and
+  bottom grids backfills holes; spans 1–6 render half-width at sm (2-up
+  tablet bento), exact `md:col-span-N` from 768px up.
+- **Tile-fluid numerals**: the shared Card shell is a CSS container
+  (`@container`); metric/stattile values use `cqw` clamps — type scales with
+  the tile, never clipping (measured at 390 and 768: 0px horizontal
+  overflow, hero numeral fits inside its card).
 
 
 ## Workstation flow (Dec 17 — shipped)
