@@ -38,7 +38,16 @@ const basePath = process.env.KIT_BASE_PATH ?? '/eagleforge/jellykit/app';
 console.log(`[jellykit-app] building eaglekit (basePath ${basePath})…`);
 const build = spawnSync('pnpm', ['exec', 'next', 'build'], {
   cwd: kitRepo,
-  env: { ...process.env, KIT_BASE_PATH: basePath, NODE_ENV: 'production' },
+  env: {
+    ...process.env,
+    KIT_BASE_PATH: basePath,
+    NODE_ENV: 'production',
+    // Next's in-process typecheck OOMs on the default ~2GB heap: give the
+    // build 6GB (8GB box), preserving any caller-set NODE_OPTIONS.
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=6144']
+      .filter(Boolean)
+      .join(' '),
+  },
   stdio: 'inherit',
   shell: process.platform === 'win32',
 });
