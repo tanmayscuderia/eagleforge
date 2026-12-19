@@ -1,0 +1,62 @@
+# UI Contract — frozen hooks (Phase 0 freeze)
+
+**Source of truth:** `e2e/*.spec.mts` — 85 tests across 5 specs (agent 4 ·
+llm 6 · user-journeys 12 · workspace 25 · workstation 38).
+
+**Rule:** a hook listed here may only change in the same commit that updates
+the specs using it **and** this document. Anything NOT listed may change
+freely during the rewrite. Baselines: `apps/web/design-baseline/`.
+
+## 1. Identity hooks — ids, attributes, classes
+
+| Hook | Refs | Notes |
+|---|---|---|
+| `#file-input` | 36 | ingestion entry; keep id + file-input semantics |
+| `#model-hub`, `#hub-connect`, `#hub-provider`, `#hub-key` | 4–6 | Model Access hub wiring |
+| `[data-testid="copilot-thread"]` | 8 | copilot thread container |
+| `[data-testid="task-tree"]` | 5 | agent task tree |
+| `[data-testid="kit-library"]` | 2 | Kit Library panel |
+| `[data-testid="kittool-done"]` / `[data-testid="kittool-failed"]` | 3+7 | kittool honest outcomes |
+| `.eagle-batchbar` (+ its buttons) | 5 | batch actions bar |
+| `.eagle-delta` | 2 | metric delta chip vs previous snapshot |
+| `[data-selected="true"]` | 3 | selected card/segment |
+| `div[data-region="main"|"right"|"bottom"]` | 4 | Workstation regions |
+| `div[data-mode="liquid"|"focus"|"workstation"]` | 4 | layout modes |
+| `input[type=range]` (first) | 15 | pricing discount slider |
+| `main`, `aside`, `header`, `footer input`, `table tbody tr` | 1–2 | landmarks |
+| `svg[class*="rotate-90"]` | 1 | collapse affordance |
+| `img[alt="spectrogram heatmap"]` | 1 | media alt |
+
+## 2. Text anchors — exact strings
+
+- **Studio titles:** `Enterprise Pricing Studio` · `Analytics Studio` ·
+  `Document Studio`
+- **Buttons:** `Try sample data` · `Build workspace` · `Build` (exact) ·
+  `Export` · `Restore workspace` · `Lens` · `✦ AI · …` (regex) ·
+  `Apply 13.13% discount`
+- **Badges/states:** `VERIFIED` (exact) · `CONSTRAINT FAILED` · `⚠ FAIL` ·
+  `recomposed ✓` · `screen capture LIVE`
+- **Activity/event names:** `dataset.updated` · `model.plan.proposed` ·
+  `ui.action.invoked` · `tool.failed`
+- **Analytics strings:** `Grouped by` (exact) · `Breakdown` (exact) ·
+  `Average Minimum base pay by Role family` · `NYC` · `Discounted revenue`
+- **Copilot/task texts:** `query the margin table` · `inspect the snapshot`
+- **Home:** copy matching `/get a working app/i`
+
+## 3. Behaviors the specs assert
+
+1. Home shows the working-app promise + `Build workspace`.
+2. Sample build < 30 s → studio title → `VERIFIED` badge.
+3. Slider to `20` → `CONSTRAINT FAILED` + `⚠ FAIL` + `.eagle-delta`.
+4. Reload → Recent-sessions shelf → restore by studio name.
+5. CSV/XLSX → Analytics grouped strings; PDF → Document Studio; honest skip
+   for unsupported.
+6. Workstation: regions/modes switchable; collapse affordance present.
+7. Agent: `copilot-thread`, `task-tree`, kittool honest outcomes, event-name
+   texts appear in the activity stream.
+
+## 4. Change protocol
+
+Spec diff + implementation diff + this doc, one commit; `pnpm test:e2e`
+(E2E_LOCAL=1) green before push. Ledger IDs unchanged
+(`quality/test-catalog.json`).
