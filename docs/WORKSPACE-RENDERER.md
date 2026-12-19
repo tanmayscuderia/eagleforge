@@ -27,9 +27,19 @@ outcomes.
 
 Every data card renders through one shell (docs/UI-DYNAMIC-DESIGN.md):
 
-- **prominence**: `hero` (dark gradient, 4xl type — the headline number/chart),
-  `default`, `compact` (single-row chip). Set in the spec; the planner or the
-  user chooses the hierarchy.
+- **prominence**: `hero` (dark gradient, fluid headline type), `default`,
+  `compact` (single-row chip). Set in the spec; the planner or the user
+  chooses the hierarchy.
+- **container queries**: the shell is a CSS container (`@container`); metric
+  and stattile values use `cqw` clamps, so numerals scale with the TILE —
+  they never clip at any span or viewport (the 390px hero-numeral clip this
+  fixes is documented in `design-baseline/`).
+- **containment**: `min-w-0` + `overflow-hidden` on the shell; labels
+  truncate; content can never push the grid wider than the viewport
+  (0px horizontal overflow at 390/768, measured).
+- **responsive spans**: 12-col grid; spans 1–6 render half-width at sm
+  (2-up tablet bento), exact `md:col-span-N` from 768px up;
+  `grid-flow-row-dense` backfills holes — a 7+3+5 spec packs without gaps.
 - **collapse chevron**: hides the body, keeps the header — a manual override
   (progressive disclosure), session-scoped.
 - **tone**: state-tinted panels (rulecheck ok/danger) — never decorative color.
@@ -50,4 +60,7 @@ Every data card renders through one shell (docs/UI-DYNAMIC-DESIGN.md):
 
 Text uses token utilities (`text-ink`, `text-ink-2`, `text-muted`) over
 `[data-theme]` variable sets — the auto/dark/light theme cycle (header chip)
-keeps every surface readable. Hero cards force their own white-on-dark palette.
+keeps every surface readable. Hero cards force their own white-on-dark
+palette. The token→utility bridge is `@theme inline` in styles.css; `dark:`
+variants follow the attribute via `@custom-variant` — rules in
+[apps/web/DESIGN.md](../apps/web/DESIGN.md).

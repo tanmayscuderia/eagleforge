@@ -111,6 +111,9 @@ LIVE deployment and commits the ledger with `[skip ci]`.
 ## Docs to read before big changes
 
 `docs/AGENT-INTERFACE.md` (THE agent/tool contract — components, capabilities, ActionRequest, events) ·
+`apps/web/DESIGN.md` (the design system — cascade layers, tokens, primitives; read before ANY UI change) ·
+`docs/UI-CONTRACT.md` (frozen DOM/test hooks from the e2e specs — change protocol inside) ·
+`apps/web/PRODUCT.md` (the product contract) ·
 
 `docs/ARCHITECTURE.md` (snapshot protocol) · `docs/DAG-EXECUTION.md` ·
 `docs/QUALITY-LEDGER.md` (evidence system) · `docs/QUALITY-GATES.md` (what

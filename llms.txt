@@ -13,6 +13,8 @@ Every compose packet and copilot brief carries a DERIVED availability catalog (l
 
 ## Agent interface (read first)
 - [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): the canonical contract — component vocabulary, capability ids, ActionRequest/dispatcher, event stream, honesty rules.
+- [docs/UI-CONTRACT.md](docs/UI-CONTRACT.md): frozen DOM/test hooks from the browser specs — a hook changes only in the same commit as its specs.
+- [apps/web/DESIGN.md](apps/web/DESIGN.md): the design system — cascade layers, tokens, primitives; UI changes must obey it.
 
 ## Docs
 - [docs/AGENT-INTERFACE.md](docs/AGENT-INTERFACE.md): agent + tool-calling contract (components, capabilities, actions, events) — 12 copilot tools incl. list_capabilities (the closed id vocabulary), update_tasks (task tree: plan/backtrack/proceed), save_memory, inspect_run, query_data + list_tables (DuckDB)

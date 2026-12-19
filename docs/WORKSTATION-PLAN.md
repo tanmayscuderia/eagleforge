@@ -26,6 +26,13 @@ execution and state.**
 All three render the same workspace specification. State survives mode
 switches (acceptance UI-01/02).
 
+**Copilot placement (Dec 19 — shipped):** liquid docks the copilot rail at
+≥1280px (slide-over with backdrop + FAB below); workstation — the dense pro
+surface — docks it earlier, at ≥1024px (UI-01 asserts the rail at 1100px);
+focus hides it. The panel scrolls independently on small screens. Header and
+composer collapse responsively; dev chips (`Connected · …`, build id) are
+removed from chrome.
+
 ## Implementation lanes — where Rust, where not
 
 Rule: **proven existing WASM beats new Rust; Rust only for net-new
@@ -108,6 +115,21 @@ in the evaluation profile.
 The 28-ID matrix (UI-01…RELEASE-01) lands in quality/test-catalog.json as
 each test ships. Final release separates: real mic vs mocked speech, real
 provider calls vs fixtures, real workers vs simulated jobs.
+
+## Status — Dec 19 (UI rewrite)
+
+- **UI rewrite Phases 0–3 ✅** (commits 690aacc · bf3832d · 1dc6ee9 · 14b29e5):
+  product brief + frozen UI contract + baseline captures (Phase 0);
+  cascade-layer design system with `@theme inline` token→utility bridge, UI
+  primitives, self-enforcing tests, 114 dead leading-bang utilities converted
+  (Phase 1); responsive shell — copilot slide-over per mode, ⋯ header menu,
+  dev chrome removed, 0px overflow at 390 (Phase 2); dense bento packing,
+  container-fluid numerals, responsive span remap, focus stage (Phase 3).
+  Gates per phase: typecheck · 161 unit · build · 75+6 e2e · measured
+  screenshots. Next: Phase 4 (Perspective power-up), Phase 5 (Eagle
+  Intelligent UI spike → go/no-go), Phase 6 (panels, axe, visual goldens,
+  deploy). See [docs/UI-CONTRACT.md](UI-CONTRACT.md) and
+  [apps/web/DESIGN.md](../apps/web/DESIGN.md).
 
 ## Status — Dec 17 evening (all phases executed)
 
