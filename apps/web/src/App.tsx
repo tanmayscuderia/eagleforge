@@ -1730,7 +1730,7 @@ export default function App() {
 
       <header className="eagle-shell-pill mx-auto mb-4 mt-4 flex w-[min(72rem,calc(100%-1.5rem))] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <span className="flex items-center gap-2 truncate text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
+          <span className="flex shrink-0 items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
             <IconBrand size={20} /> <span className="max-sm:hidden sm:inline">EagleForge</span>
           </span>
           <span className="eagle-chip bg-[var(--chip)] text-ink-2 max-sm:hidden">Fireworks buildathon</span>
