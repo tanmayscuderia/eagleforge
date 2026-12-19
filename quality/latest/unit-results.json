@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+  "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
   "suites": [
     {
       "file": "apps/web/src/componentDocs.test.ts",
@@ -15,7 +15,7 @@
     {
       "file": "apps/web/src/jellykitHosts.test.ts",
       "status": "passed",
-      "tests": 3
+      "tests": 5
     },
     {
       "file": "apps/web/src/jobMachine.test.ts",
@@ -23,19 +23,19 @@
       "tests": 5
     },
     {
-      "file": "apps/web/src/state/kernel.test.ts",
+      "file": "apps/web/src/styles.cascade.test.ts",
       "status": "passed",
-      "tests": 13
+      "tests": 5
     },
     {
       "file": "apps/web/src/lib/actionSpace.test.ts",
       "status": "passed",
-      "tests": 9
+      "tests": 10
     },
     {
       "file": "apps/web/src/lib/agentLoop.test.ts",
       "status": "passed",
-      "tests": 6
+      "tests": 7
     },
     {
       "file": "apps/web/src/lib/agentMemory.test.ts",
@@ -86,6 +86,26 @@
       "file": "apps/web/src/lib/sqlPolicy.test.ts",
       "status": "passed",
       "tests": 6
+    },
+    {
+      "file": "apps/web/src/state/kernel.test.ts",
+      "status": "passed",
+      "tests": 13
+    },
+    {
+      "file": "apps/web/src/workspace/renderer.psp.test.ts",
+      "status": "passed",
+      "tests": 9
+    },
+    {
+      "file": "apps/web/src/ui/primitives.test.tsx",
+      "status": "passed",
+      "tests": 11
+    },
+    {
+      "file": "apps/web/src/lib/jellykit/embedCapability.test.ts",
+      "status": "passed",
+      "tests": 5
     }
   ],
   "records": [
@@ -99,9 +119,9 @@
       "actual": {
         "file": "apps/web/src/componentDocs.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.4331669999999974,
+      "durationMs": 1.294916999999998,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -119,9 +139,9 @@
       "actual": {
         "file": "apps/web/src/componentDocs.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.005209000000008,
+      "durationMs": 2.610791999999975,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -139,9 +159,9 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.5900839999999903,
+      "durationMs": 4.959000000000003,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -159,9 +179,9 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8420410000000231,
+      "durationMs": 0.7165829999999573,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -179,9 +199,9 @@
       "actual": {
         "file": "apps/web/src/events.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 4.261374999999987,
+      "durationMs": 3.124666999999988,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -199,9 +219,9 @@
       "actual": {
         "file": "apps/web/src/jellykitHosts.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 5.337333000000001,
+      "durationMs": 6.897874999999999,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -219,9 +239,9 @@
       "actual": {
         "file": "apps/web/src/jellykitHosts.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.6593750000000114,
+      "durationMs": 4.113249999999994,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -239,9 +259,49 @@
       "actual": {
         "file": "apps/web/src/jellykitHosts.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 4.312000000000012,
+      "durationMs": 5.292833999999971,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3FCE49E2",
+      "category": "unit",
+      "title": "jellykit JIT build artifacts JIT-01: host index entries speak only known contracts and io shapes",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/jellykitHosts.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 1.2107919999999694,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-23656669",
+      "category": "unit",
+      "title": "jellykit JIT build artifacts JIT-01: classified headless tools in the catalog carry an io shape",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/jellykitHosts.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 4.355707999999993,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -259,9 +319,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.2111670000000174,
+      "durationMs": 6.363790999999992,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -279,9 +339,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.21658300000001418,
+      "durationMs": 0.1599170000000072,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -299,9 +359,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.16354200000000674,
+      "durationMs": 0.09070900000000393,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -319,9 +379,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.1214999999999975,
+      "durationMs": 0.1063750000000141,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -339,9 +399,9 @@
       "actual": {
         "file": "apps/web/src/jobMachine.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.09600000000000364,
+      "durationMs": 0.07458300000001827,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -350,18 +410,18 @@
       "completedAt": null
     },
     {
-      "testId": "UNIT-DB46ACE4",
+      "testId": "UNIT-C62EFC32",
       "category": "unit",
-      "title": "commitSnapshot CAS guards commits when guard matches current inputVersion",
+      "title": "cascade contract (UI-ARCH) UI-ARCH-01: every .eagle-* rule lives inside @layer components or @layer eagle-context",
       "priority": "P1",
       "status": "passed",
       "expected": null,
       "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
+        "file": "apps/web/src/styles.cascade.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8010419999999954,
+      "durationMs": 1.7695420000000013,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -370,18 +430,18 @@
       "completedAt": null
     },
     {
-      "testId": "UNIT-26C00405",
+      "testId": "UNIT-30C43940",
       "category": "unit",
-      "title": "commitSnapshot CAS guards REJECTS a stale run whose inputVersion is behind (audit race)",
+      "title": "cascade contract (UI-ARCH) UI-ARCH-02: eagle-context is the only layer allowed above utilities",
       "priority": "P1",
       "status": "passed",
       "expected": null,
       "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
+        "file": "apps/web/src/styles.cascade.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.36529200000001083,
+      "durationMs": 1.2370829999999842,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -390,18 +450,18 @@
       "completedAt": null
     },
     {
-      "testId": "UNIT-E3116A4F",
+      "testId": "UNIT-33CC1868",
       "category": "unit",
-      "title": "commitSnapshot CAS guards markRunning cannot overwrite a different run’s snapshot",
+      "title": "cascade contract (UI-ARCH) UI-ARCH-03: @theme inline maps only vars that exist in the token blocks",
       "priority": "P1",
       "status": "passed",
       "expected": null,
       "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
+        "file": "apps/web/src/styles.cascade.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.3594589999999869,
+      "durationMs": 0.5954590000000053,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -410,18 +470,18 @@
       "completedAt": null
     },
     {
-      "testId": "UNIT-2C01BB2B",
+      "testId": "UNIT-91A5F088",
       "category": "unit",
-      "title": "dispatch wiring dispatch routes to the registered dispatcher",
+      "title": "cascade contract (UI-ARCH) UI-ARCH-04: no hand-rolled duplicates of generated utilities",
       "priority": "P1",
       "status": "passed",
       "expected": null,
       "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
+        "file": "apps/web/src/styles.cascade.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.15233299999999872,
+      "durationMs": 0.49508300000002237,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -430,178 +490,18 @@
       "completedAt": null
     },
     {
-      "testId": "UNIT-78636E41",
+      "testId": "UNIT-B5A78D93",
       "category": "unit",
-      "title": "dispatch wiring dispatch without dispatcher does not throw",
+      "title": "cascade contract (UI-ARCH) UI-ARCH-05: no dead leading-bang Tailwind classes anywhere in src",
       "priority": "P1",
       "status": "passed",
       "expected": null,
       "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
+        "file": "apps/web/src/styles.cascade.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.674709000000007,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-C4A1A117",
-      "category": "unit",
-      "title": "dispatch wiring input.update bumps inputVersion (stale-commit protection)",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.1472500000000423,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-4E73910B",
-      "category": "unit",
-      "title": "verification badge matrix (audit P0 table) completed + passed → VERIFIED",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.0987079999999878,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-031AE3F4",
-      "category": "unit",
-      "title": "verification badge matrix (audit P0 table) completed + failed → CONSTRAINT FAILED",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.04366599999997334,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-76A73B11",
-      "category": "unit",
-      "title": "verification badge matrix (audit P0 table) completed + unknown → UNVERIFIED",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.04191699999995535,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-72A1F8C0",
-      "category": "unit",
-      "title": "verification badge matrix (audit P0 table) completed + n/a → EXECUTED",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.04683399999998983,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-469B2DDD",
-      "category": "unit",
-      "title": "verification badge matrix (audit P0 table) running → COMPUTING",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.033749999999997726,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-7488BE37",
-      "category": "unit",
-      "title": "verification badge matrix (audit P0 table) failed → EXECUTION FAILED",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.041416999999967175,
-      "modelCalls": 0,
-      "screenshotRefs": [],
-      "executionReceiptRefs": [],
-      "errors": [],
-      "startedAt": null,
-      "completedAt": null
-    },
-    {
-      "testId": "UNIT-3DC4E91F",
-      "category": "unit",
-      "title": "workspace isolation: two workspaces never share outputs",
-      "priority": "P1",
-      "status": "passed",
-      "expected": null,
-      "actual": {
-        "file": "apps/web/src/state/kernel.test.ts"
-      },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
-      "environment": "node",
-      "durationMs": 0.16424999999998136,
+      "durationMs": 10.582583,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -619,9 +519,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 5.587916999999948,
+      "durationMs": 3.914957999999956,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -639,9 +539,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.6823749999999791,
+      "durationMs": 1.02312500000005,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -659,9 +559,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.35141699999996945,
+      "durationMs": 0.40849999999988995,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -679,9 +579,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.925457999999935,
+      "durationMs": 3.124125000000049,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -699,9 +599,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 13.04308299999991,
+      "durationMs": 7.40991699999995,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -719,9 +619,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.8382910000000265,
+      "durationMs": 2.4403330000000096,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -739,9 +639,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.5887920000000122,
+      "durationMs": 0.29520899999999983,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -759,9 +659,9 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.9002919999999222,
+      "durationMs": 0.5536250000000109,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -779,9 +679,29 @@
       "actual": {
         "file": "apps/web/src/lib/actionSpace.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8754999999999882,
+      "durationMs": 0.21024999999997362,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-43B19238",
+      "category": "unit",
+      "title": "ACTION-SPACE: the agent reads only registry truth KIT-EMB-01: kit-embed-tagged tools are never advertised as plan-callable — only the embed bridge is",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/actionSpace.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.34054200000002766,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -799,9 +719,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentLoop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.1516249999999957,
+      "durationMs": 1.1958329999999933,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -819,9 +739,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentLoop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.1136669999999924,
+      "durationMs": 1.2657500000000255,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -839,9 +759,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentLoop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.8289159999999924,
+      "durationMs": 2.970708000000002,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -859,9 +779,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentLoop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.24549999999999272,
+      "durationMs": 0.32408299999997325,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -879,9 +799,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentLoop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.33254199999998946,
+      "durationMs": 0.7108330000000365,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -899,9 +819,29 @@
       "actual": {
         "file": "apps/web/src/lib/agentLoop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.1307079999999985,
+      "durationMs": 0.17654199999998355,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F02571ED",
+      "category": "unit",
+      "title": "AGENT-UNIT: agent loop v2 AGENT-UNIT-031: dispatch_action advertises the DERIVED component vocabulary — every contracts type named, stale hand-list names absent, kittool road stated",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/agentLoop.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.5368750000000091,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -919,9 +859,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.5679159999999683,
+      "durationMs": 1.3789999999999907,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -939,9 +879,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.6448750000000132,
+      "durationMs": 0.5572920000000181,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -959,9 +899,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.2877500000000168,
+      "durationMs": 0.12787499999998886,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -979,9 +919,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.629415999999992,
+      "durationMs": 0.2837910000000079,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -999,9 +939,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.6612910000000056,
+      "durationMs": 0.8464580000000126,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1019,9 +959,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.0195830000000115,
+      "durationMs": 0.41250000000002274,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1039,9 +979,9 @@
       "actual": {
         "file": "apps/web/src/lib/agentMemory.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.7292080000000283,
+      "durationMs": 0.40254099999998516,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1059,9 +999,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.674959000000001,
+      "durationMs": 3.007624999999962,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1079,9 +1019,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.4840419999999881,
+      "durationMs": 1.1904590000000326,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1099,9 +1039,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.778209000000004,
+      "durationMs": 3.589790999999991,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1119,9 +1059,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.7071249999999623,
+      "durationMs": 1.1151669999999285,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1139,9 +1079,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.9586250000000405,
+      "durationMs": 1.7330420000000686,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1159,9 +1099,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 38.45570900000001,
+      "durationMs": 53.684541999999965,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1179,9 +1119,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.3452090000000112,
+      "durationMs": 0.42541700000003857,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1199,9 +1139,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.10083300000002282,
+      "durationMs": 0.09316599999999653,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1219,9 +1159,9 @@
       "actual": {
         "file": "apps/web/src/lib/analytics.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.24675000000002,
+      "durationMs": 1.6223750000000337,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1239,9 +1179,9 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.353041999999988,
+      "durationMs": 4.537708000000009,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1259,9 +1199,9 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.5267499999999927,
+      "durationMs": 0.21087499999998727,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1279,9 +1219,9 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.31800000000001205,
+      "durationMs": 0.3046669999999949,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1299,9 +1239,9 @@
       "actual": {
         "file": "apps/web/src/lib/classifyDrop.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.2179999999999893,
+      "durationMs": 0.3341670000000363,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1319,9 +1259,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.5775409999999965,
+      "durationMs": 2.6846249999999827,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1339,9 +1279,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.47979099999997743,
+      "durationMs": 0.9792079999999714,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1359,9 +1299,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.0108749999999986,
+      "durationMs": 0.9092499999999291,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1379,9 +1319,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.4107089999999971,
+      "durationMs": 0.7534579999999096,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1399,9 +1339,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 9.369709,
+      "durationMs": 7.962292000000048,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1419,9 +1359,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 6.412582999999984,
+      "durationMs": 6.630334000000062,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1439,9 +1379,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 24.642583000000002,
+      "durationMs": 25.263374999999996,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1459,9 +1399,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 30.41358299999996,
+      "durationMs": 30.25483399999996,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1479,9 +1419,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 49.878458999999964,
+      "durationMs": 33.47912500000007,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1499,9 +1439,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 10.264957999999979,
+      "durationMs": 4.123874999999998,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1519,9 +1459,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 955.354208,
+      "durationMs": 847.380291,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1539,9 +1479,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 23.33616600000005,
+      "durationMs": 24.44341600000007,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1559,9 +1499,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.5819159999998647,
+      "durationMs": 1.8844160000001011,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1579,9 +1519,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.32908400000019356,
+      "durationMs": 0.3912920000000213,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1599,9 +1539,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.590458000000126,
+      "durationMs": 0.6732500000000528,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1619,9 +1559,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.28979099999992286,
+      "durationMs": 0.33583299999986593,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1639,9 +1579,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.5569169999998849,
+      "durationMs": 1.8043330000000424,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1659,9 +1599,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.0255409999999756,
+      "durationMs": 1.2205410000001393,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1679,9 +1619,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.08954199999993762,
+      "durationMs": 0.091083000000026,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1699,9 +1639,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.1007919999999558,
+      "durationMs": 0.11608400000000074,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1719,9 +1659,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.05995800000005147,
+      "durationMs": 0.06408299999998235,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1739,9 +1679,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.0314999999998236,
+      "durationMs": 1.6417500000000018,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1759,9 +1699,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.2281669999999849,
+      "durationMs": 0.3037080000001424,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1779,9 +1719,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.10141599999997197,
+      "durationMs": 0.15458400000011352,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1799,9 +1739,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.07675000000017462,
+      "durationMs": 0.08674999999993815,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1819,9 +1759,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.06208300000002964,
+      "durationMs": 0.0707079999999678,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1839,9 +1779,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.6007499999998345,
+      "durationMs": 1.3826249999999618,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1859,9 +1799,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8559579999999869,
+      "durationMs": 1.887124999999969,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1879,9 +1819,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.644916999999964,
+      "durationMs": 5.321208000000013,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1899,9 +1839,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.5618330000000356,
+      "durationMs": 1.5421670000000063,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1919,9 +1859,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8073329999999714,
+      "durationMs": 1.9438329999999837,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1939,9 +1879,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8261669999999981,
+      "durationMs": 1.4782500000000027,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1959,9 +1899,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.1138339999999971,
+      "durationMs": 0.14108300000003737,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1979,9 +1919,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 17.322707999999977,
+      "durationMs": 21.920667000000037,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -1999,9 +1939,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 44.23816700000003,
+      "durationMs": 44.230958000000044,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2019,9 +1959,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 38.677666999999985,
+      "durationMs": 51.258790999999974,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2039,9 +1979,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 4.628582999999992,
+      "durationMs": 2.3307499999999663,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2059,9 +1999,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.4030840000000353,
+      "durationMs": 5.926417000000015,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2079,9 +2019,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.5732920000000377,
+      "durationMs": 3.076000000000022,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2099,9 +2039,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.5901250000000005,
+      "durationMs": 0.508792000000085,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2119,9 +2059,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.27316600000000335,
+      "durationMs": 0.3806249999998954,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2139,9 +2079,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.622916000000032,
+      "durationMs": 0.3759579999999687,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2159,9 +2099,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.6587089999999876,
+      "durationMs": 1.1145409999999174,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2179,9 +2119,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.41616700000002993,
+      "durationMs": 0.6835419999999885,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2199,9 +2139,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 3.026875000000018,
+      "durationMs": 15.339124999999967,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2219,9 +2159,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.7843750000000114,
+      "durationMs": 2.307124999999928,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2239,9 +2179,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.3476249999999936,
+      "durationMs": 3.7396669999999403,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2259,9 +2199,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.14595800000000736,
+      "durationMs": 0.15666599999997288,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2279,9 +2219,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.0663340000000403,
+      "durationMs": 0.0701249999999618,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2299,9 +2239,9 @@
       "actual": {
         "file": "apps/web/src/lib/formats.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 26.05641700000001,
+      "durationMs": 39.241750000000025,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2319,9 +2259,9 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.0042079999999771,
+      "durationMs": 2.5388750000000186,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2339,9 +2279,9 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.07254100000000108,
+      "durationMs": 0.1830410000000029,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2359,9 +2299,9 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.22541700000002152,
+      "durationMs": 0.9834590000000389,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2379,9 +2319,9 @@
       "actual": {
         "file": "apps/web/src/lib/packet.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.17429100000001085,
+      "durationMs": 0.11200000000002319,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2399,9 +2339,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 7.181250000000034,
+      "durationMs": 5.260083000000009,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2419,9 +2359,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.4067499999999882,
+      "durationMs": 1.1595829999999978,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2439,9 +2379,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.3116250000000491,
+      "durationMs": 0.8445419999999899,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2459,9 +2399,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.7141250000000241,
+      "durationMs": 0.7367079999999646,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2479,9 +2419,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.384834000000012,
+      "durationMs": 0.9909999999999854,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2499,9 +2439,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.16616600000003245,
+      "durationMs": 0.3713339999999903,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2519,9 +2459,9 @@
       "actual": {
         "file": "apps/web/src/lib/pricing.golden.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.19283300000000736,
+      "durationMs": 0.6026669999999967,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2539,9 +2479,9 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.8710000000000093,
+      "durationMs": 0.6367090000000246,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2559,9 +2499,9 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.728416999999979,
+      "durationMs": 0.35650000000001114,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2579,9 +2519,9 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.1319170000000156,
+      "durationMs": 0.12770799999998417,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2599,9 +2539,9 @@
       "actual": {
         "file": "apps/web/src/lib/router.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.04774999999997931,
+      "durationMs": 0.046999999999997044,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2619,9 +2559,9 @@
       "actual": {
         "file": "apps/web/src/lib/routerWire.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.078333999999984,
+      "durationMs": 1.4971669999999904,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2639,9 +2579,9 @@
       "actual": {
         "file": "apps/web/src/lib/routerWire.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 3.2021250000000236,
+      "durationMs": 4.165374999999983,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2659,9 +2599,9 @@
       "actual": {
         "file": "apps/web/src/lib/routerWire.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.553957999999966,
+      "durationMs": 0.7146250000000123,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2679,9 +2619,9 @@
       "actual": {
         "file": "apps/web/src/lib/routerWire.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.29645800000002964,
+      "durationMs": 0.29579200000000583,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2699,9 +2639,9 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.833500000000015,
+      "durationMs": 4.293207999999993,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2719,9 +2659,9 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.3224170000000015,
+      "durationMs": 0.8125,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2739,9 +2679,9 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 1.239500000000021,
+      "durationMs": 0.19375000000002274,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2759,9 +2699,9 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 2.5778339999999957,
+      "durationMs": 0.8706669999999974,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2779,9 +2719,9 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.23425000000000296,
+      "durationMs": 0.9002499999999998,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],
@@ -2799,9 +2739,769 @@
       "actual": {
         "file": "apps/web/src/lib/sqlPolicy.test.ts"
       },
-      "commitSha": "6419605ba00298f5130329a06fb161f511fe0743",
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
       "environment": "node",
-      "durationMs": 0.19695899999999256,
+      "durationMs": 0.23183299999999463,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-DB46ACE4",
+      "category": "unit",
+      "title": "commitSnapshot CAS guards commits when guard matches current inputVersion",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.7850410000000352,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-26C00405",
+      "category": "unit",
+      "title": "commitSnapshot CAS guards REJECTS a stale run whose inputVersion is behind (audit race)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.40579200000001947,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-E3116A4F",
+      "category": "unit",
+      "title": "commitSnapshot CAS guards markRunning cannot overwrite a different run’s snapshot",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.367416999999989,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-2C01BB2B",
+      "category": "unit",
+      "title": "dispatch wiring dispatch routes to the registered dispatcher",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.4673750000000041,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-78636E41",
+      "category": "unit",
+      "title": "dispatch wiring dispatch without dispatcher does not throw",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 1.2814579999999864,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-C4A1A117",
+      "category": "unit",
+      "title": "dispatch wiring input.update bumps inputVersion (stale-commit protection)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.13525000000004184,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-4E73910B",
+      "category": "unit",
+      "title": "verification badge matrix (audit P0 table) completed + passed → VERIFIED",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.16108400000001666,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-031AE3F4",
+      "category": "unit",
+      "title": "verification badge matrix (audit P0 table) completed + failed → CONSTRAINT FAILED",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.044792000000029475,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-76A73B11",
+      "category": "unit",
+      "title": "verification badge matrix (audit P0 table) completed + unknown → UNVERIFIED",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.10462499999999864,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-72A1F8C0",
+      "category": "unit",
+      "title": "verification badge matrix (audit P0 table) completed + n/a → EXECUTED",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.05541699999997718,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-469B2DDD",
+      "category": "unit",
+      "title": "verification badge matrix (audit P0 table) running → COMPUTING",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.18495799999999463,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-7488BE37",
+      "category": "unit",
+      "title": "verification badge matrix (audit P0 table) failed → EXECUTION FAILED",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.0669589999999971,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3DC4E91F",
+      "category": "unit",
+      "title": "workspace isolation: two workspaces never share outputs",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/state/kernel.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.2207920000000172,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-A8D994B3",
+      "category": "unit",
+      "title": "PIVOT-UNIT-001: buildPivotConfig applies row + value + agg in the Perspective 5.9 vocabulary when the columns exist",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 1.3570830000000171,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-73C0E7BD",
+      "category": "unit",
+      "title": "PIVOT-UNIT-001: buildPivotConfig drops pivot dimensions that do not exist in the bound data (no invented columns)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.29624999999998636,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-7965BC60",
+      "category": "unit",
+      "title": "PIVOT-UNIT-001: buildPivotConfig supports row-only and value-only configurations",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.15462499999998158,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3A76DD2F",
+      "category": "unit",
+      "title": "PIVOT-UNIT-001: buildPivotConfig produces nothing without data (rows arrive when the node completes)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.06366600000001199,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-3888583C",
+      "category": "unit",
+      "title": "PIVOT-UNIT-002: pivotClickKey (cross-filter selection mapping) prefers the pivot-dimension column (unpivoted datagrid clicks)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.12870800000001736,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-565025EA",
+      "category": "unit",
+      "title": "PIVOT-UNIT-002: pivotClickKey (cross-filter selection mapping) uses the deepest __ROW_PATH__ entry for pivoted chart clicks",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.05895799999998985,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-AC21927E",
+      "category": "unit",
+      "title": "PIVOT-UNIT-002: pivotClickKey (cross-filter selection mapping) falls back to a single-entry __ROW_PATH__ when the dimension column is absent",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.04829100000000608,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-549CD2AE",
+      "category": "unit",
+      "title": "PIVOT-UNIT-002: pivotClickKey (cross-filter selection mapping) skips null/undefined values and never returns __ROW_PATH__ itself",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.06304099999999835,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-FBADA10B",
+      "category": "unit",
+      "title": "PIVOT-UNIT-002: pivotClickKey (cross-filter selection mapping) tolerates a missing detail entirely (best-effort selection)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/workspace/renderer.psp.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.04820800000001668,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-57FEC98D",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-01: Card renders the bento tile; tint sets --card-tint",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 8.737707999999998,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-20D51BA2",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-02: Badge tones carry fixed semantic colors",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 1.3775420000000054,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-DB5ECFB6",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-03: Button variant/size vocabulary; type defaults to button",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.3935000000000173,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-80E21E98",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-04: SegmentedControl is a radiogroup; active option is accent+white",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.5291670000000295,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-B47EB94D",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-05: Slider exposes aria-label and a live --fill percentage",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.2966250000000059,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-C8DE775A",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-06: Ring clamps to 0–100 and reflects the value",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.6838750000000005,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-95E79F00",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-07: Bar renders label, display value, and width percentage",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.23145800000003192,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-1DA6FF16",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-08: Row keeps icon decorative and value mono",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.18783400000000938,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-20F06E91",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-09: Stat renders label, numeral, and honest delta direction",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.2599169999999731,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-F51D4EAF",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-10: Table renders headers, aligned numeric cells, and rows",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.38716700000003357,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-44FD7957",
+      "category": "unit",
+      "title": "UI primitives (PRIM) PRIM-11: Chip is the neutral pill",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/ui/primitives.test.tsx"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.12008300000002237,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-D433B6A1",
+      "category": "unit",
+      "title": "jellykit embed capability KIT-EMB-01: refuses ids that are not in the allowlist (E_KIT_UNKNOWN)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/jellykit/embedCapability.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 5.592084,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-4D9B6982",
+      "category": "unit",
+      "title": "jellykit embed capability KIT-EMB-01: refuses an id that resolves to a manifest naming a different tool (E_KIT_UNKNOWN)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/jellykit/embedCapability.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.3901250000000118,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-CEA6B2FF",
+      "category": "unit",
+      "title": "jellykit embed capability KIT-EMB-01: refuses allowlisted tools whose manifest carries no kitEmbed page (E_KIT_UNKNOWN)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/jellykit/embedCapability.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.3468330000000037,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-35129FAF",
+      "category": "unit",
+      "title": "jellykit embed capability KIT-EMB-01: an allowlisted id still fails honestly when the kit app export is absent (E_KIT_ABSENT)",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/jellykit/embedCapability.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 1.4080830000000049,
+      "modelCalls": 0,
+      "screenshotRefs": [],
+      "executionReceiptRefs": [],
+      "errors": [],
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "testId": "UNIT-5EF8D5EA",
+      "category": "unit",
+      "title": "jellykit embed capability KIT-EMB-01: availability is cached — a second run does not re-probe",
+      "priority": "P1",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "file": "apps/web/src/lib/jellykit/embedCapability.test.ts"
+      },
+      "commitSha": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+      "environment": "node",
+      "durationMs": 0.2669999999999959,
       "modelCalls": 0,
       "screenshotRefs": [],
       "executionReceiptRefs": [],

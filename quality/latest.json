@@ -1,14 +1,14 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "6419605ba00298f5130329a06fb161f511fe0743",
-  "deploymentCommit": "6419605ba00298f5130329a06fb161f511fe0743",
+  "testedCommit": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
+  "deploymentCommit": "e92eaaa725125a0bea37e481349cffebfa38dd7a",
   "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-18T17:47:59.044Z",
+  "generatedAt": "2026-12-19T13:08:52.313Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "suites": {
     "unit": {
-      "passed": 136,
+      "passed": 170,
       "failed": 0,
       "skipped": 0
     },
@@ -18,7 +18,7 @@
       "skipped": 0
     },
     "browser": {
-      "passed": 71,
+      "passed": 75,
       "failed": 0,
       "skipped": 6
     },
