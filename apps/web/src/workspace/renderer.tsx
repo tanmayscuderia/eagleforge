@@ -109,9 +109,9 @@ const Card: React.FC<{
   const toneCls = tone === 'ok' ? 'border-emerald-500/40 bg-emerald-500/[0.05]' : tone === 'warn' ? 'border-amber-500/40 bg-amber-500/[0.05]' : tone === 'danger' ? 'border-red-500/40 bg-red-500/[0.05]' : '';
   const cls = hero ? 'eagle-hero' : `eagle-panel eagle-tint ${toneCls}${compact ? ' eagle-compact' : ''}`;
   return (
-    <div className={`${cls} p-4`} style={{ '--card-tint': TINT_BY_TYPE[comp?.type ?? 'text'] } as React.CSSProperties}>
+    <div className={`${cls} @container min-w-0 overflow-hidden p-3 sm:p-4`} style={{ '--card-tint': TINT_BY_TYPE[comp?.type ?? 'text'] } as React.CSSProperties}>
       <div className="flex items-center justify-between gap-2">
-        <div className="eagle-label">{label}</div>
+        <div className="eagle-label min-w-0 truncate">{label}</div>
         <div className="flex items-center gap-1">
           {actions}
           <button
@@ -200,7 +200,7 @@ const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Metric')} prominence={comp.props.prominence as string}>
       <div className="flex items-baseline justify-between gap-2">
-        <div className={`eagle-mono font-semibold tracking-tight text-ink ${hero ? 'text-5xl' : 'text-3xl'}`}>{formatValue(value, comp.props.format as string)}</div>
+        <div className={`eagle-mono font-semibold tabular-nums tracking-tight text-ink ${hero ? 'text-[clamp(1.75rem,13cqw,3rem)]' : 'text-[clamp(1.25rem,13cqw,1.875rem)]'}`}>{formatValue(value, comp.props.format as string)}</div>
         {d && (
           <span key={`${d.dir}${d.amount}`} className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
             {d.dir === 'up' ? '↑' : '↓'} {formatValue(Math.round(d.amount * 100) / 100, comp.props.format as string)}
@@ -642,7 +642,7 @@ const StatTile: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const path = pts.map((v, i) => `${(i / Math.max(pts.length - 1, 1)) * 100},${34 - ((v - min) / Math.max(max - min, 1e-9)) * 30}`).join(' ');
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Metric')} prominence={comp.props.prominence as string}>
-      <div className="eagle-num text-ink" style={{ fontSize: 56, lineHeight: 1.04 }}>{formatValue(value, comp.props.format as string)}</div>
+      <div className="eagle-num min-w-0 text-ink text-[clamp(2rem,16cqw,3.5rem)] leading-[1.04]">{formatValue(value, comp.props.format as string)}</div>
       <div className="mt-2 flex items-center justify-between gap-3">
         {d && (
           <span key={`${d.dir}${d.amount}`} className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
@@ -1081,15 +1081,16 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
 export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext; mode?: 'liquid' | 'workstation' | 'focus' }> = ({ spec, ctx, mode = 'liquid' }) => {
   const [focusId, setFocusId] = React.useState<string | null>(null);
   const SPAN_CLASS: Record<number, string> = {
-    1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4',
-    5: 'md:col-span-5', 6: 'md:col-span-6', 7: 'md:col-span-7', 8: 'md:col-span-8',
-    9: 'md:col-span-9', 10: 'md:col-span-10', 11: 'md:col-span-11', 12: 'md:col-span-12',
+    1: 'sm:col-span-6 md:col-span-1', 2: 'sm:col-span-6 md:col-span-2', 3: 'sm:col-span-6 md:col-span-3',
+    4: 'sm:col-span-6 md:col-span-4', 5: 'sm:col-span-6 md:col-span-5', 6: 'sm:col-span-6 md:col-span-6',
+    7: 'sm:col-span-12 md:col-span-7', 8: 'sm:col-span-12 md:col-span-8',
+    9: 'sm:col-span-12 md:col-span-9', 10: 'sm:col-span-12 md:col-span-10', 11: 'sm:col-span-12 md:col-span-11', 12: 'md:col-span-12',
   };
   const labelOf = (comp: WorkspaceComponent) => String((comp.props as Record<string, unknown>).label ?? comp.id);
   const renderComp = (comp: WorkspaceComponent, spanClass?: string) => {
     const Cmp = REGISTRY[comp.type];
     return (
-      <div key={comp.id} className={spanClass ?? ''}>
+      <div key={comp.id} className={`${spanClass ?? ''} min-w-0`}>
         {Cmp ? <Cmp comp={comp} ctx={ctx} /> : <div className="eagle-panel p-4 text-xs text-muted">unknown component: {comp.type}</div>}
         {comp.buttons?.length ? (
           <div className="mt-1 flex flex-wrap gap-1">
@@ -1140,17 +1141,17 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     return (
       <div data-mode={mode}>
         {header}
-        <div className="flex items-start gap-2">
-          {left.length > 0 && <div data-region="left" className="w-56 shrink-0 space-y-2">{left.map((c) => renderComp(c))}</div>}
+        <div className="flex items-start gap-3">
+          {left.length > 0 && <div data-region="left" className="w-56 shrink-0 space-y-3">{left.map((c) => renderComp(c))}</div>}
           <div data-region="main" className="min-w-0 flex-1">
-            <div className="eagle-stagger grid grid-cols-12 gap-2">
+            <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3">
               {main.map((comp) => renderComp(comp, gridCls(comp)))}
             </div>
           </div>
-          {right.length > 0 && <div data-region="right" className="w-72 shrink-0 space-y-2">{right.map((c) => renderComp(c))}</div>}
+          {right.length > 0 && <div data-region="right" className="w-72 shrink-0 space-y-3">{right.map((c) => renderComp(c))}</div>}
         </div>
         {bottom.length > 0 && (
-          <div data-region="bottom" className="mt-2 grid grid-cols-12 gap-2">
+          <div data-region="bottom" className="mt-3 grid grid-flow-row-dense grid-cols-12 gap-3">
             {bottom.map((comp) => renderComp(comp, 'col-span-12'))}
           </div>
         )}
@@ -1162,7 +1163,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
       {header}
       {focused ? (
         <>
-          <div className="eagle-stagger">{renderComp(focused)}</div>
+          <div className="eagle-stagger mx-auto max-w-4xl">{renderComp(focused)}</div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="eagle-label mr-1">Focus</span>
             {spec.components.map((c) => (
@@ -1174,7 +1175,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
           </div>
         </>
       ) : (
-        <div className={`eagle-stagger grid grid-cols-12 gap-3`}>
+        <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3">
           {spec.components.map((comp) => renderComp(comp, gridCls(comp)))}
         </div>
       )}
