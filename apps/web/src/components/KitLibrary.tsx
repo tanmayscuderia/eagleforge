@@ -74,8 +74,8 @@ export const KitLibrary: React.FC<{
         <button className="eagle-collapse" onClick={onClose} title="Close">✕</button>
       </div>
       <div className="mt-1 flex items-center gap-2 text-[10px] text-muted">
-        <span className="eagle-chip bg-emerald-500/10 !text-emerald-600">headless · {headlessCount} run now</span>
-        <span className="eagle-chip bg-sky-500/10 !text-sky-600">embed · {Math.max(entries.length - headlessCount, 0)}</span>
+        <span className="eagle-chip bg-emerald-500/10 text-emerald-600">headless · {headlessCount} run now</span>
+        <span className="eagle-chip bg-sky-500/10 text-sky-600">embed · {Math.max(entries.length - headlessCount, 0)}</span>
         <span className={`inline-block h-2 w-2 rounded-full ${appReady ? 'bg-emerald-500' : 'bg-amber-500'}`} title={appReady ? 'EagleKit app export deployed — embed tools run' : 'EagleKit app export missing — embed tools fail honestly (E_KIT_ABSENT)'} />
         embed app {appReady ? 'ready' : 'absent'}
       </div>
@@ -85,7 +85,7 @@ export const KitLibrary: React.FC<{
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="search the library — e.g. watermark, qr, cagr…"
-        className="eagle-input mt-2 w-full !py-1.5 text-xs"
+        className="eagle-input mt-2 w-full py-1.5 text-xs"
       />
 
       <div className="mt-2 flex items-center gap-1 overflow-x-auto pb-1">
@@ -93,7 +93,7 @@ export const KitLibrary: React.FC<{
           <button
             key={c}
             onClick={() => setCategory(c)}
-            className={`eagle-chip whitespace-nowrap !text-[10px] ${category === c ? 'bg-[var(--accent-soft)] !text-[var(--accent)]' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
+            className={`eagle-chip whitespace-nowrap text-[10px] ${category === c ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
           >
             {c}
           </button>
@@ -108,9 +108,9 @@ export const KitLibrary: React.FC<{
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-xs font-medium text-ink">{e.title}</span>
                 {e.headless ? (
-                  <span className="eagle-chip bg-emerald-500/10 !text-emerald-600 !px-1.5 !py-0 !text-[9px]">runs now</span>
+                  <span className="eagle-chip bg-emerald-500/10 text-emerald-600 px-1.5 py-0 text-[9px]">runs now</span>
                 ) : (
-                  <span className="eagle-chip bg-sky-500/10 !text-sky-600 !px-1.5 !py-0 !text-[9px]">{appReady ? 'embed' : 'embed · no app'}</span>
+                  <span className="eagle-chip bg-sky-500/10 text-sky-600 px-1.5 py-0 text-[9px]">{appReady ? 'embed' : 'embed · no app'}</span>
                 )}
               </div>
               <div className="truncate text-[10px] text-muted" title={e.description}>{e.description}</div>
@@ -118,7 +118,7 @@ export const KitLibrary: React.FC<{
             <button
               data-testid="kit-add"
               title={`Add “${e.title}” (${e.id}) as a kit card — runs through the kernel dispatcher`}
-              className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]"
+              className="eagle-btn eagle-btn-ghost px-2 py-0.5 text-[10px]"
               onClick={() => onAddTool(e.id, e.title)}
             >
               + card

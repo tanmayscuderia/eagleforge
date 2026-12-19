@@ -926,7 +926,7 @@ const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
       actions={
         phase !== 'running' ? (
           <button
-            className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]"
+            className="eagle-btn eagle-btn-ghost px-2 py-0.5 text-[10px]"
             title="Run the embedded tool again"
             onClick={() => void run()}
           >
@@ -954,16 +954,16 @@ const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
             <div className="flex flex-wrap gap-1">
               {result.files.map((f) => (
                 <span key={f.name} className="inline-flex items-center gap-1">
-                  <a href={f.url} download={f.name} className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]">
+                  <a href={f.url} download={f.name} className="eagle-btn eagle-btn-ghost px-2 py-0.5 text-[10px]">
                     ⬇ {f.name}
                   </a>
                   {ctx.onUseFile ? (
                     sent.has(f.name) ? (
-                      <span className="eagle-chip bg-emerald-500/10 !text-emerald-600 !px-2 !py-0.5 !text-[10px]" data-testid={`kit-sent-${f.name}`}>✓ in workspace</span>
+                      <span className="eagle-chip bg-emerald-500/10 text-emerald-600 px-2 py-0.5 text-[10px]" data-testid={`kit-sent-${f.name}`}>✓ in workspace</span>
                     ) : (
                       <button
                         title="Route this output through local ingestion — it becomes a workspace file (magic-byte detected, studio-routed)"
-                        className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]"
+                        className="eagle-btn eagle-btn-ghost px-2 py-0.5 text-[10px]"
                         data-testid={`kit-use-${f.name}`}
                         onClick={() => void sendToWorkspace(f)}
                       >
@@ -1094,7 +1094,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
         {comp.buttons?.length ? (
           <div className="mt-1 flex flex-wrap gap-1">
             {comp.buttons.map((b) => (
-              <button key={b.label} onClick={() => ctx.onCardAction(b.actionType, b.arguments ?? {})} className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px]">
+              <button key={b.label} onClick={() => ctx.onCardAction(b.actionType, b.arguments ?? {})} className="eagle-btn eagle-btn-ghost px-2 py-0.5 text-[10px]">
                 {b.label}
               </button>
             ))}
@@ -1167,7 +1167,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
             <span className="eagle-label mr-1">Focus</span>
             {spec.components.map((c) => (
               <button key={c.id} onClick={() => setFocusId(c.id)} title={`Focus ${labelOf(c)}`}
-                className={`eagle-chip ${c.id === focused.id ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>
+                className={`eagle-chip ${c.id === focused.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>
                 {labelOf(c)}
               </button>
             ))}

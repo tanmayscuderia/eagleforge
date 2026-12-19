@@ -1719,12 +1719,12 @@ export default function App() {
           <span className="eagle-chip bg-[var(--chip)] text-ink-2">Fireworks buildathon</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 !text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 !text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 !text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
+          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
             {badge.label}
           </span>
           <label
             title="Add files — routed exactly like a drop, from any view"
-            className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs cursor-pointer"
+            className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs cursor-pointer"
           >
             ＋ Add files
             <input
@@ -1749,7 +1749,7 @@ export default function App() {
           <button
             onClick={() => setKeyPanel((v) => !v)}
             title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys never leave this browser."
-            className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 !text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 !text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
+            className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
           >
             ✦ AI · {modelStatus === 'available'
               ? (modelSettingsUi.mode === 'pinned' ? `${shortModel(modelSettingsUi.pinnedModel)} · ${modelSettingsUi.activeSlot}` : `auto · ${modelSettingsUi.activeSlot}`)
@@ -1811,7 +1811,7 @@ export default function App() {
                   placeholder="Ask, speak or add context…"
                 />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button onClick={() => void buildWorkspace()} disabled={busy} className="eagle-btn eagle-btn-primary !px-5">
+                  <button onClick={() => void buildWorkspace()} disabled={busy} className="eagle-btn eagle-btn-primary px-5">
                     <IconBolt size={14} /> {busy ? 'Working…' : 'Build workspace'}
                   </button>
                   <button onClick={() => void loadFixture()} disabled={busy} className="eagle-btn eagle-btn-ghost">
@@ -1888,8 +1888,8 @@ export default function App() {
                     <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Pick a model from the live catalog</span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button onClick={() => setKeyPanel(true)} className="eagle-btn eagle-btn-primary !px-4 !py-1.5 !text-xs">Open Model Access →</button>
-                    <button onClick={() => setKeyHelpOpen((v) => !v)} className="eagle-btn eagle-btn-ghost !px-3 !py-1.5 !text-xs">How do I get a key?</button>
+                    <button onClick={() => setKeyPanel(true)} className="eagle-btn eagle-btn-primary px-4 py-1.5 text-xs">Open Model Access →</button>
+                    <button onClick={() => setKeyHelpOpen((v) => !v)} className="eagle-btn eagle-btn-ghost px-3 py-1.5 text-xs">How do I get a key?</button>
                     {keyHelpOpen && (
                       <div className="mt-2 w-full space-y-1 text-[11px] text-muted">
                         <div>· Fireworks — <span className="eagle-mono">console.fireworks.ai → API keys</span> · key looks like <span className="eagle-mono">fw_…</span></div>
@@ -1908,7 +1908,7 @@ export default function App() {
                       <div className="mt-1 text-lg font-semibold">{sessions[0].title}</div>
                       <div className="mt-0.5 text-[11px] text-white/50">saved {new Date(sessions[0].savedAt).toLocaleString()} · restore brings back the committed snapshot</div>
                     </div>
-                    <button className="eagle-btn eagle-btn-primary !px-4" onClick={() => void restoreSession(sessions[0].id)}>Restore workspace</button>
+                    <button className="eagle-btn eagle-btn-primary px-4" onClick={() => void restoreSession(sessions[0].id)}>Restore workspace</button>
                   </div>
                 </div>
               )}
@@ -1920,8 +1920,8 @@ export default function App() {
                     <div key={sg.id} className="eagle-panel mt-2 flex items-center justify-between gap-3 p-3">
                       <div className="text-sm text-ink-2">{sg.text}</div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <button className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs" onClick={sg.apply}>Apply</button>
-                        <button className="eagle-btn eagle-btn-ghost !px-2 !py-1 !text-xs" onClick={() => dismissSuggestion(sg.id)}>Later</button>
+                        <button className="eagle-btn eagle-btn-primary px-3 py-1 text-xs" onClick={sg.apply}>Apply</button>
+                        <button className="eagle-btn eagle-btn-ghost px-2 py-1 text-xs" onClick={() => dismissSuggestion(sg.id)}>Later</button>
                       </div>
                     </div>
                   ))}
@@ -2005,7 +2005,7 @@ export default function App() {
                       and nothing ships without a validator. Sessions save locally — your files never leave this device.
                     </p>
                   </div>
-                  <button className="eagle-btn eagle-btn-ghost !px-2 !py-0.5" onClick={() => { localStorage.setItem('eagleforge.seen', '1'); setFirstRun(false); }}>Got it</button>
+                  <button className="eagle-btn eagle-btn-ghost px-2 py-0.5" onClick={() => { localStorage.setItem('eagleforge.seen', '1'); setFirstRun(false); }}>Got it</button>
                 </div>
               )}
             </div>
@@ -2025,7 +2025,7 @@ export default function App() {
                         key={m}
                         onClick={() => setLayoutMode(m)}
                         title={`${m} layout — same workspace, state preserved`}
-                        className={`eagle-chip capitalize ${layoutMode === m ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
+                        className={`eagle-chip capitalize ${layoutMode === m ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
                       >{m}</button>
                     ))}
                   </div>
@@ -2044,7 +2044,7 @@ export default function App() {
                         <button
                           key={b.id}
                           onClick={() => { setViewingId(b.id); void restoreSession(b.id); }}
-                          className={`eagle-chip shrink-0 ${viewingId === b.id ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
+                          className={`eagle-chip shrink-0 ${viewingId === b.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
                           title={`Restore ${b.title}`}
                         >
                           <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: b.kind === 'document' ? '#38bdf8' : b.kind === 'table' ? '#a78bfa' : b.kind === 'audio' ? '#34d399' : b.kind === 'video' ? '#f87171' : '#fbbf24' }} />
@@ -2056,7 +2056,7 @@ export default function App() {
                 )}
                 {lastBatch && lastBatch.length > 1 && (
                   <div className="mb-3 flex items-center gap-2">
-                    <button onClick={() => void buildCombinedStudio(lastFilesRef.current)} disabled={!!batchProgress} className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs disabled:opacity-40" title="Merge this drop into one linked workstation">⎘ Combine into one workstation</button>
+                    <button onClick={() => void buildCombinedStudio(lastFilesRef.current)} disabled={!!batchProgress} className="eagle-btn eagle-btn-primary px-3 py-1 text-xs disabled:opacity-40" title="Merge this drop into one linked workstation">⎘ Combine into one workstation</button>
                     <span className="text-[11px] text-muted">one plan · one snapshot · region-docked in Workstation mode</span>
                   </div>
                 )}
@@ -2078,13 +2078,13 @@ export default function App() {
                             { label: '✦ Describe key frames (vision)', run: () => void runDescribeFrames(mediaFile) },
                           ]
                       ).map((c) => (
-                        <button key={c.label} disabled={!!mediaBusy} onClick={c.run} className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40">{c.label}</button>
+                        <button key={c.label} disabled={!!mediaBusy} onClick={c.run} className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs disabled:opacity-40">{c.label}</button>
                       ))}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <span className="eagle-label">Clip editor</span>
-                      <input id="clip-start" type="number" min={0} step={0.5} defaultValue={0} aria-label="clip start seconds" className="eagle-row w-16 bg-transparent !text-xs text-ink-2 outline-none px-2 py-1" />
-                      <input id="clip-end" type="number" min={0} step={0.5} defaultValue={2} aria-label="clip end seconds" className="eagle-row w-16 bg-transparent !text-xs text-ink-2 outline-none px-2 py-1" />
+                      <input id="clip-start" type="number" min={0} step={0.5} defaultValue={0} aria-label="clip start seconds" className="eagle-row w-16 bg-transparent text-xs text-ink-2 outline-none px-2 py-1" />
+                      <input id="clip-end" type="number" min={0} step={0.5} defaultValue={2} aria-label="clip end seconds" className="eagle-row w-16 bg-transparent text-xs text-ink-2 outline-none px-2 py-1" />
                       <button
                         disabled={!!mediaBusy}
                         onClick={() => {
@@ -2092,7 +2092,7 @@ export default function App() {
                           const en = Number((document.getElementById('clip-end') as HTMLInputElement | null)?.value ?? 2);
                           void runClip(mediaFile, s, en);
                         }}
-                        className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40"
+                        className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs disabled:opacity-40"
                       >✂ Export clip (WAV)</button>
                     </div>
                     {mediaBusy && <div className="mt-2 text-xs text-muted">running {mediaBusy}…</div>}
@@ -2112,12 +2112,12 @@ export default function App() {
                           key={label}
                           disabled={!!mediaBusy}
                           onClick={() => void runTableSuggestion(label, tableCtx)}
-                          className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs disabled:opacity-40"
+                          className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs disabled:opacity-40"
                         >
                           {label}
                         </button>
                       ))}
-                      <label className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs cursor-pointer">
+                      <label className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs cursor-pointer">
                         ⚭ Join with another CSV
                         <input
                           id="join-input"
@@ -2159,7 +2159,7 @@ export default function App() {
                 {plan?.workspaceId === 'image-studio' && modelStatus === 'available' && (
                   <div className="eagle-card mb-3 flex flex-wrap items-center gap-3 px-4 py-2">
                     <button
-                      className="eagle-btn eagle-btn-primary !px-3 !py-1 !text-xs"
+                      className="eagle-btn eagle-btn-primary px-3 py-1 text-xs"
                       disabled={visionBusy || !lastImageFile.current}
                       onClick={() => void runVisionDescribe()}
                     >
@@ -2172,7 +2172,7 @@ export default function App() {
                 )}
                 {plan?.workspaceId === 'image-studio' && (
                   <div className="eagle-card mb-3 flex flex-wrap items-center gap-3 px-4 py-2">
-                    <label className="eagle-btn eagle-btn-ghost !px-3 !py-1 !text-xs cursor-pointer">
+                    <label className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs cursor-pointer">
                       ⚖ Compare with another image
                       <input
                         id="compare-input"
@@ -2198,7 +2198,7 @@ export default function App() {
                   <div className="flex items-center gap-1.5">
                     <span className={`inline-block h-1.5 w-1.5 rounded-full ${agentBusy || agentStream ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} title={agentBusy ? 'working — stoppable' : 'idle'} />
                     {agentBusy && (
-                      <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn !px-2 !py-0.5 !text-[10px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
+                      <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn px-2 py-0.5 text-[10px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
                     )}
                     <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
                   </div>
@@ -2255,7 +2255,7 @@ export default function App() {
                     {agentStream.sketch && <div className="mt-1 text-[11px] text-ink-2">{agentStream.sketch}</div>}
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {agentStream.tools.slice(0, 6).map((t, i) => (
-                        <span key={t} className="eagle-theater-chip eagle-chip !text-[9px]" style={{ animationDelay: `${i * 70}ms` }}>{t}</span>
+                        <span key={t} className="eagle-theater-chip eagle-chip text-[9px]" style={{ animationDelay: `${i * 70}ms` }}>{t}</span>
                       ))}
                     </div>
                   </div>
@@ -2267,7 +2267,7 @@ export default function App() {
                     {lastReasoning.sketch && <div className="mt-1 text-[11px] text-ink-2">{lastReasoning.sketch}</div>}
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {lastReasoning.tools.slice(0, 6).map((t) => (
-                        <span key={t} className="eagle-chip !text-[9px]">{t}</span>
+                        <span key={t} className="eagle-chip text-[9px]">{t}</span>
                       ))}
                     </div>
                   </div>
@@ -2279,7 +2279,7 @@ export default function App() {
                     {jobsList.length === 0 ? (
                       <div className="text-[11px] text-muted">nothing running — every pipeline reports here</div>
                     ) : jobsList.slice(0, 5).map((j) => (
-                      <div key={j.id} className="eagle-row !px-2 !py-1">
+                      <div key={j.id} className="eagle-row px-2 py-1">
                         <span className={`shrink-0 ${j.status === 'done' ? 'text-emerald-500' : j.status === 'failed' ? 'text-red-500' : j.status === 'superseded' || j.status === 'cancelled' ? 'text-muted' : 'animate-pulse text-amber-500'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : j.status === 'superseded' ? '⦸' : j.status === 'cancelled' ? '⊘' : '◉'}</span>
                         <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}{j.status === 'superseded' ? ' — superseded' : ''}</span>
                         <span className="shrink-0 text-muted eagle-mono">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : j.status === 'superseded' ? 'superseded' : j.status === 'cancelled' ? 'cancelled' : 'running'}</span>
@@ -2294,7 +2294,7 @@ export default function App() {
                     {eventList.length === 0 ? (
                       <div className="text-[11px] text-muted">no events yet — builds and actions report here</div>
                     ) : eventList.slice(0, 6).map((e) => (
-                      <div key={e.id} className="eagle-row !px-2 !py-1" title={`${e.type} · corr ${e.correlationId.slice(0, 8)} · inputVersion ${e.inputVersion} · rev ${e.workspaceRevision}`}>
+                      <div key={e.id} className="eagle-row px-2 py-1" title={`${e.type} · corr ${e.correlationId.slice(0, 8)} · inputVersion ${e.inputVersion} · rev ${e.workspaceRevision}`}>
                         <span className={`shrink-0 ${e.origin === 'user' ? 'text-sky-500' : 'text-emerald-500'}`}>{e.origin === 'user' ? '◇' : '◆'}</span>
                         <span className="eagle-mono min-w-0 flex-1 truncate text-[11px] text-ink-2">{e.type}</span>
                         <span className="eagle-mono shrink-0 text-muted">{new Date(e.timestamp).toLocaleTimeString()}</span>
@@ -2338,7 +2338,7 @@ export default function App() {
                     <div className="eagle-label">Suggested actions</div>
                     <div className="mt-1.5 flex flex-col gap-1">
                       {suggested.map((s) => (
-                        <button key={s.label} onClick={s.run} className="eagle-row w-full !px-2 !py-1 text-left text-[11px] text-ink-2 hover:text-ink">{s.label}</button>
+                        <button key={s.label} onClick={s.run} className="eagle-row w-full px-2 py-1 text-left text-[11px] text-ink-2 hover:text-ink">{s.label}</button>
                       ))}
                     </div>
                   </div>
@@ -2356,9 +2356,9 @@ export default function App() {
                       : plan?.workspaceId === 'video-inspector' ? "ask about this video — 'contact sheet'…"
                       : plan?.workspaceId === 'document-studio' ? "ask about this document…"
                       : "Tell the agent — 'make it a pie'…"}
-                    className="eagle-row min-w-0 flex-1 resize-none bg-transparent !text-xs text-ink-2 outline-none placeholder:text-muted"
+                    className="eagle-row min-w-0 flex-1 resize-none bg-transparent text-xs text-ink-2 outline-none placeholder:text-muted"
                   />
-                  <button type="submit" disabled={!agentInput.trim()} title="Send" className="eagle-btn eagle-btn-primary !px-2 !py-1 !text-[10px] disabled:opacity-40">↗</button>
+                  <button type="submit" disabled={!agentInput.trim()} title="Send" className="eagle-btn eagle-btn-primary px-2 py-1 text-[10px] disabled:opacity-40">↗</button>
                 </form>
 
                 {traceOpen && (
@@ -2386,7 +2386,7 @@ export default function App() {
                           const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
                           const tone = status === 'succeeded' ? 'text-emerald-500' : status === 'running' ? 'animate-pulse text-amber-500' : status === 'failed' ? 'text-red-500' : 'text-slate-400';
                           return (
-                            <div key={n.id} className="eagle-row min-w-0 !px-2 !py-1.5">
+                            <div key={n.id} className="eagle-row min-w-0 px-2 py-1.5">
                               <div className="flex min-w-0 items-center gap-1.5">
                                 <span className={`shrink-0 ${tone}`}>{icon}</span>
                                 <span className="truncate text-ink-2">{n.id}</span>
@@ -2409,8 +2409,8 @@ export default function App() {
 
           {area === 'lens' && (
             <>
-              <div className={`eagle-card mb-3 flex items-center gap-3 px-4 py-2 ${capturing ? '!border-red-500/60' : ''}`}>
-                <button onClick={() => void toggleCapture()} className={`eagle-btn ${capturing ? 'eagle-btn-primary' : 'eagle-btn-ghost'} !px-3 !py-1 !text-xs`}>
+              <div className={`eagle-card mb-3 flex items-center gap-3 px-4 py-2 ${capturing ? 'border-red-500/60' : ''}`}>
+                <button onClick={() => void toggleCapture()} className={`eagle-btn ${capturing ? 'eagle-btn-primary' : 'eagle-btn-ghost'} px-3 py-1 text-xs`}>
                   {capturing ? '⏺ Stop screen capture' : '⏺ Capture screen (consent)'}
                 </button>
                 {capturing && <span className="eagle-chip animate-pulse bg-red-500/15 text-red-500">● screen capture LIVE — visible indicator · no recording · no storage</span>}
@@ -2449,8 +2449,8 @@ export default function App() {
               <div className="flex items-center justify-between gap-3">
                 <div className="font-semibold text-ink">Eagle Vault — artifacts & memory</div>
                 <div className="flex gap-1">
-                  <button onClick={() => setVaultTab('artifacts')} className={`eagle-chip ${vaultTab === 'artifacts' ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Artifacts</button>
-                  <button onClick={() => setVaultTab('lab')} className={`eagle-chip ${vaultTab === 'lab' ? 'bg-[var(--accent)] !text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Quality Lab</button>
+                  <button onClick={() => setVaultTab('artifacts')} className={`eagle-chip ${vaultTab === 'artifacts' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Artifacts</button>
+                  <button onClick={() => setVaultTab('lab')} className={`eagle-chip ${vaultTab === 'lab' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Quality Lab</button>
                 </div>
               </div>
               {vaultTab === 'lab' ? (
@@ -2482,7 +2482,7 @@ export default function App() {
                 </div>
                 {memoryTick >= 0 && memoryBlock(world.sessionId, 8).length > 0 && (
                   <button
-                    className="eagle-btn eagle-btn-ghost !px-2 !py-0.5 !text-[10px] mt-2"
+                    className="eagle-btn eagle-btn-ghost px-2 py-0.5 text-[10px] mt-2"
                     onClick={() => { for (const m of memoryBlock(world.sessionId, 99)) forget(world.sessionId, m.at); setMemoryTick((t) => t + 1); }}
                   >Forget all — revoke this session's memory</button>
                 )}
