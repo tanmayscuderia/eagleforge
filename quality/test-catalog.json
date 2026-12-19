@@ -484,7 +484,9 @@
       "expected": {
         "crossOriginIsolated": true,
         "viewerMounted": true,
-        "fallbackHidden": true
+        "fallbackHidden": true,
+        "rowChipMatchesDataset": true,
+        "specPivotConfigApplied": true
       }
     },
     {

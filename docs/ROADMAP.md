@@ -50,10 +50,28 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [x] Responsive breakpoints 360/768/1024/1440 — 0px horizontal overflow at
       390 and 768 (measured); container-fluid numerals; copilot placement per
       mode (liquid ≥1280 · workstation ≥1024 · focus hidden)
-- [ ] Perspective power-up: shared worker engine (many viewers), real pivot
-      config (row/value/agg currently computed but unapplied), datagrid past
-      row threshold, cross-filter selection, live `update()` on recompute,
-      edit-port write-back through the dispatcher, save/restore layouts
+- [x] **Perspective power-up** (Phase 4, Dec 19): real pivot configs over the
+      Eagle perspective module's 5.9 viewer — property-write → panel-ready
+      poll → `restore(<ViewerConfigUpdate>)` (this build rejects view keys on
+      restore before a panel exists, probed empirically); live recompute
+      through the capability port's `table.update()` upsert (viewer + user
+      layout survive same-shape recomputes); honest row chip + booting hint +
+      120s watchdog (re-entrant boot guard, zombie cleanup); cross-filter
+      clicks publish selection; linked selections narrow the pivot input
+      (FLOW). Deferred honestly: edit-port write-back (no edit port in this
+      module build) and `save()`-based layout persistence until a panel
+      exists (the listener is wired; saves are no-ops pre-panel). Evidence:
+      PIVOT-01 (extended), PIVOT-UNIT-001/002.
+- [x] **Eagle Intelligent UI spike** (Phase 5, Dec 19): evaluated OpenUI
+      (wandb) as the renderer — model-emitted HTML conflicts with the
+      non-negotiables (arbitrary JS/HTML, untyped actions, sandbox-only
+      isolation). **NO-GO** recorded with revisit conditions —
+      docs/INTELLIGENT-UI-SPIKE.md; no packages/intelligent-ui scaffold.
+- [ ] Perspective power-up leftovers: shared worker engine (many viewers),
+      datagrid past row threshold, edit-port write-back through the
+      dispatcher (needs the module to publish an edit port), save/restore
+      layouts via `save()` (works once a panel exists — wire persistence on
+      `perspective-config-update` in the next pass)
 - [ ] Eagle Intelligent UI: OpenUI-Lang renderer over committed snapshots
       (2-day spike → go/no-go → packages/intelligent-ui, actions through the
       ONE dispatcher)

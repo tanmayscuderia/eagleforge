@@ -447,7 +447,7 @@ export function genericWorkspaceSpec(
     components: layoutBento([
       { id: 'totalRows', type: 'stattile', span: 7, props: { label: 'Rows ingested', format: 'default', prominence: 'hero' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
       { id: 'groupCol', type: 'badge', span: 5, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
-      { id: 'pivot', type: 'perspective', span: 7, props: { label: `Pivot — ${groupBy} × ${valueColumn}`, row: groupBy, value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'pivot', type: 'perspective', span: 7, props: { label: `Pivot — ${groupBy} × ${valueColumn}`, row: 'category', value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
       { id: 'breakdown', type: chart, span: 5, props: chart === 'pie'
           ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias }
           : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias },

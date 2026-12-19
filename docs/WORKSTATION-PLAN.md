@@ -130,6 +130,24 @@ provider calls vs fixtures, real workers vs simulated jobs.
   Intelligent UI spike → go/no-go), Phase 6 (panels, axe, visual goldens,
   deploy). See [docs/UI-CONTRACT.md](UI-CONTRACT.md) and
   [apps/web/DESIGN.md](../apps/web/DESIGN.md).
+- **Phase 4 ✅ — Perspective power-up** (Dec 19): the spec's row/value/agg
+  land as real pivot configs on the 5.9 viewer (property-write → panel-ready
+  → `restore`, probed empirically — this build rejects view keys pre-panel);
+  recomputes upsert through the capability port; honest row chip + booting
+  hint + 120s watchdog; cross-filter clicks publish selection; linked
+  selections narrow the pivot (FLOW). Deferred honestly: edit-port
+  write-back, panel-materialized `save()` layout persistence. Evidence:
+  PIVOT-01 extended + PIVOT-UNIT-001/002.
+- **Phase 5 ✅ — Eagle Intelligent UI spike: NO-GO** (Dec 19): OpenUI-style
+  model-emitted HTML contradicts the non-negotiables; the typed workspace
+  spec stays the model's hands — docs/INTELLIGENT-UI-SPIKE.md.
+- **Kit embed hardening ✅** (Dec 19, with eaglekit 19ad610 · 90ffbe6 ·
+  4c4265f): driven runs with no input material seed the deterministic sample
+  and never post empty outputs envelopes; VisualShell (barcode/QR) gained
+  bridge support — values in, painted artwork out as a file; KIT-EMB-02 ·
+  KIT-LIB-01 · KIT-OUT-01 now exercise the REAL embed path with the export
+  deployed. DuckDB-WASM bundles self-hosted (`dist/vendor/duckdb`) — the
+  analytics engine no longer calls the CDN at runtime.
 
 ## Status — Dec 17 evening (all phases executed)
 
