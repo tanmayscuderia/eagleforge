@@ -20,7 +20,7 @@ outcomes.
 | Editorial | `quote` (display-serif takeaway), `timeline` (run history rail), `progress` (target-vs-actual) |
 | Derived data | `stattile` (hero number + sparkline), `heatmap` (activity grid) |
 | Media derived | `spectrogram` (FFT heatmap), `medialist` (thumbnail grid) |
-| Analysis | `perspective` (drag-dimension pivot over raw rows, WASM) |
+| Analysis | `perspective` — the Eagle perspective module's 5.9 WASM viewer: spec `row/value/agg` land as real pivot configs (`group_by/columns/aggregates`, applied property-write → panel-ready → `restore`); recomputes upsert through the capability port (viewer + layout survive); clicks publish selection; linked selections narrow the input; honest fallback table (COOP/COEP boot, 120s watchdog) with row-chip + pagination |
 | EagleKit | `kittool` — an EagleKit tool page embedded in the card: runs same-origin over the bridge (visible while running), outputs land inline (text/files/readout); honest `E_KIT_ABSENT` card failure without the deployed app export; tool resolves only through the build-time allowlist, never a model-supplied URL |
 
 ## Bento Card shell (dynamic UI)

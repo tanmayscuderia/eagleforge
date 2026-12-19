@@ -14,8 +14,23 @@ const createdTables = new Set<string>();    // workspace-created (CTAS) tables
 async function getDB(): Promise<duckdb.AsyncDuckDB> {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const bundles = duckdb.getJsDelivrBundles();
-      const bundle = await duckdb.selectBundle(bundles);
+      // Self-hosted bundles (dist/vendor/duckdb) — the engine must not depend
+      // on a CDN at runtime: local-first, and no flaky third-party 404s.
+      // URLs must be ABSOLUTE: importScripts inside the blob-URL worker
+      // rejects root-relative paths.
+      const base = `${globalThis.location.origin}${import.meta.env.BASE_URL}`;
+      const bundles = {
+        mvp: {
+          mainModule: `${base}vendor/duckdb/duckdb-mvp.wasm`,
+          mainWorker: `${base}vendor/duckdb/duckdb-browser-mvp.worker.js`,
+        },
+        eh: {
+          mainModule: `${base}vendor/duckdb/duckdb-eh.wasm`,
+          mainWorker: `${base}vendor/duckdb/duckdb-browser-eh.worker.js`,
+          pthreadWorker: `${base}vendor/duckdb/duckdb-browser-coi.pthread.worker.js`,
+        },
+      };
+      const bundle = await duckdb.selectBundle(bundles as never);
       const workerUrl = URL.createObjectURL(
         new Blob([`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' }),
       );

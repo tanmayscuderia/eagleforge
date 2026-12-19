@@ -756,12 +756,82 @@ const MediaList: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 };
 
 
-/** perspective — FINOS Perspective WASM pivot: drag dimensions over the real rows. Local, lazy, honest fallback. */
+/** perspective — FINOS Perspective WASM pivot: drag dimensions over the real
+ *  rows. Local, lazy, honest fallback.
+ *  Phase 4 power-up: the spec's row/value/agg land as a REAL pivot config
+ *  through the 5.9 viewer's PROPERTY API (this build's `restore()` rejects
+ *  view-config keys — probed empirically); recomputes flow through the
+ *  capability port's table.update() (upsert by id) so the wasm viewer — and
+ *  the user's pivot layout — survive; layouts persist per component (saved on
+ *  `perspective-config-update`, valid once a panel exists); clicks publish
+ *  cross-component selection and a linked selection narrows the pivot input
+ *  (FLOW, like every other card). Edit-port write-back is deferred honestly:
+ *  this build of the Eagle perspective module exposes no edit port. */
 let pspBooted: Promise<boolean> | null = null;
 let activeViewerHost: HTMLElement | null = null;
 let pspBootFail = "";
-let pspViewer: { dispose?(): void } | null = null;
-let pspModule: { createStandaloneViewer(o: { host: HTMLElement; rows: unknown; config?: Record<string, unknown>; name?: string }): Promise<{ viewer: unknown; dispose(): void }> } | null = null;
+
+type PspBuilt = {
+  viewer: {
+    restore(cfg: Record<string, unknown>): Promise<void>;
+    save(): Promise<Record<string, unknown>>;
+    addEventListener?(type: string, fn: (e: Event) => void): void;
+    removeEventListener?(type: string, fn: (e: Event) => void): void;
+  };
+  capability: { update(rows: Array<Record<string, unknown>>): Promise<unknown> };
+  dispose(): void;
+};
+/** User-saved view layouts, keyed by component id — session-scoped, like collapse state. */
+const pspLayouts = new Map<string, Record<string, unknown>>();
+let pspModule: { createStandaloneViewer(o: { host: HTMLElement; rows: Array<Record<string, unknown>>; name?: string }): Promise<PspBuilt> } | null = null;
+
+/** Pivot config from the spec — Perspective 5.9 vocabulary (`group_by`/`columns`/
+ *  `aggregates`; the legacy `row_pivots` names are REJECTED by this build).
+ *  Only columns that actually exist in the bound data are set — the honest
+ *  guard: the aggregate renames the group column to `category`, so specs must
+ *  bind the OUTPUT columns. */
+export function buildPivotConfig(row: string, value: string, agg: string, first: Record<string, unknown> | undefined): Record<string, unknown> {
+  const cfg: Record<string, unknown> = {};
+  if (row && first && row in first) cfg.group_by = [row];
+  if (value && first && value in first) {
+    cfg.columns = [value];
+    cfg.aggregates = { [value]: agg };
+  }
+  return cfg;
+}
+
+/** Apply a pivot config to a live viewer — the Perspective 5.9 sequence,
+ *  probed empirically: a property write materializes the workspace panel
+ *  (ASYNCHRONOUSLY — `save()` starts working only once it exists), and only
+ *  then does `restore(<ViewerConfigUpdate>)` accept the view config. This
+ *  build's `restore()` rejects view keys while no panel exists ("Cannot
+ *  create a panel without a `table`"). Returns whether the config landed. */
+async function applyPivotLive(viewer: PspBuilt['viewer'], cfg: Record<string, unknown>): Promise<boolean> {
+  if (!Object.keys(cfg).length) return false; // no valid columns — nothing to apply (honest no-op)
+  const el = viewer as unknown as Record<string, unknown>;
+  try {
+    el.groupBy = (cfg.group_by as unknown) ?? [];
+    for (let i = 0; i < 20; i++) {
+      try { await viewer.save(); break; } catch { await new Promise((r) => setTimeout(r, 400)); } // panel not ready yet
+    }
+    await viewer.restore(cfg);
+    return true;
+  } catch { return false; }
+}
+
+/** Map a `perspective-click` detail to a selection key — in priority order:
+ *  1. the pivot-dimension column when present (unpivoted datagrid clicks),
+ *  2. the deepest `__ROW_PATH__` entry (pivoted chart clicks — the row identity),
+ *  3. the first non-__ROW_PATH__ data column (best-effort fallback). */
+export function pivotClickKey(detail: { row?: Record<string, unknown> } | undefined, row: string): string {
+  const r = detail?.row ?? {};
+  if (row && row in r && r[row] !== null && r[row] !== undefined) return String(r[row]);
+  const path = r['__ROW_PATH__'];
+  const leaf = Array.isArray(path) ? path[path.length - 1] : undefined;
+  if (leaf !== null && leaf !== undefined) return String(leaf);
+  const k = Object.keys(r).find((k) => k !== '__ROW_PATH__' && r[k] !== null && r[k] !== undefined);
+  return k ? String(r[k]) : '';
+}
 
 /** Load the Eagle perspective module's standalone build — static files, wasm via relative URLs, zero bundler rewriting. */
 async function ensurePerspective(): Promise<boolean> {
@@ -782,43 +852,118 @@ async function ensurePerspective(): Promise<boolean> {
 
 const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const hostRef = React.useRef<HTMLDivElement | null>(null);
+  const builtRef = React.useRef<PspBuilt | null>(null);
+  const shapeRef = React.useRef<{ cols: string; len: number }>({ cols: '', len: 0 });
+  const ctxRef = React.useRef(ctx);
+  ctxRef.current = ctx;
   const rows = resolveBinding(ctx, comp.bindings?.value);
-  const data = (Array.isArray(rows) ? rows : (comp.props.data as Array<Record<string, unknown>> | undefined)) ?? [];
+  const allRows = (Array.isArray(rows) ? rows : (comp.props.data as Array<Record<string, unknown>> | undefined)) ?? [];
+  // FLOW: a selection published by another card narrows the pivot input — same contract as tables/charts.
+  const { rows: viewData, filtered } = linkedRows(comp, ctx, allRows);
+  const data = viewData;
   const row = String(comp.props.row ?? '');
   const value = String(comp.props.value ?? '');
   const agg = String(comp.props.agg ?? 'sum');
   const [state, setState] = React.useState<'loading' | 'live' | 'fallback'>('loading');
   const [failReason, setFailReason] = React.useState('');
+  const [expanded, setExpanded] = React.useState(false);
+
+  const dataRef = React.useRef(data);
+  dataRef.current = data;
+  const pivotRef = React.useRef({ row, value, agg });
+  pivotRef.current = { row, value, agg };
+  // Recompute signature — same-length recomputes MUST re-run the effect (the
+  // old code keyed on data.length alone and showed stale rows). Full JSON for
+  // workspace-sized tables; just the endpoints beyond.
+  const sig = React.useMemo(
+    () => (data.length <= 2000 ? JSON.stringify(data) : `${data.length}:${JSON.stringify(data[0])}:${JSON.stringify(data[data.length - 1])}`),
+    [data],
+  );
+
   React.useEffect(() => {
     let cancelled = false;
-    const watchdog = window.setTimeout(() => { if (!cancelled) { setFailReason('cold load exceeded 45s'); setState((st2) => (st2 === 'loading' ? 'fallback' : st2)); } }, 45_000);
-    const timer = window.setTimeout(() => { void boot(); }, 400); // debounce rapid dataset switches
-    async function boot() {
+    // LAST-RESORT honesty window only: cold wasm compile legitimately takes
+    // ~50s on a loaded machine (the e2e allows 55s) — a tight watchdog would
+    // kill a boot that is about to succeed and strand a zombie viewer.
+    const watchdog = window.setTimeout(() => {
       if (cancelled) return;
-      if (!data.length) return; // rows arrive when the node completes — stay loading
-      setState('loading');
-      // one wasm viewer alive at a time — concurrent workers crash the tab
-      if (activeViewerHost && activeViewerHost !== hostRef.current) { activeViewerHost.innerHTML = ''; pspViewer?.dispose?.(); pspViewer = null; }
-      activeViewerHost = hostRef.current;
-      const ok = await ensurePerspective();
-      if (cancelled || !ok || !hostRef.current || !pspModule) { if (!cancelled) { setFailReason(pspBootFail || 'standalone module unavailable'); setState('fallback'); } return; }
+      builtRef.current?.dispose?.();
+      builtRef.current = null;
+      if (activeViewerHost) activeViewerHost.innerHTML = '';
+      setFailReason('cold load exceeded 120s');
+      setState((st2) => (st2 === 'loading' ? 'fallback' : st2));
+    }, 120_000);
+    const timer = window.setTimeout(() => { void boot(); }, 400); // debounce rapid dataset switches
+    let bootInFlight = false; // one boot at a time per mounted component — no re-entrant races
+    async function boot() {
+      if (cancelled || bootInFlight || !dataRef.current.length || !hostRef.current) return; // rows arrive when the node completes — stay loading
+      bootInFlight = true;
       try {
-        // the standalone defaults its upsert index to `id` — seed a stable one
+        setState('loading');
+        // one wasm viewer alive at a time — concurrent workers crash the tab
+        if (activeViewerHost && activeViewerHost !== hostRef.current) { activeViewerHost.innerHTML = ''; builtRef.current?.dispose?.(); builtRef.current = null; }
+        activeViewerHost = hostRef.current;
+        const ok = await ensurePerspective();
+        if (cancelled || !ok || !hostRef.current || !pspModule) { if (!cancelled) { setFailReason(pspBootFail || 'standalone module unavailable'); setState('fallback'); } return; }
+        const data = dataRef.current;
         const rowsWithId = data.map((r, i) => ({ id: `${i + 1}`, ...(r as Record<string, unknown>) }));
-        const built = await pspModule.createStandaloneViewer({ host: hostRef.current, rows: rowsWithId, name: `pivot-${Date.now()}` });
-        pspViewer = built;
-        if (!cancelled) { window.clearTimeout(watchdog); setState('live'); }
-      } catch (e) {
-        const reason = String(e).slice(0, 140);
-        console.warn('[psp] pivot failed:', reason);
-        setFailReason(reason);
-        if (!cancelled) setState('fallback');
+        const cols = data[0] ? Object.keys(data[0]).sort().join(',') : '';
+        const built = builtRef.current;
+        // SAME SHAPE → live upsert through the capability port: the wasm viewer,
+        // its threads and the user's pivot layout survive the recompute. (A
+        // shrinking table rebuilds instead — upsert can't retract rows.)
+        if (built && shapeRef.current.cols === cols && data.length >= shapeRef.current.len) {
+          try {
+            await built.capability.update(rowsWithId);
+            await applyPivotLive(built.viewer, buildPivotConfig(pivotRef.current.row, pivotRef.current.value, pivotRef.current.agg, data[0]));
+            if (!cancelled) { window.clearTimeout(watchdog); setState('live'); }
+            return;
+          } catch { /* fell through to a clean rebuild */ }
+        }
+        try {
+          built?.dispose?.();
+          const next = await pspModule.createStandaloneViewer({ host: hostRef.current, rows: rowsWithId, name: `pivot-${comp.id}` });
+          builtRef.current = next;
+          shapeRef.current = { cols, len: data.length };
+          // spec pivots, with the user's saved layout winning where present
+          const saved = pspLayouts.get(comp.id);
+          await applyPivotLive(next.viewer, { ...buildPivotConfig(pivotRef.current.row, pivotRef.current.value, pivotRef.current.agg, data[0]), ...(saved ?? {}) });
+          // layout persistence — drag state survives dataset switches (session-scoped)
+          next.viewer.addEventListener?.('perspective-config-update', () => {
+            void next.viewer.save().then((c) => pspLayouts.set(comp.id, c)).catch(() => {});
+          });
+          // cross-filter: a click on the pivot publishes selection like every other card
+          next.viewer.addEventListener?.('perspective-click', (e: Event) => {
+            try {
+              const key = pivotClickKey((e as CustomEvent).detail, pivotRef.current.row);
+              if (key) ctxRef.current.onSelect(comp.id, key, (e as CustomEvent).detail?.row);
+            } catch { /* selection is best-effort — never break the pivot */ }
+          });
+          if (!cancelled) { window.clearTimeout(watchdog); setState('live'); }
+        } catch (e) {
+          const reason = String(e).slice(0, 140);
+          console.warn('[psp] pivot failed:', reason);
+          builtRef.current?.dispose?.();
+          builtRef.current = null;
+          if (activeViewerHost) activeViewerHost.innerHTML = '';
+          if (!cancelled) { setFailReason(reason); setState('fallback'); }
+        }
+      } finally {
+        bootInFlight = false;
       }
     }
-    return () => { cancelled = true; window.clearTimeout(watchdog); window.clearTimeout(timer); };
-  }, [row, value, agg, data.length]);
+    return () => { cancelled = true; bootInFlight = false; window.clearTimeout(watchdog); window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, comp.id]);
+
+  const fallbackRows = expanded ? Math.min(data.length, 200) : Math.min(data.length, 8);
   return (
-    <Card comp={comp} label={String(comp.props.label ?? 'Pivot')} prominence={comp.props.prominence as string}>
+    <Card
+      comp={comp}
+      label={String(comp.props.label ?? 'Pivot') + (filtered ? ' · linked to selection' : '')}
+      prominence={comp.props.prominence as string}
+      actions={<span className="eagle-chip bg-[var(--row-bg)] px-2 py-0.5 text-[10px]" data-testid="pivot-rows">{data.length.toLocaleString()} rows</span>}
+    >
       {state === 'fallback' ? (
         <div>
           <div className="text-[11px] text-muted mb-2">
@@ -827,7 +972,7 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
           <table className="w-full text-left text-xs">
             <thead><tr className="eagle-label">{data[0] ? Object.keys(data[0]).slice(0, 4).map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>) : null}</tr></thead>
             <tbody>
-              {data.slice(0, 8).map((r, i) => (
+              {data.slice(0, fallbackRows).map((r, i) => (
                 <tr key={i} className="text-ink-2">
                   {Object.keys(data[0] ?? {}).slice(0, 4).map((c) => {
                     const v = r[c] === null || r[c] === undefined ? '—' : String(r[c]);
@@ -837,9 +982,16 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
               ))}
             </tbody>
           </table>
+          {data.length > 8 && (
+            <button className="eagle-btn eagle-btn-ghost mt-2 px-2 py-0.5 text-[10px]" data-testid="pivot-expand" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? 'show less' : `show ${Math.min(data.length, 200).toLocaleString()} of ${data.length.toLocaleString()} rows`}
+            </button>
+          )}
         </div>
       ) : (
-        <div ref={hostRef} data-testid="pivot-host" className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }} />
+        <div ref={hostRef} data-testid="pivot-host" className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }}>
+          <div className="flex h-full items-center justify-center text-[11px] text-muted">booting the local pivot engine…</div>
+        </div>
       )}
     </Card>
   );
