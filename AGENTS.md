@@ -16,12 +16,19 @@ Node 24 (`.nvmrc` / `.node-version` — CI runs 24) · pnpm **12.30.1** pinned v
 (`packageManagerDependencies` — pnpm 12 fetches the exact version on install).
 Any node ≥22.13 works locally; the engines field is the contract.
 
+pnpm 12 gates dependency lifecycle scripts through explicit `allowBuilds`
+decisions in `pnpm-workspace.yaml` (the legacy `onlyBuiltDependencies` keys
+are dead config there). Every scripted dep in this repo has an explicit
+`false` — none needs to build (binaries ship prebuilt) — because under
+`CI=true` an UNDECIDED script fails the whole install
+(`ERR_PNPM_IGNORED_BUILDS`). Don't add a scripted dep without an entry.
+
 ## Live truth — don't trust prose, run these
 
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 145 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 170 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
 pnpm test:e2e                              # 81 browser tests (75 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
 pnpm quality:live-audit                     # standing audit vs the live deploy

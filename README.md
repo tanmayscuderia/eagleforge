@@ -82,7 +82,7 @@ slot / pinned model / deterministic fallback`.
   ([DESIGN.md](apps/web/DESIGN.md)) · dense bento layouts with tile-fluid
   numerals · responsive shell — copilot slide-over per layout mode, 0px
   horizontal overflow at 390/768 ([UI contract](docs/UI-CONTRACT.md))
-- 161 unit tests + 81 browser E2E (75 + 6 llm-tier, CI vs preview) · nightly live audit vs the deploy · CI green · sessions persist locally
+- 181 unit tests (170 web · 8 api · 3 mcp) + 81 browser E2E (75 + 6 llm-tier, CI vs preview) · nightly live audit vs the deploy · CI green · sessions persist locally
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
@@ -108,8 +108,9 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 136 unit tests (parsers, kernel, goldens, action-space invariants)
-pnpm test:e2e                             # 77 browser tests (E2E_LOCAL=1 → preview; default → live deploy)
+pnpm --filter @eagle/web test             # 170 unit tests (parsers, kernel, goldens, action-space invariants)
+pnpm test:e2e                             # 81 browser tests (75 + 6 llm-tier; E2E_LOCAL=1 → preview; default → live deploy)
+pnpm test:visual                          # visual goldens vs design-baseline (local; --update re-baselines)
 pnpm quality:report                       # assemble the quality ledger
 ```
 

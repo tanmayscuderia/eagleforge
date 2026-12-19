@@ -72,10 +72,12 @@ Tracks the implementation blueprint stages. Status is honest: items move to
       dispatcher (needs the module to publish an edit port), save/restore
       layouts via `save()` (works once a panel exists — wire persistence on
       `perspective-config-update` in the next pass)
-- [ ] Eagle Intelligent UI: OpenUI-Lang renderer over committed snapshots
-      (2-day spike → go/no-go → packages/intelligent-ui, actions through the
-      ONE dispatcher)
-- [ ] Visual goldens (`test:visual`) + axe pass on all surfaces
+- [x] Eagle Intelligent UI: spike executed (Phase 5, Dec 19) → **NO-GO** —
+      model-emitted HTML contradicts the non-negotiables;
+      docs/INTELLIGENT-UI-SPIKE.md records the decision + revisit conditions
+- [ ] Visual goldens (`pnpm test:visual` — comparison wired in
+      scripts/quality/visual.mjs, baselines in apps/web/design-baseline/) +
+      axe pass on all surfaces
 - [ ] Authoritative component registry (schema-derived validation)
 - [ ] Incremental workspace patches (typed ops + baseRevision)
 - [ ] Template gallery (6 P0 templates as declarative bundles)

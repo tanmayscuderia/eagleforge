@@ -126,9 +126,10 @@ provider calls vs fixtures, real workers vs simulated jobs.
   dev chrome removed, 0px overflow at 390 (Phase 2); dense bento packing,
   container-fluid numerals, responsive span remap, focus stage (Phase 3).
   Gates per phase: typecheck · 161 unit · build · 75+6 e2e · measured
-  screenshots. Next: Phase 4 (Perspective power-up), Phase 5 (Eagle
-  Intelligent UI spike → go/no-go), Phase 6 (panels, axe, visual goldens,
-  deploy). See [docs/UI-CONTRACT.md](UI-CONTRACT.md) and
+  screenshots. Then Phase 4 (Perspective power-up) ✅, Phase 5 (Eagle
+  Intelligent UI spike → NO-GO) ✅, kit embed hardening ✅, and Phase 6
+  (panels, axe, visual goldens, deploy) — see the ✅ entries below. See
+  [docs/UI-CONTRACT.md](UI-CONTRACT.md) and
   [apps/web/DESIGN.md](../apps/web/DESIGN.md).
 - **Phase 4 ✅ — Perspective power-up** (Dec 19): the spec's row/value/agg
   land as real pivot configs on the 5.9 viewer (property-write → panel-ready
