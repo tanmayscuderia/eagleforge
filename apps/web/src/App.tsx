@@ -101,13 +101,6 @@ async function probeServer(apiBase: string): Promise<'available' | 'unavailable'
   } catch { return 'unavailable'; }
 }
 
-function deviceLabel(): string {
-  const ua = navigator.userAgent;
-  if (/Mac/i.test(ua)) return 'macOS';
-  if (/Win/i.test(ua)) return 'Windows';
-  if (/Linux/i.test(ua)) return 'Linux';
-  return 'this device';
-}
 
 export default function App() {
   const {
@@ -124,6 +117,9 @@ export default function App() {
   const [firstRun, setFirstRun] = useState(() => !localStorage.getItem('eagleforge.seen'));
   const [keyPanel, setKeyPanel] = useState(false);
   const [kitPanel, setKitPanel] = useState(false);
+  const [headerMenu, setHeaderMenu] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+
   const [shotIdx, setShotIdx] = useState(0);
   const [traceOpen, setTraceOpen] = useState(true);
   const [vaultTab, setVaultTab] = useState<'artifacts' | 'lab'>('artifacts');
@@ -147,6 +143,27 @@ export default function App() {
   const jobsList = useJobs();
   const eventList = useEvents();
   const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
+
+  // Copilot placement (all class strings literal — Tailwind scans source):
+  // liquid → slide-over below xl, docked at xl · workstation (dense pro
+  // surface) → slide-over below lg, docked at lg · focus → hidden.
+  const copilotAsideCls = layoutMode === 'focus'
+    ? 'hidden'
+    : `w-80 max-w-[85vw] shrink-0 fixed inset-y-2 right-2 z-40 transition-transform duration-300 ${
+        copilotOpen
+          ? layoutMode === 'workstation' ? 'translate-x-0 max-lg:visible' : 'translate-x-0 max-xl:visible'
+          : layoutMode === 'workstation' ? 'translate-x-[110%] max-lg:invisible' : 'translate-x-[110%] max-xl:invisible'
+      } ${
+        layoutMode === 'workstation'
+          ? 'lg:sticky lg:top-2 lg:inset-y-auto lg:right-auto lg:max-w-none lg:translate-x-0 lg:visible'
+          : 'xl:sticky xl:top-2 xl:inset-y-auto xl:right-auto xl:max-w-none xl:translate-x-0 xl:visible'
+      }`;
+  const copilotInnerCls = layoutMode === 'workstation'
+    ? 'eagle-card p-4 max-lg:h-[calc(100%-1rem)] max-lg:flex-col max-lg:overflow-y-auto lg:sticky lg:top-2 lg:block'
+    : 'eagle-card p-4 max-xl:h-[calc(100%-1rem)] max-xl:flex-col max-xl:overflow-y-auto xl:sticky xl:top-2 xl:block';
+  const copilotFabCls = layoutMode === 'workstation' ? 'eagle-btn eagle-btn-primary fixed bottom-24 right-4 z-30 shadow-lg lg:hidden' : 'eagle-btn eagle-btn-primary fixed bottom-24 right-4 z-30 shadow-lg xl:hidden';
+  const copilotBackdropCls = layoutMode === 'workstation' ? 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] lg:hidden' : 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] xl:hidden';
+  const copilotCloseCls = layoutMode === 'workstation' ? 'eagle-chip px-2 lg:hidden' : 'eagle-chip px-2 xl:hidden';
   const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
   const buildEpochRef = useRef(0);
   /** Server-held key state — a lazy probe decides honestly whether THIS deployment serves (models + STT) without BYOK. */
@@ -1711,22 +1728,23 @@ export default function App() {
         </div>
       )}
 
-      <header className="eagle-shell-pill mx-auto mb-4 mt-4 flex w-[min(72rem,calc(100%-2rem))] items-center justify-between gap-2 px-5 py-2.5">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
-            <IconBrand size={20} /> EagleForge
+      <header className="eagle-shell-pill mx-auto mb-4 mt-4 flex w-[min(72rem,calc(100%-1.5rem))] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <span className="flex items-center gap-2 truncate text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
+            <IconBrand size={20} /> <span className="max-sm:hidden sm:inline">EagleForge</span>
           </span>
-          <span className="eagle-chip bg-[var(--chip)] text-ink-2">Fireworks buildathon</span>
+          <span className="eagle-chip bg-[var(--chip)] text-ink-2 max-sm:hidden">Fireworks buildathon</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
             {badge.label}
           </span>
           <label
             title="Add files — routed exactly like a drop, from any view"
-            className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs cursor-pointer"
+            className="eagle-btn eagle-btn-ghost cursor-pointer px-2.5 py-1 text-xs sm:px-3"
           >
-            ＋ Add files
+            <span className="sm:hidden">＋</span>
+            <span className="hidden sm:inline">＋ Add files</span>
             <input
               id="global-file-input"
               type="file"
@@ -1740,29 +1758,48 @@ export default function App() {
             />
           </label>
           <button
-            onClick={() => setKitPanel((v) => !v)}
-            title="Kit Library — browse all 845 EagleKit tools and add any as a live kit card"
-            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
-          >
-            ◈ Kit Library
-          </button>
-          <button
             onClick={() => setKeyPanel((v) => !v)}
             title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys never leave this browser."
             className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
           >
-            ✦ AI · {modelStatus === 'available'
+            <span className="sm:hidden">✦ AI</span>
+            <span className="hidden sm:inline">✦ AI · {modelStatus === 'available'
               ? (modelSettingsUi.mode === 'pinned' ? `${shortModel(modelSettingsUi.pinnedModel)} · ${modelSettingsUi.activeSlot}` : `auto · ${modelSettingsUi.activeSlot}`)
-              : modelStatus === 'unavailable' ? 'deterministic fallback' : 'off — add a key'}
+              : modelStatus === 'unavailable' ? 'deterministic fallback' : 'off — add a key'}</span>
           </button>
           <button
-            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2"
+            onClick={() => setKitPanel((v) => !v)}
+            title="Kit Library — browse all 845 EagleKit tools and add any as a live kit card"
+            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2 max-md:hidden"
+          >
+            ◈ <span className="hidden lg:inline">Kit Library</span>
+          </button>
+          <button
+            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2 max-md:hidden"
             title="Cycle theme: auto (follows system) → dark → light"
             onClick={() => setTheme((t) => (t === 'auto' ? 'dark' : t === 'dark' ? 'light' : 'auto'))}
           >
             {theme === 'auto' ? 'Theme · auto' : theme === 'dark' ? 'Theme · dark' : 'Theme · light'}
           </button>
-          <span className="eagle-chip bg-[var(--chip)] text-muted">Connected · {deviceLabel()}</span>
+          <button
+            className="eagle-chip relative bg-[var(--chip)] text-muted hover:text-ink-2 md:hidden"
+            title="More: theme, Kit Library"
+            aria-expanded={headerMenu}
+            onClick={() => setHeaderMenu((v) => !v)}
+          >
+            ⋯
+            {headerMenu && (
+              <span className="eagle-card absolute right-0 top-9 z-50 flex w-52 flex-col gap-1 p-2 text-left">
+                <button className="eagle-row cursor-pointer text-[13px]" onClick={() => setTheme((t) => (t === 'auto' ? 'dark' : t === 'dark' ? 'light' : 'auto'))}>
+                  <span aria-hidden>◐</span> Theme · {theme}
+                </button>
+                <button className="eagle-row cursor-pointer text-[13px]" onClick={() => { setKitPanel(true); setHeaderMenu(false); }}>
+                  <span aria-hidden>◈</span> Kit Library
+                </button>
+                <span className="eagle-row text-[11px] text-muted">Local-first · nothing leaves this browser</span>
+              </span>
+            )}
+          </button>
         </div>
       </header>
 
@@ -2191,8 +2228,25 @@ export default function App() {
               <div className="eagle-card eagle-settle mt-10 p-8"><div className="text-sm font-medium text-ink-2">Canvas is empty</div><p className="mt-1 max-w-[60ch] text-xs text-muted">Head to Home, describe an objective and drop a dataset — the workspace composes here, bound to verified computation.</p></div>
               )}
             </div>
-            <aside className={layoutMode === 'liquid' ? 'hidden w-80 shrink-0 xl:block' : layoutMode === 'workstation' ? 'w-80 shrink-0' : 'hidden w-80 shrink-0'}>
-              <div className="eagle-card sticky top-2 p-4">
+            {layoutMode !== 'focus' && (
+              <button
+                onClick={() => setCopilotOpen((v) => !v)}
+                aria-expanded={copilotOpen}
+                title="Agent copilot — reasoning, tasks, jobs, events"
+                className={copilotFabCls}
+              >
+                ✦ Copilot
+              </button>
+            )}
+            {copilotOpen && (
+              <button
+                aria-label="Close copilot"
+                className={copilotBackdropCls}
+                onClick={() => setCopilotOpen(false)}
+              />
+            )}
+            <aside className={copilotAsideCls}>
+              <div className={copilotInnerCls}>
                 <div className="flex items-center justify-between">
                   <div className="eagle-label">✦ Agent — copilot</div>
                   <div className="flex items-center gap-1.5">
@@ -2201,6 +2255,7 @@ export default function App() {
                       <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn px-2 py-0.5 text-[10px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
                     )}
                     <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
+                    <button className={copilotCloseCls} aria-label="Close copilot" onClick={() => setCopilotOpen(false)}>✕</button>
                   </div>
                 </div>
                 {/* FLOW checklist — driven by real kernel events, never decorative */}
@@ -2240,7 +2295,10 @@ export default function App() {
                 <div className="mt-2 flex flex-wrap gap-1">
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? 'model connected' : 'deterministic')}</span>
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{world.artifacts.length} sources</span>
-                  <span className="eagle-chip bg-[var(--chip)] text-muted">{layoutMode}</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-muted" title="Kernel run state — jobs report below">
+                    {jobsList.filter((j) => j.status === 'running').length} running · {jobsList.filter((j) => j.status === 'done').length} done
+                    {jobsList.some((j) => j.status === 'failed') ? ` · ${jobsList.filter((j) => j.status === 'failed').length} failed` : ''}
+                  </span>
                 </div>
 
                 {agentStream ? (
@@ -2509,7 +2567,6 @@ export default function App() {
         <button onClick={() => void buildWorkspace()} disabled={busy} className="eagle-btn eagle-btn-primary disabled:opacity-40">
           <IconBolt size={14} /> Build
         </button>
-        <span className="eagle-chip bg-[var(--chip)] text-muted" title={__EAGLEFORGE_BUILD__}>build {__EAGLEFORGE_BUILD__.slice(0, 7)}</span>
       </footer>
     </div>
   );
