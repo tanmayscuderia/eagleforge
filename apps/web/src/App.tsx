@@ -301,6 +301,12 @@ export default function App() {
     });
     return serverProbeRef.current;
   }, [setModelStatus]);
+  // One idle-deferred zero-token probe: boot itself stays network-free, but the header pill must
+  // never claim off on a deployment that serves models with its own key.
+  useEffect(() => {
+    const id = window.setTimeout(() => { void ensureServerProbe(); }, 1500);
+    return () => window.clearTimeout(id);
+  }, [ensureServerProbe]);
   /** ONE key-class resolver — compose, the copilot loop and the capability chips all read the same truth. */
   const currentKeys = useCallback((): KeyContext => ({
     hasModelKey: modelStatus === 'available' || !!routerConfig.fireworksKey || serverModel || serverModelRef.current,
