@@ -9,7 +9,7 @@
       "title": "bare model composition",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
+      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
@@ -18,8 +18,8 @@
       "errors": [
         "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T11:49:47.075Z",
-      "completedAt": "2026-12-20T11:49:47.075Z"
+      "startedAt": "2026-12-20T12:08:35.385Z",
+      "completedAt": "2026-12-20T12:08:35.385Z"
     },
     {
       "testId": "MODEL-EVAL-B",
@@ -27,7 +27,7 @@
       "title": "composition contract",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
+      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
@@ -36,8 +36,8 @@
       "errors": [
         "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T11:49:47.075Z",
-      "completedAt": "2026-12-20T11:49:47.075Z"
+      "startedAt": "2026-12-20T12:08:35.385Z",
+      "completedAt": "2026-12-20T12:08:35.385Z"
     },
     {
       "testId": "MODEL-EVAL-C",
@@ -45,7 +45,7 @@
       "title": "context retrieval",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
+      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
@@ -54,8 +54,8 @@
       "errors": [
         "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T11:49:47.075Z",
-      "completedAt": "2026-12-20T11:49:47.075Z"
+      "startedAt": "2026-12-20T12:08:35.385Z",
+      "completedAt": "2026-12-20T12:08:35.385Z"
     },
     {
       "testId": "MODEL-EVAL-D",
@@ -63,7 +63,7 @@
       "title": "registry + DAG rules",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
+      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
@@ -72,8 +72,8 @@
       "errors": [
         "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T11:49:47.075Z",
-      "completedAt": "2026-12-20T11:49:47.075Z"
+      "startedAt": "2026-12-20T12:08:35.385Z",
+      "completedAt": "2026-12-20T12:08:35.385Z"
     },
     {
       "testId": "MODEL-EVAL-E",
@@ -81,7 +81,7 @@
       "title": "verified + real repair",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
+      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
@@ -90,8 +90,8 @@
       "errors": [
         "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T11:49:47.075Z",
-      "completedAt": "2026-12-20T11:49:47.075Z"
+      "startedAt": "2026-12-20T12:08:35.385Z",
+      "completedAt": "2026-12-20T12:08:35.385Z"
     },
     {
       "testId": "MODEL-EVAL-F",
@@ -99,7 +99,7 @@
       "title": "two-phase routing",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
+      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
@@ -108,8 +108,8 @@
       "errors": [
         "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T11:49:47.075Z",
-      "completedAt": "2026-12-20T11:49:47.075Z"
+      "startedAt": "2026-12-20T12:08:35.385Z",
+      "completedAt": "2026-12-20T12:08:35.385Z"
     }
   ]
 }

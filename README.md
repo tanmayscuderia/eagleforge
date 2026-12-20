@@ -6,16 +6,16 @@
 | | |
 |---|---|
 | Automated tests | **190 unit · 78 browser** (fail: 0) |
-| Tested commit | 68abc2d · deployed 68abc2d ✅ |
+| Tested commit | 7ece73a · deployed 0c91e13 ⚠️ |
 | Gates executed | local (equivalent CI commands) |
-| Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **verified** → submission **ready-with-limitations** |
+| Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **mismatch** → submission **not-ready** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no provider access) — not verified |
-| Generated | 2026-12-20T11:54:24.797Z |
+| Generated | 2026-12-20T12:10:36.247Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
