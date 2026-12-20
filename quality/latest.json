@@ -1,30 +1,30 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "68abc2d1df337d9c7130f291fab75fa02d6342b5",
-  "deploymentCommit": "68abc2d1df337d9c7130f291fab75fa02d6342b5",
-  "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-20T11:54:24.797Z",
+  "testedCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+  "deploymentCommit": "0c91e13ed866f82c775fa32c3c1b8d0870ab225f",
+  "deploymentMatchesTested": false,
+  "generatedAt": "2026-12-20T12:10:36.247Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
     "modelEnabledExecution": "blocked",
-    "deploymentIdentity": "verified",
+    "deploymentIdentity": "mismatch",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "ready-with-limitations",
+    "submissionReadiness": "not-ready",
     "notes": [
       "Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.",
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "68abc2d1df337d9c7130f291fab75fa02d6342b5",
-    "deployed": "68abc2d1df337d9c7130f291fab75fa02d6342b5",
-    "match": true,
+    "tested": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+    "deployed": "0c91e13ed866f82c775fa32c3c1b8d0870ab225f",
+    "match": false,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "fde9a5b98960324b"
+    "evidenceKey": "fb4eca9f88f7ba37"
   },
   "suites": {
     "unit": {
@@ -32,9 +32,9 @@
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "fde9a5b98960324b",
-        "sha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
-        "stampedAt": "2026-12-20T11:49:50.672Z",
+        "key": "fb4eca9f88f7ba37",
+        "sha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+        "stampedAt": "2026-12-20T12:08:38.864Z",
         "source": "local",
         "matchesTree": true
       }
@@ -49,9 +49,9 @@
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "fde9a5b98960324b",
-        "sha": "149822c03a6a4b7be9902dd53c4edef57f9980c9",
-        "stampedAt": "2026-12-20T11:51:58.400Z",
+        "key": "fb4eca9f88f7ba37",
+        "sha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+        "stampedAt": "2026-12-20T12:10:36.007Z",
         "source": "local",
         "matchesTree": true
       }
