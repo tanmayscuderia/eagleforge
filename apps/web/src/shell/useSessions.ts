@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { useEagle } from '../state/store';
 import { saveSession, listSessions, getSession, deleteSession, type StoredSession } from '../lib/storage';
+import { forgetWorkspace, forgetChat } from '../lib/agentMemory';
 import { speak } from '../lib/tts';
 import type { ExecutionReceipt, ExecutionSnapshot, WorkspaceSpec } from '@eagle/contracts';
 
@@ -41,9 +42,24 @@ export function useSessions({ lastNodeOutputs, addLog, onWorkspaceReplaced }: {
   }, []);
 
   const removeSession = useCallback(async (id: string) => {
-    const { deleteSession } = await import('../lib/storage');
+    const s = await getSession(id).catch(() => undefined);
     await deleteSession(id);
     setSessions((prev) => prev.filter((x) => x.id !== id));
+    // MEM-04 — forget. Once NO saved session references the session's chat or
+    // workspace any more, their scoped records go too (transcript, task tree,
+    // facts, DuckDB tables). A workspace another session still uses stays.
+    if (!s) return;
+    try {
+      const rest = await listSessions();
+      const chats = new Set(rest.map((x) => x.world.sessionId));
+      const spaces = new Set(rest.map((x) => x.world.workspaceId));
+      if (!chats.has(s.world.sessionId)) await forgetChat(s.world.sessionId);
+      if (!spaces.has(s.world.workspaceId)) {
+        await forgetWorkspace(s.world.workspaceId);
+        const { forgetWorkspaceTables } = await import('../lib/duckdb');
+        await forgetWorkspaceTables(s.world.workspaceId).catch(() => undefined);
+      }
+    } catch { /* persistence unavailable — the session itself is already gone */ }
   }, []);
 
   const restoreSession = useCallback(async (id: string) => {
@@ -51,6 +67,7 @@ export function useSessions({ lastNodeOutputs, addLog, onWorkspaceReplaced }: {
     if (!s) return;
     onWorkspaceReplaced?.();
     if (s.plan) setPlan(s.plan);
+    else setPlan(null); // a session saved without a plan restores WITHOUT a plan — never the previous workspace's
     setWorkspaceSpec(s.workspaceSpec);
     setInputs(s.inputs);
     setWorld(s.world);

@@ -35,7 +35,13 @@ with; every number kernel-verified with receipts. Works fully offline.
   ([tool calling](docs/TOOL-CALLING.md))
 - **How the LLM gets tools + context** — the packet, the compose contract,
   where it connects ([tool calling](docs/TOOL-CALLING.md))
-- **Agent copilot panel** — reasoning stream, memory, area-aware chat, live jobs
+- **Agent copilot panel** — reasoning stream, memory with persisted chat +
+  workspace identity (+ New chat recalls a workspace's verified facts; another
+  workspace recalls nothing), owner-bound turns a late reply can never leak
+  out of, area-aware chat, live jobs ([agent memory](docs/AGENT-MEMORY.md))
+- **60 business recipes** — declarative launches over the five studios (12
+  families), readiness derived from your data + the live registry, a sample
+  only ever by explicit choice ([recipes](docs/BUSINESS-RECIPES.md))
 - **Perspective pivot** — the Eagle module's verified standalone, beside the
   analysis, for every spreadsheet
 - **EagleKit catalog** — 845 in-browser tools the reasoner designs with
@@ -86,7 +92,7 @@ slot / pinned model / deterministic fallback`.
   ([DESIGN.md](apps/web/DESIGN.md)) · dense bento layouts with tile-fluid
   numerals · responsive shell — copilot slide-over per layout mode, 0px
   horizontal overflow at 390/768 ([UI contract](docs/UI-CONTRACT.md))
-- 201 unit tests (190 web · 8 api · 3 mcp) + 84 browser E2E (78 + 6 llm-tier, local preview or live) · nightly live audit vs the deploy · sessions persist locally. **Note:** hosted GitHub Actions is quota-blocked for this account — every gate below was executed locally with the exact CI commands (see the ledger's `evidenceSource`; no hosted CI run is claimed).
+- 217 unit tests (206 web · 8 api · 3 mcp) + 91 browser E2E (85 + 6 llm-tier, local preview or live) · nightly live audit vs the deploy · sessions persist locally. **Note:** hosted GitHub Actions is quota-blocked for this account — every gate below was executed locally with the exact CI commands (see the ledger's `evidenceSource`; no hosted CI run is claimed).
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
@@ -112,8 +118,8 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 190 unit tests (parsers, kernel, goldens, action-space invariants, composition validation, layout, templates)
-pnpm test:e2e                             # 84 browser tests (78 + 6 llm-tier; E2E_LOCAL=1 → preview; default → live deploy)
+pnpm --filter @eagle/web test             # 206 unit tests (parsers, kernel, goldens, action-space invariants, composition validation, layout, templates, recipes, approval, scope, identity)
+pnpm test:e2e                             # 91 browser tests (85 + 6 llm-tier; E2E_LOCAL=1 + E2E_BASE_URL=http://127.0.0.1:4173/eagleforge/ → preview; default → live deploy)
 pnpm eval:models                            # grounded model eval (real router → validator → executor); BLOCKED honestly without provider access
 pnpm quality:stamp quality/raw/*.json       # bind evidence to the tree key before quality:report
 pnpm test:visual                          # visual goldens vs design-baseline (local; --update re-baselines)

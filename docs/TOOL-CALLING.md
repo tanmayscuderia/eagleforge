@@ -154,6 +154,20 @@ product.
   mutex + 200-row cap) across ALL registered DuckDB tables. Canonical
   contract: docs/AGENT-INTERFACE.md.
   Lanes without function-calling fall back to the JSON protocol, labeled.
+- **Outcome semantics** (Dec 20 audit — enforced in code, not prompted):
+  every tool answers with the REAL outcome. `registry.invoke` does not throw
+  on an invalid OUTPUT — it reports it — so `run_capability`, the capability
+  chips and `execute-tool` gate success, rendering, `tool.completed` and
+  memory on the capability's `validation` array (an invalid output is a
+  `tool.failed` event and "not credited"). `compose_workspace` returns a
+  discriminated result — `no-dataset` / `stale` / `reattach` — and routes
+  media, image, document and combined studios through THEIR builders. Every
+  turn carries an owner token `{chat, workspace, build epoch}`: a tool may act
+  only while its owner is current, a reply lands only in its owner's
+  transcript, and a workspace replacement stops the loop. Code approvals are
+  bound to ONE immutable proposal (`lib/codeApproval`) — an old button can
+  never approve a newer payload. Chat + workspace ids persist across reloads
+  (`state/store`); the identity model lives in docs/AGENT-MEMORY.md.
 - **JIT catalog execution** — SHIPPED (Dec 18, v2 Dec 19): `scripts/build-jellykit-hosts.mjs`
   bundles EagleKit tools whose `logic.ts` speaks a headless contract —
   `calculate(input)`, `convert(text|file, options)`, `run(text, options)` — into

@@ -9,9 +9,22 @@
  * Persistence: IndexedDB `agent` store (lib/storage) with an in-memory
  * fallback for private mode / tests / SSR. Recall is deterministic —
  * keyword overlap + recency, no embeddings, no network. Everything bounded.
+ *
+ * Identity + provenance: facts are keyed by the PERSISTED workspace id,
+ * threads + task trees by the persisted CHAT id (state/store) — a new chat in
+ * the same workspace still recalls its verified facts, another workspace
+ * recalls nothing. Only the KERNEL marks a fact `verified` (a published,
+ * validator-passed run); model-stated facts stay `draft`. A fact carries the
+ * fingerprint of the dataset it was computed from, so a replaced dataset marks
+ * it stale instead of letting it pose as current. Credentials are redacted
+ * before anything is stored.
  */
-import { getAgentRecord, putAgentRecord } from './storage';
+import { getAgentRecord, putAgentRecord, deleteAgentRecord } from './storage';
 import type { MemoryEvent } from '@eagle/context-fabric';
+import { textHash } from './hashing';
+
+/** Fingerprint of a dataset's text — ties a verified fact to the exact data it was computed from. */
+export const datasetFingerprint = textHash;
 
 // ─── Task tree (L2 — the plan/backtrack/proceed mechanism) ──────────────────
 
@@ -108,6 +121,14 @@ export interface WorkspaceFact {
   at: string;
   kind: FactKind;
   text: string;
+  /** Provenance — only the KERNEL sets this (after a published, validator-passed run). */
+  verified?: boolean;
+  /** The published run that produced a verified fact. */
+  runId?: string;
+  /** Fingerprint of the dataset the fact was computed from — a changed dataset marks it stale. */
+  datasetHash?: string;
+  /** Subject (e.g. the studio title) — a newer verified fact on the same subject supersedes the older one. */
+  subject?: string;
 }
 export interface Playbook {
   objective: string;
@@ -130,16 +151,45 @@ const FACTS_KEY = (workspaceId: string) => `facts.${workspaceId}`;
 const PLAYBOOKS_KEY = 'playbooks';
 const THREAD_KEY = (sessionId: string) => `thread.${sessionId}`;
 
-function cleanText(text: string): string {
-  return String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_FACT_TEXT);
+/** Credentials never become memory — provider keys are redacted before anything is stored. */
+const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bBearer\s+[A-Za-z0-9._-]{12,}/gi, 'Bearer [redacted]'], // bearer headers first — the token may itself be an sk-/fw_ key
+  [/\bfw_[A-Za-z0-9]{12,}/g, 'fw_…[redacted]'],
+  [/\bsk-[A-Za-z0-9_-]{12,}/g, 'sk-…[redacted]'],
+];
+export function redactSecrets(text: string): string {
+  return SECRET_PATTERNS.reduce((acc, [re, rep]) => acc.replace(re, rep), String(text ?? ''));
 }
 
-/** Save a durable workspace fact (L2). Bounded: newest wins, oldest dropped. */
-export async function saveFact(workspaceId: string, kind: string, text: string): Promise<WorkspaceFact[]> {
+function cleanText(text: string): string {
+  return redactSecrets(String(text ?? '').replace(/\s+/g, ' ').trim()).slice(0, MAX_FACT_TEXT);
+}
+
+export interface SaveFactMeta {
+  /** true ONLY from the kernel, after a published run whose validators passed. */
+  verified?: boolean;
+  runId?: string;
+  datasetHash?: string;
+  subject?: string;
+}
+
+/**
+ * Save a durable workspace fact (L2). Bounded: newest wins, oldest dropped.
+ * A VERIFIED fact with a subject supersedes the older verified fact on the
+ * same subject (one current truth per studio, not one per slider move).
+ */
+export async function saveFact(workspaceId: string, kind: string, text: string, meta?: SaveFactMeta): Promise<WorkspaceFact[]> {
   const k = FACT_KINDS.includes(kind as FactKind) ? (kind as FactKind) : 'fact';
-  const fact: WorkspaceFact = { at: new Date().toISOString(), kind: k, text: cleanText(text) };
+  const fact: WorkspaceFact = {
+    at: new Date().toISOString(),
+    kind: k,
+    text: cleanText(text),
+    ...(meta ? { verified: meta.verified === true, ...(meta.runId ? { runId: meta.runId } : {}), ...(meta.datasetHash ? { datasetHash: meta.datasetHash } : {}), ...(meta.subject ? { subject: meta.subject } : {}) } : {}),
+  };
   if (!fact.text) return listFacts(workspaceId);
-  const list = [fact, ...(await loadFacts(workspaceId))].slice(0, MAX_FACTS);
+  // a newer VERIFIED fact on the same subject supersedes the older one (one current truth per studio)
+  const subject = meta?.verified === true ? meta.subject : undefined;
+  const list = [fact, ...(await loadFacts(workspaceId)).filter((f) => !(subject && f.verified === true && f.subject === subject))].slice(0, MAX_FACTS);
   memFacts.set(workspaceId, list);
   try { await putAgentRecord({ key: FACTS_KEY(workspaceId), facts: list }); } catch { /* fallback stays in-page */ }
   return list;
@@ -153,6 +203,11 @@ async function loadFacts(workspaceId: string): Promise<WorkspaceFact[]> {
     const rec = await getAgentRecord<{ facts?: WorkspaceFact[] }>(FACTS_KEY(workspaceId));
     list = Array.isArray(rec?.facts) ? rec.facts.slice(0, MAX_FACTS) : [];
   } catch { list = []; }
+  // a save may have landed while this read was awaiting storage — that list is
+  // newer than this read (the hydration of a fresh workspace must never clobber
+  // the verified fact its own build just recorded)
+  const raced = memFacts.get(workspaceId);
+  if (raced) return raced;
   memFacts.set(workspaceId, list);
   return list;
 }
@@ -186,6 +241,7 @@ async function loadPlaybooks(): Promise<Playbook[]> {
     const rec = await getAgentRecord<{ playbooks?: Playbook[] }>(PLAYBOOKS_KEY);
     list = Array.isArray(rec?.playbooks) ? rec.playbooks.slice(0, MAX_PLAYBOOKS) : [];
   } catch { list = []; }
+  if (memPlaybooks.length) return memPlaybooks; // a save landed during the read — it is newer
   memPlaybooks.push(...list);
   return list;
 }
@@ -248,11 +304,22 @@ export function renderMemoryBlock(parts: {
   episodic: MemoryEvent[];
   facts: WorkspaceFact[];
   playbook: Playbook | null;
-}): string {
+}, opts: { currentDatasetHash?: string } = {}): string {
   const lines: string[] = [];
   if (parts.facts.length) {
     lines.push('WORKSPACE FACTS (durable truths — cite them, never invent):');
-    for (const f of parts.facts.slice(0, 8)) lines.push(`- [${f.kind}] ${f.text}`);
+    for (const f of parts.facts.slice(0, 8)) {
+      // provenance is IN the label: a kernel-verified number can be cited as
+      // fact, a model-stated draft cannot, and a fact from a replaced dataset
+      // must never pose as current
+      const provenance = f.verified === true
+        ? ` · VERIFIED by kernel run ${String(f.runId ?? '').slice(0, 8)}`
+        : f.verified === false ? ' · draft (model-stated, not verified)' : '';
+      const stale = opts.currentDatasetHash && f.datasetHash && f.datasetHash !== opts.currentDatasetHash
+        ? ' · FROM AN EARLIER DATASET VERSION — not current, recompute before citing'
+        : '';
+      lines.push(`- [${f.kind}${provenance}${stale}] ${f.text}`);
+    }
   }
   if (parts.episodic.length) {
     lines.push('RECENT SESSION EVENTS:');
@@ -271,11 +338,22 @@ export interface ThreadTurn {
   text: string;
   at: string;
 }
-export const MAX_THREAD = 20;
+/**
+ * L0 thread bounds. The DISPLAY transcript keeps full turns (2,000 chars) —
+ * it is what the user reads back after a reload; the MODEL still receives a
+ * compact window (last 8 turns, rendered separately). The old 220-char fact
+ * clamp truncated every stored reply mid-sentence.
+ */
+export const MAX_THREAD = 40;
+export const MAX_THREAD_TEXT = 2000;
 
-/** Append one display turn to the persisted thread (oldest dropped). */
+function cleanTurn(text: string): string {
+  return redactSecrets(String(text ?? '').replace(/[ \t]+/g, ' ').trim()).slice(0, MAX_THREAD_TEXT);
+}
+
+/** Append one conversation turn to the persisted thread (oldest dropped). */
 export async function appendThread(sessionId: string, role: 'you' | 'agent', text: string): Promise<void> {
-  const turn: ThreadTurn = { role, text: cleanText(text).slice(0, 400), at: new Date().toISOString() };
+  const turn: ThreadTurn = { role, text: cleanTurn(text), at: new Date().toISOString() };
   if (!turn.text) return;
   const list = [...(memThread.get(sessionId) ?? []), turn].slice(-MAX_THREAD);
   memThread.set(sessionId, list);
@@ -290,11 +368,32 @@ export async function loadThread(sessionId: string): Promise<ThreadTurn[]> {
     const rec = await getAgentRecord<{ turns?: ThreadTurn[] }>(THREAD_KEY(sessionId));
     list = Array.isArray(rec?.turns) ? rec.turns.slice(-MAX_THREAD) : [];
   } catch { list = []; }
+  // a turn appended while this read was awaiting storage is newer than this read
+  const raced = memThread.get(sessionId);
+  if (raced) return raced;
   memThread.set(sessionId, list);
   return list;
 }
 
+/** Forget one chat's transcript (New chat keeps the workspace — the history does not carry over). */
+export async function clearThread(sessionId: string): Promise<void> {
+  memThread.delete(sessionId);
+  try { await deleteAgentRecord(THREAD_KEY(sessionId)); } catch { /* in-page */ }
+}
+
 const TASKS_KEY = (sessionId: string) => `tasks.${sessionId}`;
+
+/** Forget everything scoped to ONE workspace: its durable facts (MEM-04 — delete/forget). */
+export async function forgetWorkspace(workspaceId: string): Promise<void> {
+  memFacts.delete(workspaceId);
+  try { await deleteAgentRecord(FACTS_KEY(workspaceId)); } catch { /* in-page */ }
+}
+
+/** Forget everything scoped to ONE chat: transcript + task tree. */
+export async function forgetChat(sessionId: string): Promise<void> {
+  await clearThread(sessionId);
+  try { await deleteAgentRecord(TASKS_KEY(sessionId)); } catch { /* in-page */ }
+}
 
 export async function saveTasks(sessionId: string, tasks: AgentTask[]): Promise<void> {
   try { await putAgentRecord({ key: TASKS_KEY(sessionId), tasks }); } catch { /* in-page */ }

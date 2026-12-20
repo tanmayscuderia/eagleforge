@@ -20,7 +20,8 @@ import { KitLibrary } from './components/KitLibrary';
 import { loadSettings, shortModel, type ModelSettings, type ProviderSlot } from './lib/modelAccess';
 import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
-import { listFacts, listPlaybooks } from './lib/agentMemory';
+import { listFacts, listPlaybooks, saveFact, datasetFingerprint } from './lib/agentMemory';
+import type { ComposeOutcome } from './lib/composeOutcome';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
 import { renderFeasibilityBlock, suggestCapabilities, capabilitiesForKind, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
 import { tierOf, unlockFor, unplannableCapabilityIds, unknownCapabilitySummary, type KeyContext } from './lib/actionSpace';
@@ -40,7 +41,7 @@ import { makeLocalTranscribeCap } from './lib/localTranscribe';
 import { dedupeFiles, pagesToCsv } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
 import { filesFromZip, fileFromGz } from './lib/archives';
-import { listTables, registerDataset, warmDuckDB } from './lib/duckdb';
+import { listTables, registerDataset, warmDuckDB, setDuckDBWorkspace } from './lib/duckdb';
 import { speak } from './lib/tts';
 import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
 import { validateComponentSpec } from '@eagle/contracts';
@@ -54,6 +55,7 @@ import { useMediaOps } from './shell/useMediaOps';
 import { useAgentCopilot } from './shell/useAgentCopilot';
 import { useVoiceControl } from './shell/useVoiceControl';
 import { resolveTemplate, TEMPLATES, templateById, SALES_SAMPLE_NAME, SALES_SAMPLE_CSV, type WorkspaceTemplate } from './templates/registry';
+import { BUSINESS_RECIPES, RECIPE_COUNT, RECIPE_FAMILIES, recipeById, rankBusinessRecipes, readinessFor, recipeHint, recipeObjective, isTabularRecipe, type BusinessRecipe, type CapabilityTier } from './templates/businessRecipes';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -125,7 +127,7 @@ export default function App() {
   const {
     area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
     receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
-    plan, setPlan, setNodeStatus, nodeStatuses, executor, setPricingRows, setPricingCsvText,
+    plan, setPlan, setNodeStatus, nodeStatuses, executor, setPricingRows, setPricingCsvText, pricingRows, pricingCsvText,
     snapshot, commitSnapshot, markRunning, inputVersion, commitCandidateWorkspace,
     requestBuild, buildRequest, setDispatcher, dispatch,
   } = useEagle();
@@ -145,6 +147,17 @@ export default function App() {
   const [keyHelpOpen, setKeyHelpOpen] = useState(false);
   const [connectCardDismissed, setConnectCardDismissed] = useState(() => localStorage.getItem('eagleforge.hubcard') === '1');
   const [suggested, setSuggested] = useState<Array<{ label: string; run: () => void }>>([]);
+  // Business recipes (Final Pack V2): the gallery, the launch sheet, and the
+  // recipe the CURRENT workspace runs under (banner · Stage B hint · brief)
+  const [recipesOpen, setRecipesOpen] = useState(false);
+  const [recipeQuery, setRecipeQuery] = useState('');
+  const [recipeFamily, setRecipeFamily] = useState('All families');
+  const [pendingRecipeId, setPendingRecipeId] = useState<string | null>(null);
+  const [activeRecipe, setActiveRecipe] = useState<BusinessRecipe | null>(null);
+  /** True when the active recipe was launched over the SYNTHETIC sample — the banner says so, loudly. */
+  const [recipeOnSample, setRecipeOnSample] = useState(false);
+  /** A recipe waiting for the file picker's drop — the new workspace must keep it. */
+  const queuedRecipeRef = useRef<BusinessRecipe | null>(null);
 
   /** Append result cards to the current workspace spec (media options land here). */
   const appendSpecCards = useCallback((cards: WorkspaceComponent[]) => {
@@ -168,9 +181,62 @@ export default function App() {
     buildEpochRef.current += 1;
     userTouchedRef.current = false;
     revokeCodePermits();
+    // The agent loop belongs to the workspace it started in: a replacement
+    // STOPS it (the Stop button's own path). A late turn could neither execute
+    // nor paint (owner guards) — but a visible stop is the honest outcome.
+    if (!agentBuildRef.current) agentAbortHolder.current?.current?.abort();
     return buildEpochRef.current;
   }, []);
   const getBuildEpoch = useCallback((): number => buildEpochRef.current, []);
+  /** AbortController ref of the running agent loop — wired once the copilot hook mounts. */
+  const agentAbortHolder = useRef<{ current: AbortController | null } | null>(null);
+  /** True while the agent's OWN compose runs — that build must not abort its own loop. */
+  const agentBuildRef = useRef(false);
+  /** The outcome of the last tabular compose — buildWorkspace keeps its `string | null` contract for existing callers. */
+  const lastComposeRef = useRef<ComposeOutcome>({ ok: false, reason: 'no-dataset', summary: 'no compose has run yet' });
+  /** The business recipe the current workspace was launched with (null = a native studio). */
+  const activeRecipeRef = useRef<{ id: string } | null>(null);
+
+  /**
+   * VERIFIED FACT (audit P1 — provenance). After a published run the KERNEL
+   * records what was computed, by which run, over which dataset. This is the
+   * only path that marks a fact `verified`; model-stated facts stay drafts.
+   * One current verified fact per studio (subject) — not one per slider move.
+   */
+  const recordVerifiedFact = useCallback((title: string, snap: ExecutionSnapshot, datasetText?: string) => {
+    const st = useEagle.getState();
+    const nums: string[] = [];
+    for (const [id, out] of Object.entries(snap.outputs ?? {})) {
+      const o = (out ?? null) as { value?: unknown; rows?: unknown[] } | null;
+      if (o && typeof o.value === 'number' && Number.isFinite(o.value)) nums.push(`${id} ${Math.round(o.value * 100) / 100}`);
+      else if (o && Array.isArray(o.rows)) nums.push(`${id} ${o.rows.length} rows`);
+      if (nums.length >= 4) break;
+    }
+    const inputs = Object.entries(snap.inputs ?? {}).filter(([, v]) => typeof v === 'number').slice(0, 3).map(([k, v]) => `${k} ${v}`);
+    const text = `${title}: run ${snap.runId.slice(0, 8)} · execution ${snap.executionVerified ? 'verified' : 'incomplete'} · business ${snap.businessVerification}${inputs.length ? ` · ${inputs.join(' · ')}` : ''}${nums.length ? ` · ${nums.join(' · ')}` : ''}`;
+    void saveFact(st.world.workspaceId, 'result', text, { verified: snap.executionVerified, runId: snap.runId, datasetHash: datasetText ? datasetFingerprint(datasetText) : undefined, subject: title });
+  }, []);
+
+  /**
+   * Mint a NEW workspace (+ chat) for a freshly ingested source. The previous
+   * workspace keeps its own facts, transcript and DuckDB tables — reachable
+   * through its saved session, invisible to the new one (audit P1 — identity).
+   * `keepRecipe` is set only while a recipe launch is waiting for this source.
+   */
+  const mintWorkspace = useCallback((keepRecipe = false): { workspaceId: string; sessionId: string } => {
+    if (!keepRecipe) {
+      activeRecipeRef.current = null; // a native build leaves the recipe context
+      queuedRecipeRef.current = null;
+      setActiveRecipe(null);
+      setRecipeOnSample(false);
+    }
+    useEagle.getState().newWorkspace();
+    const w = useEagle.getState().world;
+    setDuckDBWorkspace(w.workspaceId); // registrations from here on belong to the new workspace
+    return { workspaceId: w.workspaceId, sessionId: w.sessionId };
+  }, []);
+  // the DuckDB scope follows the live workspace id (restore, new chat, new data)
+  useEffect(() => { setDuckDBWorkspace(world.workspaceId); }, [world.workspaceId]);
 
   // Media operations — local DSP / gateway ops for audio, video and image studios.
   const {
@@ -320,7 +386,7 @@ export default function App() {
   // Session persistence — save/restore/remove + activity heatmap (shell hook).
   const { sessions, setSessions, persist, removeSession, restoreSession, heatmap } = useSessions({ lastNodeOutputs, addLog, onWorkspaceReplaced: invalidatePending });
 
-  const ingest = useCallback(async (name: string, text: string) => {
+  const ingest = useCallback(async (name: string, text: string, keepRecipe = false) => {
     setBusy(true);
     try {
       addLog(`ingesting ${name}…`);
@@ -328,6 +394,9 @@ export default function App() {
       setPricingRows(rows);
       setPricingCsvText(text);
       addLog(`✓ ${summary}`);
+      // a NEW dataset is a NEW workspace (and chat) — the previous dataset's
+      // facts, transcript and tables stay with its own session, never leak here
+      mintWorkspace(keepRecipe);
       setWorld({
         artifacts: [{ id: crypto.randomUUID(), kind: 'table', name, byteSize: new Blob([text]).size }],
         availableCapabilities: registry.all().map((c) => c.id),
@@ -335,9 +404,9 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [registry, setWorld, addLog, setPricingRows, setPricingCsvText]);
+  }, [registry, setWorld, addLog, setPricingRows, setPricingCsvText, mintWorkspace]);
 
-  const buildMedia = useCallback(async (file: File, kind: 'audio' | 'video') => {
+  const buildMedia = useCallback(async (file: File, kind: 'audio' | 'video', keepRecipe = false) => {
     setMediaFile(file);
     addLog(`ingesting ${kind}: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     const capId = kind === 'audio' ? 'jellykit.audio.analyze.v1' : 'eagle.media.video.inspect.v1';
@@ -380,6 +449,7 @@ export default function App() {
     setPlan(plan);
     setWorkspaceSpec(spec);
     setInputs({});
+    mintWorkspace(keepRecipe); // a media studio is its own workspace (+ chat)
     setWorld({ artifacts: [{ id: crypto.randomUUID(), kind, name: file.name, byteSize: file.size }] });
     setArea('canvas');
     const runId = crypto.randomUUID();
@@ -408,11 +478,12 @@ export default function App() {
     if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); return null; }
     lastNodeOutputs.current = staging;
     setReceipt({ ...receipt, businessVerified: true });
+    recordVerifiedFact(spec.title, mediaSnap);
     addLog(`${receipt.verified ? '✓' : '⚠'} ${kind} workspace ready — processed locally, nothing uploaded`);
     return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
-  const buildImageStudio = useCallback(async (file: File) => {
+  const buildImageStudio = useCallback(async (file: File, keepRecipe = false) => {
     lastImageFile.current = file;
     setVisionBullets(null);
     addLog(`ingesting image: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
@@ -443,6 +514,7 @@ export default function App() {
     setPlan(plan);
     setWorkspaceSpec(spec);
     setInputs({ originalKb: Math.round(file.size / 1024) });
+    mintWorkspace(keepRecipe); // an image studio is its own workspace (+ chat)
     setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'image', name: file.name, byteSize: file.size }] });
     setArea('canvas');
     const runId = crypto.randomUUID();
@@ -471,6 +543,7 @@ export default function App() {
     if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); return null; }
     lastNodeOutputs.current = staging;
     setReceipt({ ...receipt, businessVerified: true });
+    recordVerifiedFact(spec.title, mediaSnap);
     addLog(`${receipt.verified ? '✓' : '⚠'} image studio ready — compressed locally, nothing uploaded`);
     return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
@@ -481,7 +554,7 @@ export default function App() {
    * CAS-guarded snapshot; cards carry region hints so Workstation mode docks
    * them (media main, controls left, export bottom).
    */
-  const buildCombinedStudio = useCallback(async (items: Array<{ file: File; kind: string }>) => {
+  const buildCombinedStudio = useCallback(async (items: Array<{ file: File; kind: string }>, keepRecipe = false) => {
     if (!items.length) return;
     setBusy(true);
     const jobC = jobs.begin(`Combined workstation — ${items.length} sources`, 'kernel');
@@ -489,6 +562,7 @@ export default function App() {
       events.newCorrelation();
       invalidatePending();
       revisionRef.current += 1;
+      mintWorkspace(keepRecipe); // the combined workstation is its own workspace (+ chat)
       const nodes: ExecutionPlan['nodes'] = [];
       const components: WorkspaceComponent[] = [];
       const pick = (pred: (k: string) => boolean) => items.find((i) => pred(i.kind));
@@ -537,6 +611,7 @@ export default function App() {
       setPlan(plan);
       setWorkspaceSpec(spec);
       setInputs({});
+      setWorld({ artifacts: items.map((i) => ({ id: crypto.randomUUID(), kind: i.kind, name: i.file.name, byteSize: i.file.size })) });
       setArea('canvas');
       events.emit('dataset.loaded', { workspaceId: 'combined-studio', sessionId: useEagle.getState().world.sessionId, inputVersion: useEagle.getState().inputVersion, workspaceRevision: revisionRef.current }, { sources: items.length }, 'kernel');
       const runId = crypto.randomUUID();
@@ -567,6 +642,7 @@ export default function App() {
       setReceipt({ ...receipt, businessVerified: true });
       events.emit('workspace.committed', { workspaceId: 'combined-studio', sessionId: useEagle.getState().world.sessionId, inputVersion: useEagle.getState().inputVersion, workspaceRevision: revisionRef.current }, { sources: items.length, nodes: nodes.length }, 'kernel');
       remember(useEagle.getState().world.sessionId, 'compose', `combined workstation — ${items.length} sources, ${nodes.length} nodes`);
+      recordVerifiedFact(spec.title, combinedSnap);
       jobs.done(jobC, `${receipt.verified ? 'verified' : 'partial'} · ${nodes.length} nodes`);
       addLog(`${receipt.verified ? '✓' : '⚠'} combined workstation — ${items.length} sources in one snapshot, all local`);
       return await persist(spec, combinedSnap, receipt, `${spec.title}`);
@@ -582,7 +658,7 @@ export default function App() {
    * Document Studio — PDF/DOCX extracted locally (pdf.js/mammoth), pages also
    * registered as a DuckDB dataset so the text is SQL-searchable.
    */
-  const buildDocumentStudio = useCallback(async (file: File) => {
+  const buildDocumentStudio = useCallback(async (file: File, keepRecipe = false) => {
     addLog(`ingesting document: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     invalidatePending();
     revisionRef.current += 1;
@@ -616,6 +692,7 @@ export default function App() {
     setPlan(plan);
     setWorkspaceSpec(spec);
     setInputs({});
+    mintWorkspace(keepRecipe); // a document studio is its own workspace (+ chat)
     setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'document', name: file.name, byteSize: file.size }] });
     setArea('canvas');
     const runId = crypto.randomUUID();
@@ -670,6 +747,7 @@ export default function App() {
     if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); return null; }
     lastNodeOutputs.current = staging;
     setReceipt({ ...receipt, businessVerified: true });
+    recordVerifiedFact(spec.title, docSnap);
     addLog(`${receipt.verified ? '✓' : '⚠'} document studio ready — extracted locally, nothing uploaded`);
     // persist the committed studio BEFORE the model read — a late model result
     // never decides whether a verified session exists
@@ -860,6 +938,7 @@ export default function App() {
       return null;
     }
     setReceipt(verifiedReceipt);
+    recordVerifiedFact(spec?.title ?? plan.workspaceId, finalSnap, st.pricingCsvText);
     if (milestoneCard) {
       const cur = useEagle.getState().workspaceSpec;
       if (cur && !cur.components.some((c) => c.id === milestoneCard.id)) setWorkspaceSpec({ ...cur, components: [...cur.components, milestoneCard] });
@@ -877,9 +956,15 @@ export default function App() {
       const st = useEagle.getState();
       const rows = st.pricingRows;
       const csvText = st.pricingCsvText;
-      if (!rows.length || !csvText) { addLog('⚠ no dataset ingested yet — drop a CSV/Excel first'); return null; }
+      if (!rows.length || !csvText) {
+        lastComposeRef.current = { ok: false, reason: 'no-dataset', summary: 'no dataset ingested — drop a CSV/Excel first, then compose again (nothing was built)' };
+        addLog('⚠ no dataset ingested yet — drop a CSV/Excel first');
+        return null;
+      }
       const objText = objectiveOverride ?? objective;
       const sessionId = st.world.sessionId;
+      // the objective is the world's goal — the copilot brief and the packet read it
+      st.setWorld({ intent: { ...st.world.intent, goal: objText, successCriteria: activeRecipeRef.current ? st.world.intent.successCriteria : [] } });
       const shape = detectShape(profileTable(rows));
       const t0 = performance.now();
       const epoch = invalidatePending();
@@ -955,10 +1040,15 @@ export default function App() {
           // the data and the template actually need.
           const kindCaps = ingestedKindsRef.current.length ? ingestedKindsRef.current : (['csv'] as FileKind[]);
           const templateHit = resolveTemplate({ objective: objText, kinds: kindCaps, shape });
+          // BUSINESS RECIPE (Final Pack): a confident trigger match — or the recipe
+          // this workspace was launched under — narrows the inventory and the hint
+          const recipeRank = rankBusinessRecipes(BUSINESS_RECIPES, { objective: objText, kinds: kindCaps, explicitRecipeId: activeRecipeRef.current?.id });
+          const recipeMatch = recipeRank.selected?.recipe ?? null;
           const inventoryIds = [...new Set<string>([
             ...caps.map((c) => c.id),
             ...capabilitiesForKind(registry, kindCaps[0], keys).filter((e) => e.availability === 'local').map((e) => e.id),
             ...templateHit.template.capabilities,
+            ...(recipeMatch?.capabilities ?? []),
           ])].filter((id) => registry.get(id)).slice(0, 15);
           const toolInventory = inventoryIds.map((id) => {
             const c = registry.get(id)!;
@@ -1057,7 +1147,7 @@ export default function App() {
           const chosen = selectedIds.length >= 3 ? selectedIds : inventoryIds;
           const capLines = chosen.map((id) => { const c = registry.get(id)!; return `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`; });
           const profileSummary = `table with ${rows.length} rows; columns: ${columns.join(', ')}`;
-          const composeSystem = packetSystemText(packet, chosen) + `\n\nTEMPLATE MATCH: ${templateHit.template.id} — ${templateHit.template.compositionHint}`;
+          const composeSystem = packetSystemText(packet, chosen) + `\n\nTEMPLATE MATCH: ${templateHit.template.id} — ${templateHit.template.compositionHint}` + (recipeMatch ? `\n\n${recipeHint(recipeMatch)}` : '');
           let { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
 
           if (!composition) {
@@ -1151,6 +1241,7 @@ export default function App() {
           });
           if (!committed) { superseded('the workspace changed — recompose dropped'); return; }
           revisionRef.current = revisionB;
+          recordVerifiedFact(specB.title, outcome.snapshot, csvText);
           lastNodeOutputs.current = new Map(Object.entries(outcome.snapshot.outputs));
           // attribution — ONLY for the composition that was actually committed
           lastModelCall.current = composeCalls;
@@ -1167,13 +1258,64 @@ export default function App() {
           addLog(`⚠ AI upgrade skipped: ${(e as Error).message}`);
         }
       })();
+      // the tabular compose keeps its `string | null` contract for existing
+      // callers; the REAL outcome (for the agent) is recorded alongside
+      lastComposeRef.current = committedA
+        ? { ok: true, sessionId: committedA.sessionId, summary: `stage A committed in ${stageAMs}ms (${shape} studio, ${planA.nodes.length} nodes); the model upgrade (stage B) follows only when a model is reachable` }
+        : { ok: false, reason: 'stale', summary: 'stage A was superseded by a newer run — nothing was committed' };
       return committedA?.sessionId ?? null;
     } finally {
       setBusy(false);
       const { listSessions } = await import('./lib/storage');
       void listSessions().then(setSessions).catch(() => undefined);
     }
-  }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog, persist, commitCandidateWorkspace, invalidatePending, ensureServerProbe, currentKeys]);
+  }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog, persist, commitCandidateWorkspace, invalidatePending, ensureServerProbe, currentKeys, recordVerifiedFact]);
+
+  /**
+   * composeWorkspace — the AGENT-facing build (audit P0: honest compose
+   * outcome). Routes to the RIGHT builder for the current studio: media,
+   * image, document and combined studios have real builders (they used to be
+   * pushed through the tabular path and reported ok:true over a null build).
+   * While it runs, the agent's own loop is exempt from the replacement abort.
+   */
+  const composeWorkspace = useCallback(async (objectiveOverride?: string): Promise<ComposeOutcome> => {
+    const st = useEagle.getState();
+    const ws = st.plan?.workspaceId ?? '';
+    const objText = objectiveOverride ?? objective;
+    const keepRecipe = !!activeRecipeRef.current; // an agent rebuild inside a recipe workspace keeps the recipe context
+    agentBuildRef.current = true;
+    try {
+      if (objText) setObjective(objText);
+      if (ws === 'audio-studio' || ws === 'video-inspector') {
+        if (!mediaFile) return { ok: false, reason: 'reattach', summary: `the ${ws === 'audio-studio' ? 'audio' : 'video'} file is no longer in memory — drop it again to rebuild this studio` };
+        const sid = await buildMedia(mediaFile, ws === 'audio-studio' ? 'audio' : 'video', keepRecipe);
+        return sid ? { ok: true, sessionId: sid, summary: `${ws} rebuilt through the media builder — local DSP, committed in one snapshot` } : { ok: false, reason: 'stale', summary: 'the media rebuild was superseded by a newer workspace — nothing was committed' };
+      }
+      if (ws === 'image-studio') {
+        if (!lastImageFile.current) return { ok: false, reason: 'reattach', summary: 'the image is no longer in memory — drop it again to rebuild this studio' };
+        const sid = await buildImageStudio(lastImageFile.current, keepRecipe);
+        return sid ? { ok: true, sessionId: sid, summary: 'image studio rebuilt — compressed locally, committed in one snapshot' } : { ok: false, reason: 'stale', summary: 'the image rebuild was superseded — nothing was committed' };
+      }
+      if (ws === 'document-studio') {
+        const name = st.world.artifacts[0]?.name;
+        const doc = lastFilesRef.current.find((f) => isDocumentKind(f.kind as FileKind) && f.file.name === name)?.file
+          ?? lastFilesRef.current.find((f) => isDocumentKind(f.kind as FileKind))?.file;
+        if (!doc) return { ok: false, reason: 'reattach', summary: 'the document file is no longer in memory — re-attach it (or restore its session) to rebuild this studio' };
+        const sid = await buildDocumentStudio(doc, keepRecipe);
+        return sid ? { ok: true, sessionId: sid, summary: `document studio rebuilt — extracted locally from ${doc.name}, committed` } : { ok: false, reason: 'stale', summary: 'the document rebuild was superseded — nothing was committed' };
+      }
+      if (ws === 'combined-studio') {
+        if (!lastFilesRef.current.length) return { ok: false, reason: 'reattach', summary: 'the source files are no longer in memory — drop them again to rebuild the combined workstation' };
+        const sid = await buildCombinedStudio(lastFilesRef.current, keepRecipe);
+        return sid ? { ok: true, sessionId: sid, summary: 'combined workstation rebuilt — every source family in one snapshot' } : { ok: false, reason: 'stale', summary: 'the combined rebuild was superseded — nothing was committed' };
+      }
+      const sessionId = await buildWorkspace(objText);
+      const outcome = lastComposeRef.current;
+      return outcome.ok ? { ok: true, sessionId: sessionId ?? outcome.sessionId, summary: outcome.summary } : outcome;
+    } finally {
+      agentBuildRef.current = false;
+    }
+  }, [objective, mediaFile, buildMedia, buildImageStudio, buildDocumentStudio, buildCombinedStudio, buildWorkspace]);
 
   /**
    * One-click template launch (audit Phase 4): tabular templates load a
@@ -1185,10 +1327,90 @@ export default function App() {
     const t = templateById(id);
     if (!t) return;
     setObjective(t.launchObjective);
+    // NEVER overwrite a real dataset by choosing a template (audit P1): the
+    // sample loads only when nothing is ingested OR what is ingested is itself
+    // a sample. A real dataset stays and the SAME kernel builds over it.
+    const st = useEagle.getState();
+    const current = st.world.artifacts[0]?.name ?? '';
+    const isSample = current === PRICING_FIXTURE_NAME || current === SALES_SAMPLE_NAME;
+    if (t.sample && st.pricingRows.length && !isSample) {
+      addLog(`template ${t.id}: keeping your dataset (${current || 'ingested table'}) — no sample loaded; building over it`);
+      await buildWorkspace(t.launchObjective);
+      return;
+    }
     if (t.sample === 'pricing') { await loadFixture(); await buildWorkspace(t.launchObjective); return; }
     if (t.sample === 'generic') { await ingest(SALES_SAMPLE_NAME, SALES_SAMPLE_CSV); await buildWorkspace(t.launchObjective); return; }
     document.getElementById('file-input')?.click();
-  }, [ingest, loadFixture, buildWorkspace]);
+  }, [ingest, loadFixture, buildWorkspace, addLog]);
+
+  /** The recipe the current workspace runs under — banner, Stage B hint, copilot brief, follow-up intents. */
+  const applyRecipe = useCallback((recipe: BusinessRecipe) => {
+    activeRecipeRef.current = { id: recipe.id };
+    setActiveRecipe(recipe);
+    setLayoutMode(recipe.mode);
+    setObjective(recipeObjective(recipe));
+    const w = useEagle.getState().world;
+    useEagle.getState().setWorld({ intent: { ...w.intent, goal: recipeObjective(recipe), successCriteria: recipe.steps.slice(0, 6) } });
+    addLog(`recipe ${recipe.id} — ${recipe.title} on ${TEMPLATES[recipe.baseTemplateId].title}: objective set, ${recipe.steps.length} steps guided · verify: ${recipe.verification}`);
+  }, [addLog]);
+
+  /** Open the file picker for a recipe launch — the coming drop builds a workspace that KEEPS the recipe. */
+  const queueRecipeForDrop = useCallback((recipe: BusinessRecipe) => {
+    queuedRecipeRef.current = recipe;
+    activeRecipeRef.current = { id: recipe.id };
+    setActiveRecipe(recipe);
+    setObjective(recipeObjective(recipe));
+    setLayoutMode(recipe.mode);
+    document.getElementById('file-input')?.click();
+  }, []);
+
+  /**
+   * Launch a business recipe: the base studio builds through the SAME kernel
+   * with the recipe's objective; steps are guided (banner + brief), follow-ups
+   * are intents for the agent. `source` decides what the studio builds over:
+   *   current — what is already in memory (never replaced)
+   *   sample  — the synthetic sales fixture, only when no real table is present
+   *   browse  — the file picker; the drop's new workspace keeps the recipe
+   */
+  const launchRecipe = useCallback(async (recipe: BusinessRecipe, source: 'current' | 'sample' | 'browse') => {
+    setPendingRecipeId(null);
+    setRecipesOpen(false);
+    setObjective(recipeObjective(recipe));
+    setLayoutMode(recipe.mode);
+    const st = useEagle.getState();
+    if (isTabularRecipe(recipe)) {
+      if (source === 'browse') { queueRecipeForDrop(recipe); return; }
+      if (source === 'sample') {
+        await ingest(SALES_SAMPLE_NAME, SALES_SAMPLE_CSV, true);
+        addLog('sample data loaded — SYNTHETIC (sales by region), clearly labeled; drop your own table to run this recipe on real data');
+        setRecipeOnSample(true);
+      } else setRecipeOnSample(false);
+      activeRecipeRef.current = { id: recipe.id };
+      await buildWorkspace(recipeObjective(recipe));
+      applyRecipe(recipe);
+      return;
+    }
+    if (recipe.baseTemplateId === 'document-intelligence') {
+      const name = st.world.artifacts[0]?.name;
+      const doc = lastFilesRef.current.find((f) => isDocumentKind(f.kind as FileKind) && f.file.name === name)?.file
+        ?? lastFilesRef.current.find((f) => isDocumentKind(f.kind as FileKind))?.file;
+      if (source === 'browse' || !doc) { queueRecipeForDrop(recipe); return; }
+      await buildDocumentStudio(doc, true);
+      applyRecipe(recipe);
+      return;
+    }
+    if (recipe.baseTemplateId === 'media-lab') {
+      const file = lastImageFile.current ?? mediaFile;
+      const kind = file ? (lastFilesRef.current.find((f) => f.file === file)?.kind ?? 'audio') : null;
+      if (source === 'browse' || !file) { queueRecipeForDrop(recipe); return; }
+      if (kind === 'image') await buildImageStudio(file, true); else await buildMedia(file, kind === 'video' ? 'video' : 'audio', true);
+      applyRecipe(recipe);
+      return;
+    }
+    if (source === 'browse' || !lastFilesRef.current.length) { queueRecipeForDrop(recipe); return; }
+    await buildCombinedStudio(lastFilesRef.current, true);
+    applyRecipe(recipe);
+  }, [ingest, buildWorkspace, buildDocumentStudio, buildImageStudio, buildMedia, buildCombinedStudio, applyRecipe, queueRecipeForDrop, addLog, mediaFile]);
 
 
   /** Render ONE capability output as an honest card (shape-mapped, never faked). */
@@ -1220,6 +1442,15 @@ export default function App() {
       const props = Object.keys((cap.inputSchema.properties ?? {}) as Record<string, unknown>);
       const input: Record<string, unknown> = props.includes('fileRef') ? { fileRef: 'active' } : {};
       const r = await registry.invoke(id, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'chip', credentials: { apiBase: routerConfig.apiBase, ...(keys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+      // OUTPUT VALIDATION IS THE TRUTH — an invalid output is never rendered or logged as a result
+      const failed = r.validation.filter((v) => !v.valid);
+      if (failed.length) {
+        const why = failed.map((v) => v.validator).join(', ');
+        jobs.fail(jobC, `output validation failed (${why})`);
+        addLog(`⚠ ${id} — ran but OUTPUT VALIDATION failed (${why}) — result not credited`);
+        pushToast(`${id}: output validation failed — not credited`, 'warn');
+        return;
+      }
       renderCapabilityOutput(id, r.output);
       jobs.done(jobC);
       addLog(`✓ ${id} — executed + validated`);
@@ -1472,15 +1703,14 @@ export default function App() {
       case 'filter': {
         const key = String(req.arguments.key ?? '');
         if (key) return dispatchWorkspaceAction({ type: 'input.update', key, value: req.arguments.value });
-        await buildWorkspace();
-        return { ok: true, summary: 'workspace rebuilt through the kernel (stage A committed; stage B follows when a model is available)' };
+        return composeWorkspace();
       }
       case 'open-panel':
         setArea('canvas');
         return { ok: true, summary: 'canvas opened' };
       case 'compose-workspace':
-        await buildWorkspace();
-        return { ok: true, summary: 'workspace recomposed through the kernel' };
+        // the REAL outcome — a missing dataset or a superseded build is never reported as success
+        return composeWorkspace(String(req.arguments.objective ?? ''));
       case 'create-artifact': {
         // artifact from the committed snapshot only — never mid-run state
         const snap = useEagle.getState().snapshot;
@@ -1506,10 +1736,18 @@ export default function App() {
             workspaceId: req.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: req.actionId,
             credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
           });
-          (window as unknown as Record<string, unknown>).__eagleforgeLastToolResult = { capabilityId: capId, output: r.output, valid: r.validation.every((v) => v.valid) };
-          events.emit('tool.completed', evCtx(), { capabilityId: capId }, 'kernel');
-          addLog(`✓ tool ${capId} → ${JSON.stringify(r.output).slice(0, 120)}`);
-          return { ok: r.validation.every((v) => v.valid), summary: `${capId} executed${r.validation.every((v) => v.valid) ? ' + validated' : ' — output validation failed'}` };
+          const valid = r.validation.every((v) => v.valid);
+          (window as unknown as Record<string, unknown>).__eagleforgeLastToolResult = { capabilityId: capId, output: r.output, valid };
+          if (valid) {
+            events.emit('tool.completed', evCtx(), { capabilityId: capId }, 'kernel');
+            addLog(`✓ tool ${capId} → ${JSON.stringify(r.output).slice(0, 120)}`);
+            return { ok: true, summary: `${capId} executed + validated` };
+          }
+          // an INVALID output is a failure — never a completed event or a ✓ line (audit P0)
+          const why = r.validation.filter((v) => !v.valid).map((v) => v.validator).join(', ');
+          events.emit('tool.failed', evCtx(), { capabilityId: capId, error: `output validation failed (${why})` }, 'kernel');
+          addLog(`⚠ tool ${capId} — output validation failed (${why}); result not credited`);
+          return { ok: false, summary: `${capId} ran but output validation failed (${why}) — not credited` };
         } catch (e) {
           events.emit('tool.failed', evCtx(), { capabilityId: capId, error: (e as Error).message.slice(0, 80) }, 'kernel');
           addLog(`⚠ tool ${capId} failed: ${(e as Error).message}`);
@@ -1529,19 +1767,21 @@ export default function App() {
         return dispatchWorkspaceAction(wa);
       }
     }
-  }, [addLog, dispatchWorkspaceAction, buildWorkspace, setArea, registry]);
+  }, [addLog, dispatchWorkspaceAction, composeWorkspace, setArea, registry]);
 
   // The copilot — agent loop + layered memory + task tree (shell hook). Declared
   // AFTER dispatchAction/buildWorkspace: agentAct's dep array reads them here.
   const {
     agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, taskTree, memTick,
-    agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct,
+    agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct, agentNewChat,
   } = useAgentCopilot({
     objective, mediaFile, selection, ingestedKindsRef, currentKeys, ensureServerProbe,
-    buildWorkspace, dispatchAction, runCapabilityChip,
+    composeWorkspace, getBuildEpoch, dispatchAction, runCapabilityChip,
     runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames,
     setKeyPanel, setSuggested, addLog,
   });
+  // the replacement guard (invalidatePending, declared earlier) stops the loop through this holder
+  agentAbortHolder.current = agentAbortRef;
 
   /** Contextual one-click actions per studio (deterministic — always available). */
   useEffect(() => {
@@ -1584,6 +1824,7 @@ export default function App() {
 
   const runSearch = useCallback(async (query: string) => {
     addLog(`searching: "${query}"…`);
+    mintWorkspace(); // the search results are their own workspace (+ chat)
     try {
       const st = useEagle.getState();
       const runId = crypto.randomUUID();
@@ -1624,9 +1865,9 @@ export default function App() {
       setArea('canvas');
       addLog(rows.length ? `✓ ${rows.length} evidence results` : '⚠ no results — index documents via the Eagle gateway (EAGLE_TOKEN env) or check gateway config');
     } catch (e) {
-      addLog(`⚠ ${(e as Error).message}`);
+      addLog(`⚠ search failed: ${(e as Error).message}`);
     }
-  }, [registry, addLog, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, receipt]);
+  }, [registry, addLog, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, receipt, mintWorkspace]);
 
   // dispatcher registration (Lens + command bar + sliders route through here);
   // dispatchAction is exposed for kernel clients (MCP/tests) — the SAME gate
@@ -1642,6 +1883,12 @@ export default function App() {
       state: () => {
         const st = useEagle.getState();
         return { revision: st.workspaceSpec?.revision ?? 0, components: (st.workspaceSpec?.components ?? []).map((c) => ({ id: c.id, type: c.type })) };
+      },
+      // identity affordance (read-only): who owns the current conversation —
+      // e2e proves switch isolation + cross-chat recall against these ids
+      identity: () => {
+        const st = useEagle.getState();
+        return { workspaceId: st.world.workspaceId, sessionId: st.world.sessionId, artifacts: st.world.artifacts.map((a) => a.name), runId: st.snapshot?.runId ?? null, recipeId: activeRecipeRef.current?.id ?? null };
       },
     };
     return () => setDispatcher(null);
@@ -1694,7 +1941,7 @@ export default function App() {
     });
 
   /** Any tabular format (XLSX/XLS/ODS/JSON/NDJSON/YAML/TOML/XML) → CSV → ingest. */
-  const importTable = useCallback(async (file: File, objectiveOverride?: string) => {
+  const importTable = useCallback(async (file: File, objectiveOverride?: string, keepRecipe = false) => {
     addLog(`ingesting table: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     try {
       const { output } = await registry.invoke('eagle.data.import_table.v1', { file }, {
@@ -1702,7 +1949,7 @@ export default function App() {
       });
       const { csv, profile } = output as { csv: string; profile: { rowCount: number } };
       if (!profile.rowCount) { addLog(`⚠ ${file.name}: no rows found`); return; }
-      await ingest(file.name, csv);
+      await ingest(file.name, csv, keepRecipe);
       return await buildWorkspace(objectiveOverride);
     } catch (e) {
       addLog(`⚠ ${file.name}: ${(e as Error).message}`);
@@ -1715,6 +1962,7 @@ export default function App() {
 
   const routeDropped = useCallback(async (incoming: File[]): Promise<void> => {
     const files = dedupeFiles(incoming); // dt.files AND webkitGetAsEntry double-collect
+    const keepRecipe = !!queuedRecipeRef.current; // a recipe launch is waiting for this drop
     const brief = classifyDrop(files.map((f) => f.name));
     setDropBrief(brief); // instant — the UI knows before parsing starts
     // a stale objective (sample default or empty) must not drive the wrong composition
@@ -1759,8 +2007,8 @@ export default function App() {
       setBatchProgress((p) => (p ? { ...p, done: Math.min(p.total, p.done + 1) } : p));
     };
 
-    for (const d of docs) track(await buildDocumentStudio(d.file), `Document Studio · ${d.file.name}`, 'document');
-    for (const d of tables) track(await importTable(d.file, effectiveObjective), `Analytics Studio · ${d.file.name}`, 'table');
+    for (const d of docs) track(await buildDocumentStudio(d.file, keepRecipe), `Document Studio · ${d.file.name}`, 'document');
+    for (const d of tables) track(await importTable(d.file, effectiveObjective, keepRecipe), `Analytics Studio · ${d.file.name}`, 'table');
     for (const a of archives) {
       if (archiveDepth.current >= SIZE_CAPS.zipDepth) { addLog(`⚠ ${a.file.name}: nested archives deeper than ${SIZE_CAPS.zipDepth} levels skipped`); continue; }
       try {
@@ -1776,15 +2024,15 @@ export default function App() {
     }
     if (csvs.length) {
       for (const d of csvs) {
-        await ingest(d.file.name, await d.file.text());
+        await ingest(d.file.name, await d.file.text(), keepRecipe);
         track(await buildWorkspace(effectiveObjective), `Analytics Studio · ${d.file.name}`, 'table');
       }
       if (csvs.length > 1) addLog(`ℹ ${csvs.length} CSVs ingested — multi-dataset joins land next sprint`);
     }
-    for (const d of sheets) track(await importTable(d.file, effectiveObjective), `Analytics Studio · ${d.file.name}`, 'table');
-    for (const d of audios) track(await buildMedia(d.file, 'audio'), `Audio Studio · ${d.file.name}`, 'audio');
-    for (const v of videos) track(await buildMedia(v.file, 'video'), `Video Inspector · ${v.file.name}`, 'video');
-    for (const img of images) track(await buildImageStudio(img.file), `Image Studio · ${img.file.name}`, 'image');
+    for (const d of sheets) track(await importTable(d.file, effectiveObjective, keepRecipe), `Analytics Studio · ${d.file.name}`, 'table');
+    for (const d of audios) track(await buildMedia(d.file, 'audio', keepRecipe), `Audio Studio · ${d.file.name}`, 'audio');
+    for (const v of videos) track(await buildMedia(v.file, 'video', keepRecipe), `Video Inspector · ${v.file.name}`, 'video');
+    for (const img of images) track(await buildImageStudio(img.file, keepRecipe), `Image Studio · ${img.file.name}`, 'image');
     if (batch.length > 1) {
       setLastBatch(batch);
       setViewingId(batch[batch.length - 1].id);
@@ -1793,10 +2041,15 @@ export default function App() {
     setBatchProgress(null);
     // offer the DERIVED capability options for what was ingested — user selects, or the agent runs them
     offerCapabilityChips(ok[0].kind);
+    // the drop a recipe launch was waiting for — its new workspace keeps the recipe context
+    if (keepRecipe && queuedRecipeRef.current) {
+      applyRecipe(queuedRecipeRef.current);
+      queuedRecipeRef.current = null;
+    }
     // the drop brief is EVIDENCE of the instant classification — it persists
     // until the next drop replaces it (clearing it here raced every consumer,
     // including tests, and hid the intent the moment parsing finished)
-  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable, buildCombinedStudio, offerCapabilityChips]);
+  }, [addLog, ingest, buildWorkspace, buildMedia, buildImageStudio, buildDocumentStudio, importTable, buildCombinedStudio, offerCapabilityChips, applyRecipe]);
   routeDroppedRef.current = routeDropped;
 
   const onDrop = useCallback(async (e: React.DragEvent) => {
@@ -1894,6 +2147,52 @@ export default function App() {
   const heatmapArr = heatmap.arr;
   const heatmapLabels = heatmap.labels;
 
+  // ── Business recipes: readiness is DERIVED per render from the real inputs + the live registry ──
+  const recipeTier = useCallback((id: string): CapabilityTier => {
+    const cap = registry.get(id);
+    if (!cap) return 'absent';
+    const tier = tierOf(cap, currentKeys());
+    return tier === 'local' || tier === 'needs-key' || tier === 'gateway' || tier === 'ui-only' ? tier : 'absent';
+  }, [registry, currentKeys]);
+  const recipeContext = useMemo(() => ({
+    hasTable: pricingRows.length > 0 && !!pricingCsvText,
+    columns: Object.keys(pricingRows[0] ?? {}),
+    kinds: [...new Set<FileKind>([
+      ...lastFilesRef.current.map((f) => f.kind as FileKind),
+      ...(mediaFile && !lastFilesRef.current.some((f) => f.file === mediaFile) ? [mediaFile.type.startsWith('video') ? 'video' as FileKind : 'audio' as FileKind] : []),
+    ])],
+    capabilityTier: recipeTier,
+  }), [pricingRows, pricingCsvText, mediaFile, recipeTier, lastBatch]);
+  const RECIPE_LEVEL_ORDER: Record<string, number> = { now: 0, guided: 1, 'needs-input': 2, preview: 3 };
+  const recipeRows = useMemo(() => {
+    const q = recipeQuery.trim().toLowerCase();
+    const recommended = new Set(rankBusinessRecipes(BUSINESS_RECIPES, { objective: recipeQuery || objective, kinds: recipeContext.kinds }).candidates.map((c) => c.recipe.id));
+    return BUSINESS_RECIPES
+      .map((r) => ({ r, rd: readinessFor(r, recipeContext), rec: recommended.has(r.id) }))
+      .filter(({ r }) => recipeFamily === 'All families' || r.family === recipeFamily)
+      .filter(({ r }) => !q || `${r.id} ${r.title} ${r.tagline} ${r.family} ${r.triggers.join(' ')}`.toLowerCase().includes(q))
+      // runnable first; inside a level the intent-ranked ones lead, then family + title
+      .sort((a, b) => RECIPE_LEVEL_ORDER[a.rd.level] - RECIPE_LEVEL_ORDER[b.rd.level] || Number(b.rec) - Number(a.rec) || a.r.family.localeCompare(b.r.family) || a.r.title.localeCompare(b.r.title));
+  }, [recipeQuery, recipeFamily, recipeContext, objective]);
+  const pendingRecipe = pendingRecipeId ? recipeById(pendingRecipeId) : null;
+  const pendingReadiness = pendingRecipe ? readinessFor(pendingRecipe, recipeContext) : null;
+  const currentSource = (() => {
+    if (!pendingRecipe) return { ok: false, label: '' };
+    if (isTabularRecipe(pendingRecipe)) return recipeContext.hasTable ? { ok: true, label: world.artifacts[0]?.name ?? 'the ingested table' } : { ok: false, label: '' };
+    if (pendingRecipe.baseTemplateId === 'document-intelligence') {
+      const d = lastFilesRef.current.find((f) => isDocumentKind(f.kind as FileKind));
+      return d ? { ok: true, label: d.file.name } : { ok: false, label: '' };
+    }
+    if (pendingRecipe.baseTemplateId === 'media-lab') {
+      const f = lastImageFile.current ?? mediaFile;
+      return f ? { ok: true, label: f.name } : { ok: false, label: '' };
+    }
+    return lastFilesRef.current.length ? { ok: true, label: `${lastFilesRef.current.length} file(s) in memory` } : { ok: false, label: '' };
+  })();
+  const currentIsSample = world.artifacts[0]?.name === PRICING_FIXTURE_NAME || world.artifacts[0]?.name === SALES_SAMPLE_NAME;
+  const sampleAllowed = !!pendingRecipe && isTabularRecipe(pendingRecipe) && !(recipeContext.hasTable && !currentIsSample); // never over a REAL table
+  const recipeTone = (level: string) => level === 'now' ? 'bg-emerald-500/10 text-emerald-600' : level === 'guided' ? 'bg-sky-500/10 text-sky-600' : level === 'needs-input' ? 'bg-amber-500/10 text-amber-600' : 'bg-[var(--chip)] text-muted';
+
   return (
     <div
       className={`mx-auto flex h-screen flex-col p-4 gap-4 ${layoutMode === 'workstation' ? 'max-w-none' : 'max-w-7xl'}`}
@@ -1918,7 +2217,7 @@ export default function App() {
       <header className="eagle-shell-pill mx-auto mb-4 mt-4 flex w-[min(72rem,calc(100%-1.5rem))] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <span className="flex shrink-0 items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
-            <IconBrand size={20} /> <span className="max-sm:hidden sm:inline">EagleForge</span>
+            <IconBrand size={20} /> <span className="max-sm:hidden sm:inline text-[15px] font-semibold tracking-[0.16em]">EAGLEFORGE</span>
           </span>
           <span className="eagle-chip bg-[var(--chip)] text-ink-2 max-sm:hidden">Fireworks buildathon</span>
         </div>
@@ -2078,8 +2377,15 @@ export default function App() {
                   ))}
                 </div>
                 <div className="@container mt-4" data-testid="template-launchers">
-                  <div className="eagle-label mb-2">Studio templates — one click, the same kernel</div>
+                  <div className="eagle-label mb-2">Business recipes &amp; studio templates — one click, the same kernel</div>
                   <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
+                    <button data-testid="template-business-recipes" onClick={() => setRecipesOpen(true)} disabled={busy}
+                      className="eagle-panel eagle-panel-hover p-3 text-left disabled:cursor-not-allowed disabled:opacity-60 @lg:col-span-2"
+                      title={`${RECIPE_COUNT} business recipes — declarative launches over the five studios; readiness is derived from your data and the live registry`}>
+                      <div className="text-sm font-semibold text-ink">Business recipes — {RECIPE_COUNT} across {RECIPE_FAMILIES.length} families</div>
+                      <div className="mt-1 line-clamp-2 text-xs text-muted">Invoice reconciliation · KPI explorer · contract comparison · pipeline analytics · dataset explorer… each opens a real studio with the objective set and the steps guided.</div>
+                      <div className="eagle-mono mt-2 text-[10px] text-muted">readiness derived from your data + the registry · never loads a sample over your files</div>
+                    </button>
                     {(Object.values(TEMPLATES) as WorkspaceTemplate[]).filter((t) => t.id !== 'combined-workstation').map((t) => (
                       <button key={t.id} data-testid={`template-${t.id}`} onClick={() => void launchTemplate(t.id)} disabled={busy}
                         className="eagle-panel eagle-panel-hover p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
@@ -2108,6 +2414,71 @@ export default function App() {
                 </div>
                 </div>
               </div>
+
+              {recipesOpen && (
+                <div className="eagle-card eagle-settle p-4" data-testid="recipe-gallery">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="eagle-label">Business recipes — {recipeRows.length} of {RECIPE_COUNT}</div>
+                    <input data-testid="recipe-search" aria-label="Search recipes" value={recipeQuery} onChange={(e) => setRecipeQuery(e.target.value)}
+                      placeholder="Search — invoice, kpi, contract, churn, pipeline…"
+                      className="eagle-row min-w-[12rem] flex-1 bg-transparent text-xs text-ink-2 outline-none placeholder:text-muted" />
+                    <select data-testid="recipe-family" aria-label="Recipe family" value={recipeFamily} onChange={(e) => setRecipeFamily(e.target.value)}
+                      className="eagle-row bg-transparent text-xs text-ink-2 outline-none">
+                      {['All families', ...RECIPE_FAMILIES].map((f) => <option key={f} value={f}>{f}</option>)}
+                    </select>
+                    <button className="eagle-collapse" title="Close the gallery" onClick={() => setRecipesOpen(false)}>✕</button>
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted">Runs now · Guided (opens the studio with this objective — specialized steps guided) · Needs input · Preview only. Ranked for: “{recipeQuery || objective}”</div>
+                  <div className="mt-3 grid grid-cols-1 gap-1.5 md:grid-cols-2" data-testid="recipe-list">
+                    {recipeRows.map(({ r, rd, rec }) => (
+                      <button key={r.id} data-testid={`recipe-${r.id}`} data-level={rd.level} onClick={() => setPendingRecipeId(r.id)}
+                        className="eagle-panel eagle-panel-hover p-3 text-left" title={r.tagline}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-sm font-semibold text-ink">{r.title}{rec && <span className="ml-1.5 text-[10px] font-normal text-[var(--accent)]">· recommended</span>}</div>
+                          <span className={`eagle-chip shrink-0 ${recipeTone(rd.level)}`}>{rd.label}</span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-muted">{r.family} · on {TEMPLATES[r.baseTemplateId].title}</div>
+                        <div className="mt-1 line-clamp-2 text-xs text-ink-2">{r.tagline}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {pendingRecipe && pendingReadiness && (
+                <div className="eagle-card-strong eagle-settle p-5" data-testid="recipe-launch">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="eagle-label">{pendingRecipe.family} · on {TEMPLATES[pendingRecipe.baseTemplateId].title} · {pendingRecipe.id}</div>
+                      <div className="font-display mt-1 text-xl text-ink">{pendingRecipe.title}</div>
+                      <div className="mt-1 text-sm text-muted">{pendingRecipe.tagline}</div>
+                    </div>
+                    <button className="eagle-collapse" title="Close" onClick={() => setPendingRecipeId(null)}>✕</button>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className={`eagle-chip ${recipeTone(pendingReadiness.level)}`}>{pendingReadiness.label}</span>
+                    <span className="eagle-chip bg-[var(--chip)] text-muted">needs: {pendingRecipe.inputRequirements}</span>
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs text-ink-2" data-testid="recipe-launch-detail">
+                    {pendingReadiness.detail.map((d, i) => <li key={i}>· {d}</li>)}
+                  </ul>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {currentSource.ok && pendingReadiness.level !== 'preview' && (
+                      <button data-testid="recipe-launch-current" className="eagle-btn eagle-btn-primary px-4 py-1.5 text-xs" onClick={() => void launchRecipe(pendingRecipe, 'current')}>
+                        Use what is here — {currentSource.label}
+                      </button>
+                    )}
+                    {sampleAllowed && (
+                      <button data-testid="recipe-launch-sample" className="eagle-btn eagle-btn-ghost px-3 py-1.5 text-xs" title="Synthetic sample (sales by region) — labeled as synthetic; only offered when no real table is loaded"
+                        onClick={() => void launchRecipe(pendingRecipe, 'sample')}>Try with sample data</button>
+                    )}
+                    {pendingReadiness.level !== 'preview' && (
+                      <button data-testid="recipe-launch-browse" className="eagle-btn eagle-btn-ghost px-3 py-1.5 text-xs" onClick={() => void launchRecipe(pendingRecipe, 'browse')}>Browse files…</button>
+                    )}
+                  </div>
+                  <div className="mt-2 text-[11px] text-muted">Never loads a sample over your data. Verify: {pendingRecipe.verification}</div>
+                </div>
+              )}
 
               {modelStatus !== 'available' && !connectCardDismissed && (
                 <div className="eagle-card p-5">
@@ -2423,6 +2794,37 @@ export default function App() {
                     <span className="text-[11px] text-muted">side-by-side + byte stats, fully local — observable properties only</span>
                   </div>
                 )}
+                {activeRecipe && (
+                  <div className="eagle-card eagle-settle mb-3 p-4" data-testid="recipe-banner" style={{ background: 'var(--tint-ai)' }}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="eagle-label">Recipe — {activeRecipe.family} · {activeRecipe.id}</div>
+                        <div className="mt-1 text-sm font-semibold text-ink">{activeRecipe.title} <span className="font-normal text-muted">· on {TEMPLATES[activeRecipe.baseTemplateId].title}</span></div>
+                        <div className="mt-0.5 text-xs text-muted">{activeRecipe.tagline}</div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {recipeOnSample && (
+                          <span className="eagle-chip bg-amber-500/10 text-amber-600" data-testid="recipe-sample-note" title="This workspace runs over the synthetic sales fixture — not your data. Drop your own table and relaunch the recipe to run it for real.">
+                            sample data — synthetic
+                          </span>
+                        )}
+                        <button className="eagle-collapse" title="Dismiss the recipe banner (the workspace stays)" onClick={() => { activeRecipeRef.current = null; setActiveRecipe(null); }}>✕</button>
+                      </div>
+                    </div>
+                    <ol className="mt-2 grid gap-1 text-xs text-ink-2 sm:grid-cols-2" data-testid="recipe-steps">
+                      {activeRecipe.steps.map((s, i) => (
+                        <li key={i} className="flex gap-2"><span className="eagle-mono shrink-0 text-muted">0{i + 1}</span><span>{s}</span></li>
+                      ))}
+                    </ol>
+                    <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="recipe-followups">
+                      <span className="eagle-label">Next — ask the agent</span>
+                      {activeRecipe.followUps.map((f) => (
+                        <button key={f} className="eagle-chip bg-[var(--chip)] text-ink-2 hover:text-ink" title="Sent to the copilot as an intent — resolved to real tools through the kernel, never a canned answer" onClick={() => void agentAct(f)}>{f}</button>
+                      ))}
+                    </div>
+                    <div className="mt-2 text-[11px] text-muted">Verify: {activeRecipe.verification} · {activeRecipe.limitations[0]}</div>
+                  </div>
+                )}
                 <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} mode={layoutMode} />
               </>
               ) : (
@@ -2451,6 +2853,7 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <div className="eagle-label">✦ Agent — copilot</div>
                   <div className="flex items-center gap-1.5">
+                    <button data-testid="agent-new-chat" title="+ New chat — a fresh conversation in this workspace: history and task tree start over, verified facts and tables stay" className="eagle-chip px-2 text-[10px] text-ink-2 hover:text-ink" onClick={agentNewChat}>＋ New chat</button>
                     <span className={`inline-block h-1.5 w-1.5 rounded-full ${agentBusy || agentStream ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} title={agentBusy ? 'working — stoppable' : 'idle'} />
                     {agentBusy && (
                       <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn px-2 py-0.5 text-[10px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
@@ -2496,6 +2899,9 @@ export default function App() {
                 <div className="mt-2 flex flex-wrap gap-1">
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? 'model connected' : 'deterministic')}</span>
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{world.artifacts.length} sources</span>
+                  <span className="eagle-chip bg-[var(--chip)] text-muted eagle-mono" data-testid="agent-owner" title="Who owns this conversation — chat id · workspace id · last published run (a reply or tool only ever lands in the chat + workspace it was asked in)">
+                    chat {world.sessionId.slice(0, 8)} · ws {world.workspaceId.slice(0, 8)}{snapshot ? ` · run ${snapshot.runId.slice(0, 8)}` : ''}
+                  </span>
                   <span className="eagle-chip bg-[var(--chip)] text-muted" title="Kernel run state — jobs report below">
                     {jobsList.filter((j) => j.status === 'running').length} running · {jobsList.filter((j) => j.status === 'done').length} done
                     {jobsList.some((j) => j.status === 'failed') ? ` · ${jobsList.filter((j) => j.status === 'failed').length} failed` : ''}

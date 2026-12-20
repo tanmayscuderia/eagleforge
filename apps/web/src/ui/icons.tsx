@@ -68,9 +68,12 @@ export const IconWarn = (p: { size?: number }) => (
   </svg>
 );
 export const IconHistory = (p: { size?: number; className?: string }) => <S {...p} d="M12 8v4l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />;
+/** Brand mark — a serif "E" inside a thin square (the Final Pack's mark), in the app's own colors via currentColor. */
 export const IconBrand = (p: { size?: number }) => (
   <svg width={p?.size ?? 20} height={p?.size ?? 20} viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 6l9 6 9-6M3 12l9 6 9-6M12 18v3" />
+    <rect x="3" y="3" width="18" height="18" rx="3.5" />
+    <path d="M9 7.5h6.5M9 12h5M9 16.5h6.5M9 7.5v9" />
+    <path d="M7.5 7.5H9M7.5 16.5H9" strokeWidth="1.2" />
   </svg>
 );

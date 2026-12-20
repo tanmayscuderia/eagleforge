@@ -83,7 +83,7 @@ test('PDF upload → document studio extracts text locally', async ({ page }) =>
   await p2.close();
   await page.locator('#file-input').setInputFiles(pdfPath);
   await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('Extracted text (per page)')).toBeVisible();
+  await expect(page.getByText('Extracted text (per page)')).toBeVisible({ timeout: 20_000 }); // the title renders before the extraction commits
   await expect(page.getByText('Sandbox Providers').first()).toBeVisible();
 });
 
@@ -95,7 +95,8 @@ test('plain TXT upload → document studio (text is a format now)', async ({ pag
     buffer: Buffer.from('Meeting notes from the sandbox provider call.\n\nSecond paragraph with details.'),
   }]);
   await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('Meeting notes from the sandbox provider call.').first()).toBeVisible();
+  // the title renders before the extraction commits — under a parallel run the pages table can land a beat later
+  await expect(page.getByText('Meeting notes from the sandbox provider call.').first()).toBeVisible({ timeout: 20_000 });
 });
 
 test('ZIP bundle → inner files routed per format', async ({ page }) => {
@@ -141,7 +142,7 @@ test('PPTX upload → document studio extracts slides', async ({ page }) => {
   });
   await page.locator('#file-input').setInputFiles([{ name: 'deck.pptx', mimeType: '', buffer: Buffer.from(pptx) }]);
   await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('EagleForge slide text')).toBeVisible();
+  await expect(page.getByText('EagleForge slide text')).toBeVisible({ timeout: 20_000 }); // the title renders before the extraction commits
 });
 
 test('EXE upload → honest refusal, no crash', async ({ page }) => {

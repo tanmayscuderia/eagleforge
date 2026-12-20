@@ -3,7 +3,7 @@
  * Covers the audit P0 table: stale commits, badge matrix, export gating,
  * dispatch wiring, workspace isolation.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useEagle } from './store';
 import { verificationBadge } from '@eagle/contracts';
 
@@ -176,5 +176,59 @@ describe('run ownership + atomic candidate commit (audit P0-01 / P0-02)', () => 
     // nothing leaked: the prior workspace is intact
     expect(useEagle.getState().workspaceSpec).toBeNull();
     expect(useEagle.getState().snapshot?.runId).toBe('run-OTHER');
+  });
+});
+
+// ─── Identity (audit P1) — persisted chat + workspace ids ───────────────────
+function localStorageShim() {
+  const mem = new Map<string, string>();
+  return {
+    mem,
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, v); },
+    removeItem: (k: string) => { mem.delete(k); },
+  };
+}
+
+describe('IDENT-UNIT: stable chat + workspace identity', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  it('IDENT-UNIT-01: ids survive a "reload" — a freshly loaded store re-reads the persisted chat + workspace', async () => {
+    const shim = localStorageShim();
+    vi.stubGlobal('localStorage', shim);
+    vi.resetModules();
+    const first = await import('./store');
+    const world = first.useEagle.getState().world;
+    expect(shim.mem.get(first.IDENTITY_KEYS.chat)).toBe(world.sessionId);
+    expect(shim.mem.get(first.IDENTITY_KEYS.workspace)).toBe(world.workspaceId);
+    vi.resetModules();
+    const again = await import('./store'); // what a page reload does
+    expect(again.useEagle.getState().world.sessionId).toBe(world.sessionId);
+    expect(again.useEagle.getState().world.workspaceId).toBe(world.workspaceId);
+  });
+
+  it('IDENT-UNIT-02: newWorkspace rotates BOTH ids and clears artifacts; newChat rotates only the chat and keeps the workspace', async () => {
+    const shim = localStorageShim();
+    vi.stubGlobal('localStorage', shim);
+    vi.resetModules();
+    const { useEagle, IDENTITY_KEYS } = await import('./store');
+    const before = useEagle.getState().world;
+    useEagle.getState().setWorld({ artifacts: [{ id: 'a1', kind: 'table', name: 'orders.csv' }] });
+    useEagle.getState().newChat();
+    const afterChat = useEagle.getState().world;
+    expect(afterChat.sessionId).not.toBe(before.sessionId);
+    expect(afterChat.workspaceId).toBe(before.workspaceId); // facts + tables stay reachable
+    expect(afterChat.artifacts.length).toBe(1);
+    expect(shim.mem.get(IDENTITY_KEYS.chat)).toBe(afterChat.sessionId);
+    useEagle.getState().newWorkspace();
+    const afterWs = useEagle.getState().world;
+    expect(afterWs.workspaceId).not.toBe(before.workspaceId);
+    expect(afterWs.sessionId).not.toBe(afterChat.sessionId);
+    expect(afterWs.artifacts.length).toBe(0);
+    expect(shim.mem.get(IDENTITY_KEYS.workspace)).toBe(afterWs.workspaceId);
+    // a restore re-adopts a session's own ids (setWorld persists identity patches)
+    useEagle.getState().setWorld({ sessionId: before.sessionId, workspaceId: before.workspaceId });
+    expect(shim.mem.get(IDENTITY_KEYS.chat)).toBe(before.sessionId);
+    expect(shim.mem.get(IDENTITY_KEYS.workspace)).toBe(before.workspaceId);
   });
 });

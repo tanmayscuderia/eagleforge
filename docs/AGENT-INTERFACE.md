@@ -64,20 +64,25 @@ tool loop over the same chat-completions lane. The loop carries layered memory
 | `get_workspace_state` | read-only: committed snapshot, inputs, ingested `files` (name/kind/`ref` — capabilities resolve media by `fileRef`), events, selection |
 | `check_feasibility` | zero-cost deterministic oracle: is this ask executable on THIS deployment? Verdict `now / needs / gateway / ui-only / unknown` + nearest local alternatives — no tokens, no execution. DERIVED: retrieval over the registry, availability resolved from each manifest's `requires` key class |
 | `list_capabilities` | browse the REAL inventory: ranked shortlist (`query`) or the core set — id, tier, input names, `requires`. Use it whenever unsure; the vocabulary is CLOSED |
-| `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) — this GENERATES UI |
+| `compose_workspace` | rebuild for an objective (stage A deterministic + model upgrade) — this GENERATES UI. **Returns the REAL outcome**: `{ok, summary}` with `no-dataset` / `stale` / `reattach` reasons; media, image, document and combined studios rebuild through THEIR builders |
 | `dispatch_action` | one ActionRequest through the dispatcher (stale-gated) — includes `component.add/update/remove` (incremental UI generation over the 30-component vocabulary), `binding.update`, `node.*`, `constraint.add`, `dataset.join`. **Returns the REAL outcome** (`{ok, summary}`): it resolves when the kernel has applied or rejected the action — a rejection (stale `baseRevision`, invalid candidate, unknown component) is never reported as success |
 | component-op gate | every component op is validated as a CANDIDATE — the op is applied to a clone, the result is validated, and only then installed. Incrementally: only NEW errors block the op — pre-existing drift elsewhere (e.g. a stale binding from compose) never freezes future UI ops. `node.*` ops run the full composition validator (availability, DAG, cap) against the candidate plan |
-| `run_capability` | execute any REGISTERED capability by its exact registry id, validated output returned. Unknown ids are rejected BEFORE invoke with nearest registered ids (did-you-mean); a failed id is dead for the run (circuit breaker); `eagle.code.run.v1` needs a ONE-SHOT user approval of the exact code + tables payload (no reusable "approved" state; a plan node can never carry it) |
+| `run_capability` | execute any REGISTERED capability by its exact registry id, validated output returned. Unknown ids are rejected BEFORE invoke with nearest registered ids (did-you-mean); a failed id is dead for the run (circuit breaker); success is gated on the capability's OUTPUT validation (an invalid output is reported as failed, never credited); `eagle.code.run.v1` needs a ONE-SHOT user approval of the exact code + tables payload — the approval button is bound to ONE immutable proposal, so an old button can never approve a newer payload (no reusable "approved" state; a plan node can never carry it) |
 | `propose_actions` | render 1–4 one-click action buttons for the user (deduped by label) |
 | `update_tasks` | maintain the session task tree: `op=add` (plan first for multi-step asks), `op=update` (done/failed/blocked + note), `op=replace` (re-plan after failure; completed history stays) — the plan/backtrack/proceed mechanism |
-| `save_memory` | persist a durable workspace fact (kinds: dataset / result / error / preference / fact) — recall is automatic on every future turn |
+| `save_memory` | persist a durable workspace fact (kinds: dataset / result / error / preference / fact) — recall is automatic on every future turn. Model-stated facts are DRAFTS until a kernel-verified run confirms them; anything that looks like a credential is refused |
 | `inspect_run` | read the execution record — snapshot verification, node statuses, receipt totals, typed events; ground truth for "what was done" |
-| `query_data` | read-only SQL (SELECT/WITH) over ALL registered DuckDB tables — spreadsheets, document page tables, derived tables; capped at 200 rows |
-| `list_tables` | list every registered table with its schema (columns + types) — call before `query_data` |
+| `query_data` | read-only SQL (SELECT/WITH) over the CURRENT workspace's registered DuckDB tables — spreadsheets, document page tables, derived tables; capped at 200 rows; another workspace's tables are rejected (`E_SQL_SCOPE`) |
+| `list_tables` | list the current workspace's registered tables with their schema (columns + types) — call before `query_data` |
 
 Deterministic loop-control intents are handled BEFORE any model call (zero
 tokens, work keyless): `stop` aborts the run, `continue`/`go back` operate the
 task tree, `what did you do` answers from the tree + execution record.
+
+**Ownership.** Every turn is bound to the chat, workspace and build epoch it
+started in. A tool may act only while that owner is current (`superseded`
+otherwise); a reply lands only in its owner's transcript; a workspace
+replacement stops the loop. See docs/AGENT-MEMORY.md.
 
 Mutations execute only through the dispatcher. Lanes without function-calling
 support fall back to the JSON compose protocol, labeled.
@@ -131,4 +136,35 @@ progress checklist and the Events panel render this stream; nothing decorative.
 Deterministic fallback is labeled, never presented as model success · no
 arbitrary JS/HTML from models · build-time allowlisted imports only ·
 memory is inspectable and revocable · consent capture shows a visible
-indicator · queue dedup ≠ exactly-once (separate operation ledger).
+indicator · queue dedup ≠ exactly-once (separate operation ledger) · an
+invalid tool output is a failure, never a success · an old approval can
+never approve a newer payload · a late turn can never touch a workspace it
+was not asked in.
+
+## 8. Business recipes & workspace identity
+
+**60 business recipes** (`apps/web/src/templates/businessRecipes.ts`, schema
+`eagleforge.business-recipes.v2`) are declarative launchers over the FIVE
+native studios — 12 families × 5 (Executive · Finance · Sales · Customer
+operations · Data · Documents · Media · Engineering · Research · Projects ·
+E-commerce · General). A recipe names triggers, a base studio, semantic
+output slots (NOT node refs), guided steps, follow-up intents and what
+verification means; it carries no execution logic. The kernel runs the base
+builder; Stage B and the copilot receive the recipe as a bounded hint; the
+follow-ups are intents resolved to real tools through the loop. Details:
+docs/BUSINESS-RECIPES.md.
+
+Readiness is DERIVED, never read off the descriptor: `Runs now` (base studio
++ inputs present, every capability local) · `Guided` (the studio opens with
+the objective; specialized steps guided — missing columns named) · `Needs
+input` · `Preview only` (a declared capability is absent or interactive-only
+here). Launching never loads a synthetic sample over a real dataset; the
+sample is an explicit choice and the workspace banner says `sample data —
+synthetic`.
+
+**Identity**: `world.sessionId` is the chat, `world.workspaceId` the
+workspace; both persist across reloads. + New chat keeps the workspace (its
+facts and tables) and starts a fresh history; a new dataset is a new
+workspace and chat; restoring a session re-adopts its ids. The copilot
+header shows the owner (`chat … · ws … · run …`). Full model:
+docs/AGENT-MEMORY.md.

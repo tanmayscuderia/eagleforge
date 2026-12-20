@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   addTasks, updateTask, nextRunnable, taskTreeSummary, taskOutcomeSummary,
   saveFact, listFacts, recallFacts, scoreFact, findPlaybook, savePlaybook,
-  renderMemoryBlock, appendThread, loadThread,
+  renderMemoryBlock, appendThread, loadThread, redactSecrets, forgetWorkspace, forgetChat,
 } from './agentMemory';
 
 describe('AGENT-UNIT: layered agent memory', () => {
@@ -80,11 +80,56 @@ describe('AGENT-UNIT: layered agent memory', () => {
     expect(block).toContain('UNTRUSTED DATA');
   });
 
-  it('AGENT-UNIT-016: thread persists via the in-page fallback and stays bounded', async () => {
+  it('AGENT-UNIT-016: thread persists via the in-page fallback, stays bounded (40 turns) and keeps FULL replies (2,000 chars, not the old 220 clamp)', async () => {
     const sid = 'thread-test-1';
-    for (let i = 0; i < 25; i++) await appendThread(sid, i % 2 ? 'agent' : 'you', `msg ${i}`);
+    for (let i = 0; i < 45; i++) await appendThread(sid, i % 2 ? 'agent' : 'you', `msg ${i}`);
     const thread = await loadThread(sid);
-    expect(thread.length).toBeLessThanOrEqual(20);
-    expect(thread[thread.length - 1].text).toBe('msg 24');
+    expect(thread.length).toBeLessThanOrEqual(40);
+    expect(thread[thread.length - 1].text).toBe('msg 44');
+    // a long deterministic reply survives whole — it is what the user reads back after a reload
+    const long = 'Deterministic answer. '.repeat(60); // 1,380 chars — the old fact clamp cut it at 220
+    await appendThread(sid, 'agent', long.trim());
+    const again = await loadThread(sid);
+    expect(again[again.length - 1].text.length).toBeGreaterThan(1000);
+    expect(again[again.length - 1].text.length).toBeLessThanOrEqual(2000);
+  });
+
+  it('AGENT-UNIT-017: fact provenance — only the kernel marks verified; a newer verified fact supersedes by subject; drafts and stale datasets are labeled', async () => {
+    const wId = 'ws-provenance';
+    await saveFact(wId, 'result', 'margin 25.97 at discount 12', { verified: true, runId: '11111111-aaaa-4bbb-8ccc-000000000001', datasetHash: 'ds1', subject: 'Pricing' });
+    await saveFact(wId, 'result', 'the margin is probably fine', { verified: false }); // model-stated → draft
+    await saveFact(wId, 'result', 'margin 20.55 at discount 18', { verified: true, runId: '22222222-bbbb-4ccc-8ddd-000000000002', datasetHash: 'ds1', subject: 'Pricing' });
+    const facts = listFacts(wId);
+    const verified = facts.filter((f) => f.verified === true);
+    expect(verified.length).toBe(1); // one current truth per subject
+    expect(verified[0].runId).toBe('22222222-bbbb-4ccc-8ddd-000000000002');
+    expect(facts.find((f) => f.text.includes('probably'))?.verified).toBe(false);
+    const block = renderMemoryBlock({ episodic: [], facts, playbook: null }, { currentDatasetHash: 'ds2' });
+    expect(block).toContain('VERIFIED by kernel run 22222222');
+    expect(block).toContain('draft (model-stated, not verified)');
+    expect(block).toContain('FROM AN EARLIER DATASET VERSION'); // ds1 ≠ ds2 → the verified number must not pose as current
+    const fresh = renderMemoryBlock({ episodic: [], facts, playbook: null }, { currentDatasetHash: 'ds1' });
+    expect(fresh).not.toContain('EARLIER DATASET');
+  });
+
+  it('AGENT-UNIT-018: credentials never become memory — provider keys are redacted from facts and transcript turns', async () => {
+    expect(redactSecrets('use fw_abc1234567890abcdef for the proxy')).toBe('use fw_…[redacted] for the proxy');
+    expect(redactSecrets('Authorization: Bearer sk-abcdefgh12345678')).toBe('Authorization: Bearer [redacted]');
+    expect(redactSecrets('the margin is 25.97')).toBe('the margin is 25.97');
+    await saveFact('ws-secrets', 'fact', 'fireworks key fw_abc1234567890abcdef works');
+    expect(listFacts('ws-secrets')[0].text).not.toContain('fw_abc1234567890abcdef');
+    await appendThread('chat-secrets', 'you', 'my key is fw_abc1234567890abcdef');
+    expect((await loadThread('chat-secrets'))[0].text).not.toContain('fw_abc1234567890abcdef');
+  });
+
+  it('AGENT-UNIT-019: forget — a workspace loses its facts, a chat loses its transcript (MEM-04, in-page fallback)', async () => {
+    await saveFact('ws-forget', 'fact', 'temporary truth');
+    await appendThread('chat-forget', 'agent', 'temporary reply');
+    expect(listFacts('ws-forget').length).toBe(1);
+    expect((await loadThread('chat-forget')).length).toBe(1);
+    await forgetWorkspace('ws-forget');
+    await forgetChat('chat-forget');
+    expect(listFacts('ws-forget').length).toBe(0);
+    expect((await loadThread('chat-forget')).length).toBe(0);
   });
 });

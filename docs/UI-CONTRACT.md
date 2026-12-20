@@ -1,7 +1,7 @@
 # UI Contract — frozen hooks (Phase 0 freeze)
 
-**Source of truth:** `e2e/*.spec.mts` — 85 tests across 5 specs (agent 4 ·
-llm 6 · user-journeys 12 · workspace 25 · workstation 38).
+**Source of truth:** `e2e/*.spec.mts` — 91 tests across 6 specs (agent 9 ·
+recipes 2 · llm 6 · user-journeys 12 · workspace 25 · workstation 38).
 
 **Rule:** a hook listed here may only change in the same commit that updates
 the specs using it **and** this document. Anything NOT listed may change
@@ -26,6 +26,14 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
 | `main`, `aside`, `header`, `footer input`, `table tbody tr` | 1–2 | landmarks |
 | `svg[class*="rotate-90"]` | 1 | collapse affordance |
 | `img[alt="spectrogram heatmap"]` | 1 | media alt |
+| `[data-testid="agent-new-chat"]` | 2 | + New chat — fresh history in the SAME workspace |
+| `[data-testid="agent-owner"]` | 1 | chat · workspace · run ids of the current conversation |
+| `[data-testid="template-business-recipes"]` | 2 | opens the recipe gallery (Home) |
+| `[data-testid="recipe-gallery"]` · `recipe-search` · `recipe-family` · `recipe-list` | 3 | the 60-recipe gallery — search + family filter |
+| `[data-testid="recipe-<family.slug>"]` (+ `data-level`) | 4 | one recipe row; `data-level` = DERIVED readiness (`now` · `guided` · `needs-input` · `preview`) |
+| `[data-testid="recipe-launch"]` · `recipe-launch-current` · `recipe-launch-sample` · `recipe-launch-browse` · `recipe-launch-detail` | 6 | the launch sheet — what runs, what is guided, what is blocked |
+| `[data-testid="recipe-banner"]` · `recipe-steps` · `recipe-followups` · `recipe-sample-note` | 7 | the recipe the current workspace runs under |
+| `window.__eagleforge.identity()` | 3 | read-only test affordance: `{workspaceId, sessionId, artifacts, runId, recipeId}` |
 
 ## 2. Text anchors — exact strings
 
@@ -42,6 +50,8 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
   `Average Minimum base pay by Role family` · `NYC` · `Discounted revenue`
 - **Copilot/task texts:** `query the margin table` · `inspect the snapshot`
 - **Home:** copy matching `/get a working app/i`
+- **Agent / recipes:** `＋ New chat` · `Needs a table` · `sample data — synthetic` ·
+  `approval rejected — a newer code proposal replaced the one this button was shown for; nothing ran`
 
 ## 3. Behaviors the specs assert
 
@@ -54,6 +64,13 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
 6. Workstation: regions/modes switchable; collapse affordance present.
 7. Agent: `copilot-thread`, `task-tree`, kittool honest outcomes, event-name
    texts appear in the activity stream.
+8. Ownership: a workspace switch STOPS the loop; the new chat stays untouched
+   and the stopped turn is reported only in its own chat (AGENT-E2E-008).
+   Output validation is the truth on every tool path (AGENT-E2E-007); an old
+   approval never approves a newer payload (AGENT-E2E-006).
+9. Recipes: the gallery derives readiness from real inputs + the registry; a
+   launch never replaces a real dataset; the sample is explicit and labeled
+   (RECIPE-E2E-001/002).
 
 ## 4. Change protocol
 

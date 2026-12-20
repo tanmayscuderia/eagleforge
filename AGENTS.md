@@ -28,9 +28,9 @@ are dead config there). Every scripted dep in this repo has an explicit
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 190 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 206 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
-pnpm test:e2e                              # 84 browser tests (78 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
+pnpm test:e2e                              # 91 browser tests (85 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL=http://127.0.0.1:4173/eagleforge/ → local preview)
 pnpm eval:models                           # GROUNDED model eval (real router → validator → executor); BLOCKED honestly without provider access
 pnpm quality:stamp <raw…>                  # bind raw evidence to the tree key (ledger refuses stale attribution)
 pnpm quality:live-audit                     # standing audit vs the live deploy
@@ -126,9 +126,26 @@ LIVE deployment and commits the ledger with `[skip ci]`.
    (`COMPONENT_PLACEMENT`): width floors by component TYPE, never by array
    position; stage surfaces never dock into narrow side columns.
 12. **Evidence provenance**: raw runner output is stamped with the tree key
-   (`pnpm quality:stamp`); the ledger carries separate qualifications
-   (deterministic · model-enabled · deployment identity · readiness) and names
-   its evidence source (hosted CI vs local equivalent commands).
+    (`pnpm quality:stamp`); the ledger carries separate qualifications
+    (deterministic · model-enabled · deployment identity · readiness) and names
+    its evidence source (hosted CI vs local equivalent commands).
+13. **Identity & ownership**: `world.sessionId` is the CHAT, `world.workspaceId`
+    the WORKSPACE — both persisted, so facts (workspace-scoped), transcripts
+    (chat-scoped) and DuckDB tables (workspace-scoped) survive reloads and
+    never leak across workspaces. Every agent turn is bound to the chat +
+    workspace + build epoch it started in: a superseded tool does not execute,
+    a reply lands only in its owner's transcript, a replacement stops the
+    loop. Only the kernel marks a fact `verified`; model-stated facts are drafts.
+14. **Real tool outcomes**: `registry.invoke` reports invalid output instead of
+    throwing — success, rendering, events and memory are gated on the
+    capability's `validation` array; `compose_workspace` returns a
+    discriminated outcome (`no-dataset` / `stale` / `reattach`); a code
+    approval is bound to ONE immutable proposal (an old button can never
+    approve a newer payload).
+15. **Recipes are declarative** (`templates/businessRecipes.ts` + generated
+    `businessRecipes.data.ts`): 60 launchers over the five builders, no
+    execution logic; readiness is DERIVED from inputs + the registry, never
+    read off the descriptor; a launch never loads a sample over a real dataset.
 
 ## Adding things
 
@@ -144,6 +161,10 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   fixture via `scripts/quality/gen-fixtures.mjs`, cross-format test in
   `formats.golden.test.ts`, row in docs/SUPPORTED-FORMATS.md.
 - **Template**: declarative bundle (plan + spec + inputs) — see ROADMAP Stage 2.
+- **Business recipe**: add the descriptor to `apps/web/src/templates/businessRecipes.data.ts`
+  (generated from the Final Pack JSON, schema `eagleforge.business-recipes.v2`) —
+  declarative only; `RECIPE-UNIT-01` pins the shape and vocabulary; see
+  docs/BUSINESS-RECIPES.md.
 
 ## Docs to read before big changes
 
@@ -156,5 +177,6 @@ LIVE deployment and commits the ledger with `[skip ci]`.
 `docs/QUALITY-LEDGER.md` (evidence system) · `docs/QUALITY-GATES.md` (what
 blocks a release) · `docs/SUPPORTED-FORMATS.md` (ingestion matrix) ·
 `docs/UI-DYNAMIC-DESIGN.md` (adaptive UI rules) · `docs/SECURITY.md` ·
+`docs/BUSINESS-RECIPES.md` (the 60 recipes + identity) ·
 `docs/ROADMAP.md` (v2 tracker) · `.agents/skills/nexus-model-routing/SKILL.md`
 (Fireworks model config).

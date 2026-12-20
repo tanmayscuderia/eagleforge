@@ -9,6 +9,12 @@ Product contract: [PRODUCT.md](./PRODUCT.md) · Frozen DOM hooks:
 [docs/UI-CONTRACT.md](../../docs/UI-CONTRACT.md) · Baselines:
 [design-baseline/](./design-baseline/).
 
+**Brand mark.** A serif **E** inside a thin square — `IconBrand`
+(`ui/icons.tsx`, `currentColor`, 1.5px stroke like every icon) beside the
+letterspaced `EAGLEFORGE` wordmark in the header; the favicon
+(`public/favicon.svg`) sets the same mark on `--navy` with the `--accent`
+square and ivory strokes. It uses the palette above — no separate brand colors.
+
 ## 1 · The cascade contract (non-negotiable)
 
 `styles.css` declares, in order: **tokens** (`:root`, `[data-theme='dark']`)

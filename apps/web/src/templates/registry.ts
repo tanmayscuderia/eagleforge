@@ -119,7 +119,8 @@ export const TEMPLATES: Record<TemplateId, WorkspaceTemplate> = {
     tagline: 'PDF/DOCX extracted locally, SQL-searchable, with an optional model read.',
     triggers: ['pdf', 'document', 'contract', 'invoice', 'extract', 'parties', 'terms', 'payment', 'review', 'read'],
     kinds: DOC_KINDS,
-    capabilities: ['eagle.document.extract.v1', 'eagle.documents.understand.v1', 'eagle.document.ocr.v1', 'eagle.search.query.v1'],
+    // every id is a REAL manifest — `eagle.documents.ocr.v1` (plural) is the registered gateway capability
+    capabilities: ['eagle.document.extract.v1', 'eagle.documents.understand.v1', 'eagle.documents.ocr.v1', 'eagle.search.query.v1'],
     regions: [
       { region: 'main', purpose: 'extracted pages / OCR evidence', types: ['table', 'evidence', 'image', 'text'] },
       { region: 'left', purpose: 'document facts', types: ['metric', 'badge'] },
