@@ -139,10 +139,12 @@ product.
   App-level ops are real capabilities now: `eagle.audio.transcribe.v1`
   (whisper-v3 via the hardened proxy), `eagle.audio.spectrogram.v1` (local
   FFT), `eagle.tts.v1` (local Web Speech), and `eagle.code.run.v1` — a
-  SANDBOXED JS code interpreter over committed tables (fresh worker per
-  run, no network/DOM/storage, 10s wall, ≤20KB code / ≤1MB output / 5000
-  rows, named-table writes only through the controlled DuckDB CTAS path,
-  first run per session behind an explicit user approval).
+  JS code interpreter over committed tables (fresh worker per run, no
+  network/DOM/storage globals, 10s wall, ≤20KB code / ≤1MB output / 5000
+  rows, named-table writes only through the controlled DuckDB CTAS path).
+  EVERY run needs a ONE-SHOT user approval of the exact code + tables payload
+  (enforced inside the capability — no path bypasses it; a plan node can
+  never carry it). The worker is an isolation aid, NOT a security sandbox.
   The task tree (`update_tasks`) is the plan/backtrack/proceed mechanism;
   layered memory rides every brief (docs/AGENT-MEMORY.md);
   `stop / continue / go back / what did you do` are deterministic control
