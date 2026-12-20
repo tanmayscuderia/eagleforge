@@ -5,8 +5,8 @@
 
 | | |
 |---|---|
-| Automated tests | **190 unit · 78 browser** (fail: 0) |
-| Tested commit | 5a89811 · deployed 5a89811 ✅ |
+| Automated tests | **206 unit · 85 browser** (fail: 0) |
+| Tested commit | 2dede45 · deployed 2dede45 ✅ |
 | Gates executed | local (equivalent CI commands) |
 | Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **verified** → submission **ready-with-limitations** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
@@ -15,7 +15,7 @@
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no provider access) — not verified |
-| Generated | 2026-12-20T12:12:45.294Z |
+| Generated | 2026-12-20T16:49:59.770Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
