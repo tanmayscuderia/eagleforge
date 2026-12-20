@@ -43,6 +43,12 @@ workspace's real inputs — never the descriptor's own claim:
 | `Needs input` | the required input is not present — nothing is loaded over your data |
 | `Preview only` | a declared capability is absent / interactive-only on this build |
 
+The chip names what is missing where it can: `Needs a table` · `Needs a
+document` · `Needs audio/video` · `Needs an image`, or two of them (`Needs a
+table or a document`); recipes spanning three or more kind families — or
+none — say `Needs input`. A table that is present but short of the
+calculator's columns reads `Guided — columns missing` and names them.
+
 ## Launching
 
 - **Use what is here** — builds over what is already in memory; the same

@@ -44,6 +44,25 @@ Tracks the implementation blueprint stages. Status is honest: items move to
       (copilot slide-over per mode, ⋯ header menu, dev chrome removed,
       0px overflow at 390/768), dense bento packing + tile-fluid numerals +
       focus stage — apps/web/DESIGN.md · docs/UI-CONTRACT.md
+- [x] **Agent-turn ownership + the audit's P0 fixes** (Dec 20 — 92010a4 →
+      3b2e675): every copilot turn is bound to the chat + workspace + build
+      epoch it started in — a superseded tool does not execute and a reply
+      lands only in its owner's transcript (AGENT-E2E-008); chat + workspace
+      ids are persisted — + New chat keeps the workspace's verified facts,
+      another workspace recalls none (AGENT-E2E-005, IDENT-UNIT-01/02); a
+      code approval is ONE immutable proposal fingerprinted over code +
+      tables (AGENT-E2E-006, APPR-UNIT-01…03); a tool's `validation` array
+      decides success — an invalid output is never rendered, remembered or
+      logged as a result (AGENT-E2E-007); `compose_workspace` returns the
+      real outcome and routes image / document / mixed drops through their
+      builders (AGENT-E2E-009); DuckDB tables are scoped per workspace
+      (SCOPE-UNIT-01…03); facts carry provenance, credentials are redacted,
+      forget works (AGENT-UNIT-017/018/019) — docs/AGENT-MEMORY.md
+- [x] **Business recipes + brand mark** (Dec 20): 60 declarative launches
+      over the five studios (12 families × 5), readiness DERIVED from the
+      live registry + the real inputs, explicit launch choices, follow-ups
+      as intents — docs/BUSINESS-RECIPES.md (RECIPE-UNIT-01…05,
+      RECIPE-E2E-001/002). Serif-E mark in the app's own colors.
 
 ## 🔨 Stage 2 — Experience (in progress)
 - [x] Canvas density pass: 4 metrics/row @1440 + bento prominence
@@ -80,12 +99,22 @@ Tracks the implementation blueprint stages. Status is honest: items move to
       axe pass on all surfaces
 - [ ] Authoritative component registry (schema-derived validation)
 - [ ] Incremental workspace patches (typed ops + baseRevision)
-- [ ] Template gallery (6 P0 templates as declarative bundles)
+- [x] Template gallery → shipped as the **business-recipe gallery** (60
+      declarative launchers over the EXISTING builders, derived readiness —
+      docs/BUSINESS-RECIPES.md; RECIPE-E2E-001/002). Still open: standalone
+      template *bundles* (plan + spec + inputs) — a recipe is a manifest
+      over an existing builder, by design.
 - [ ] Drill-down: table row → filtered recompute
 
 ## ⏳ Stage 3 — Memory
-- [ ] MemoryEvent store (IndexedDB) · checkpoints · revision history
-- [ ] Memory compiled into model context
+- [x] Durable agent memory — IndexedDB `agent` store with an in-page
+      fallback: transcripts per chat · verified facts per workspace · task
+      trees · playbooks — docs/AGENT-MEMORY.md (AGENT-UNIT-010…019,
+      AGENT-E2E-002/005)
+- [x] Memory compiled into the model brief — bounded: last 8 turns · ≤8
+      facts · one playbook + the current task tree (AGENT-UNIT-013/015)
+- [ ] MemoryEvent log · checkpoints · revision history (resume from a
+      checkpoint is not built)
 - [ ] Workspace export/import (.eagle archive)
 
 ## ⏳ Stage 4 — Multimodal
@@ -100,7 +129,7 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [ ] Image OCR (images currently go to Image Studio)
 
 ## ⏳ Stage 5 — Intelligence
-- [ ] Server-side Fireworks key on the demo deployment (harness ready: pnpm eval:models)
+- [ ] Server-side Fireworks key on the demo deployment (harness ready: pnpm eval:models; how to set it + the container re-create: docs/DEPLOYMENT.md — the local BYOK eval runs today)
 - [x] Model Access hub — 4 BYOK slots (Fireworks · Nexus · Z.ai Coding/API), catalogs with chat-only-plan fallback, pin/auto routing, slot vault
 - [x] Pitch home (outcome hero + proof montage + recipes) · AI pill · connect-a-model onboarding · nav as journey (trace rail on Canvas, Quality Lab as Vault tab)
 - [x] Provider-aware auto lanes — z.ai slots route GLM-5.x (fast → 5.3-Flash · compose → 5.3 · verify/repair/vision → 5.4); routed() honors pin + provider
@@ -108,8 +137,13 @@ Tracks the implementation blueprint stages. Status is honest: items move to
 - [x] User-journey suite on the private corpus: 9 journeys incl. PII canary (identity values never in model requests), prompt-injection-as-data, voice intent via stubbed SpeechRecognition
 - [x] Opt-in LLM tier (E2E_LLM=1 + ZAI_KEY): real catalog, 5.3-flash vs 5.4 architect receipts, vision
 - [ ] Document-context composition — drop invoices/loan docs → "analyze my spend"
-      (today buildWorkspace requires a table; documents route to studios only)
-- [ ] Model eval A–F matrix run (docs/EVALUATION-METHODOLOGY.md)
+      (deterministic `compose_workspace` already routes documents, images and
+      mixed drops through their real builders — AGENT-E2E-009; what is missing
+      is the model reasoning over document CONTENT — document understanding is
+      a gateway remote, `eagle.documents.understand.v1`, honest `E_UNAVAILABLE`
+      without the gateway)
+- [ ] Model eval A–F matrix run (docs/EVALUATION-METHODOLOGY.md; harness + BYOK
+      path ready — docs/EVALS.md)
 - [ ] Standard vs Ultra-fast serving-mode benchmark
 - [ ] ModelCallReceipt telemetry → receipts
 

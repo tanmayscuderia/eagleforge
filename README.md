@@ -1,4 +1,4 @@
-# 🔨 EagleForge
+# <img src="apps/web/public/favicon.svg" alt="EagleForge mark" width="32" height="32"> EagleForge
 
 <!-- quality:start -->
 ## EagleForge Quality Status
@@ -109,7 +109,7 @@ slot / pinned model / deterministic fallback`.
 [Quality Gates](docs/QUALITY-GATES.md) · [Test Matrix](docs/TEST-MATRIX.md) ·
 [Evaluation Methodology](docs/EVALUATION-METHODOLOGY.md) · [Evals](docs/EVALS.md) ·
 [Benchmarks](docs/BENCHMARKS.md) · [Buildathon](docs/BUILDATHON.md) ·
-[Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
+[Agent interface](docs/AGENT-INTERFACE.md) · [Agent memory](docs/AGENT-MEMORY.md) · [Business recipes](docs/BUSINESS-RECIPES.md) · [Tool calling](docs/TOOL-CALLING.md) · [Workstation plan](docs/WORKSTATION-PLAN.md) · [Roadmap](docs/ROADMAP.md) · [Prior work](PRIOR_WORK.md)
 
 ## Run
 

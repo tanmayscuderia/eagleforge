@@ -28,6 +28,10 @@ STAGE B (background, only when a model is reachable)
    always beat a late recompose.
 ```
 
+Keyless, Stage B is skipped outright — the zero-token `/models` probe decides;
+no doomed request, no red job, the deterministic studio stands (DAG-04). With
+a recipe active, its steps ride along as a bounded hint (`recipeHint`).
+
 Rate-limit politeness: one 16s keyed backoff on 429; keyless builds fail
 fast into the labeled deterministic path. A model outage degrades the
 *decoration*, never the *computation*.
@@ -42,6 +46,12 @@ answers; table → chart words/explain/recompose — it always knows where it
 stands), and a Jobs section — every pipeline (stage A, reason, compose,
 media options, SQL chips, doc understand) reports running/done/failed
 with durations.
+
+Every turn is **owner-bound**: it carries the chat + workspace + build epoch
+it started in, a workspace switch or replacement stops it, and a late tool
+never executes (AGENT-E2E-008). **+ New chat** starts a clean transcript on
+the same workspace — its verified facts stay (AGENT-E2E-005). With a recipe
+active, the brief and the Stage B hint are recipe-aware.
 
 ## Surfaces
 
@@ -92,9 +102,9 @@ by the PII canary in CI) · quality ledger.
 
 ## Roadmap (staged)
 
-1. JIT executor — EagleKit tools load by id at run time (lazy hosts exist)
+1. JIT executor — **shipped** (JIT v2: EagleKit tools load by id at run time — see the catalog table above)
 2. Eagle compiler lane — optimize/verify/docs execute through the gateway
-3. Perspective `update(rows)` — pivot live-updates on slider recomputes
+3. Perspective `update(rows)` — **shipped** (live recompute on slider recomputes through `table.update()` upsert — ROADMAP Stage 2, PIVOT-01)
 4. Streaming audio analysis — chunked RMS bars while decoding
-5. Agentic tool loop — model calls tools, observes, iterates
-   (`packages/agent` pattern)
+5. Agentic tool loop — **shipped** (`lib/agentLoop.ts`: model calls tools, observes, iterates
+    — owner-bound turns; docs/AGENT-INTERFACE.md)

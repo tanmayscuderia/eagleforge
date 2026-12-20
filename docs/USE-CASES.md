@@ -53,7 +53,7 @@ honest verdict: ✅ works today · 🟡 partial · 🟠 gateway-gated.
 
 | id | does |
 |---|---|
-| `eagle.code.run.v1` | JS function over committed tables (worker-isolated, capped — NOT a security sandbox) — **one-shot approval of the exact code + tables payload per run**, result saveable as a table |
+| `eagle.code.run.v1` | JS function over committed tables (worker-isolated, capped — NOT a security sandbox) — **one-shot approval of the exact code + tables payload per run** (one immutable, fingerprinted proposal — an old approval button can never approve a newer payload), result saveable as a table |
 
 Also local (ingestion layer, not capability ids): **ZIP/GZ archives** unpacked and
 re-routed to studios (≤50 MB, ≤200 entries, depth ≤2); magic-byte format
@@ -98,6 +98,11 @@ gateway-gated · 778 embed-reachable. Nothing pretends.**
 ---
 
 ## 2. Business & professional use cases
+
+Don't know which case matches your files? Home → **Business recipes** lists 60
+guided launches across 12 families (finance · sales · documents · media…),
+each with a readiness chip derived from what is actually loaded — see
+[BUSINESS-RECIPES.md](BUSINESS-RECIPES.md).
 
 ### 2.1 🏦 Quarterly Business Review (finance) — ✅ NOW
 

@@ -26,6 +26,14 @@ Legend: ✅ verified · ⛔ blocked · 🔜 planned · ➖ n/a
 | Prompt injection (file content treated as data) | ➖ | ➖ | ✅ | ➖ | ✅ | ➖ |
 | DAG kernel (CAS/execution snapshot) | ✅ | ✅ | ✅ | ✅ | ➖ | 🔜 |
 | Model access hub (BYOK slots · catalog · pin/auto) | ✅ | ✅ | ✅ | ➖ | ✅ | ➖ |
+| Agent-turn ownership (owner token · stopped on replacement · late tools never execute) | ✅ (AGENT-UNIT-005 — stop) | ✅ | ✅ (AGENT-E2E-008) | ➖ | ✅ | ➖ |
+| Chat + workspace identity (persisted ids · + New chat keeps workspace facts · another workspace recalls none) | ✅ (IDENT-UNIT-01/02) | ✅ | ✅ (AGENT-E2E-005) | ✅ | ✅ | ➖ |
+| Code approval exactness (ONE immutable proposal · fingerprint over code + tables) | ✅ (APPR-UNIT-01…03) | ✅ | ✅ (AGENT-E2E-006) | ➖ | ✅ | ➖ |
+| Tool output validation (an invalid output is never success — loop · execute-tool · chips) | ➖ | ✅ | ✅ (AGENT-E2E-007) | ➖ | ✅ | ➖ |
+| Compose honesty (`compose_workspace` → no-dataset / stale / reattach / committed) | ➖ | ✅ | ✅ (AGENT-E2E-009) | ➖ | ➖ | ➖ |
+| DuckDB table scope per workspace (E_SQL_SCOPE · any foreign table reference refused · released on forget) | ✅ (SCOPE-UNIT-01…03) | ✅ | 🔜 | ➖ | ✅ | ➖ |
+| Agent memory (task tree · recall · provenance · redaction · forget) | ✅ (AGENT-UNIT-010…019) | ✅ | ✅ (AGENT-E2E-002/005) | ✅ | ✅ | 🔜 |
+| Business recipes (gallery · derived readiness · explicit launch · follow-up intents) | ✅ (RECIPE-UNIT-01…05) | ✅ | ✅ (RECIPE-E2E-001/002) | ➖ | ✅ (never loads a sample over real data) | 🔜 |
 | Computer use | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 
 The live machine-readable version: [quality/coverage-matrix.json](../quality/coverage-matrix.json).

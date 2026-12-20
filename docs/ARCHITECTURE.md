@@ -43,7 +43,7 @@ EXECUTION SNAPSHOT (atomic commit)  ← single authoritative state
   CAS-gated on inputVersion: stale runs can never publish
         │
         ▼
-WORKSPACE RENDERER (apps/web) — 27 components bound to committed outputs
+WORKSPACE RENDERER (apps/web) — 30 components bound to committed outputs
         │  trust rings · serif stattile hero (delta + sparkline) · pivot
         │  (Eagle perspective module) · heatmap/timeline/progress/quote
         │  · agent copilot panel: reasoning stream + memory + area-aware
@@ -76,7 +76,8 @@ nodes finish:
    [CONTEXT-FABRIC.md](CONTEXT-FABRIC.md)).
 2. **Intelligence Router** — lanes, open-weight allowlist, BYOK slots with
    per-plan endpoints and catalog fallback (see [MODEL-ROUTING.md](MODEL-ROUTING.md)).
-3. **Capability Registry** — 16 capabilities, lazy execution, retrieval (see
+3. **Capability Registry** — 16 manifests in the package + app-level
+   registrations (the packet's 26 tools), lazy execution, retrieval (see
    [CAPABILITY-REGISTRY.md](CAPABILITY-REGISTRY.md)).
 4. **Eagle DAG** — see [DAG-EXECUTION.md](DAG-EXECUTION.md).
 5. **Workspace Renderer** — 30 components, incl. the `kittool` embed card (see
@@ -87,6 +88,48 @@ nodes finish:
 7. **Quality Ledger** — every push produces runner-produced evidence
    (quality/latest.json, coverage matrix, per-test records with the tested
    commit); see [QUALITY-LEDGER.md](QUALITY-LEDGER.md).
+
+## Ownership — agent turns (Dec 20)
+
+The copilot is the one writer that acts *over time* (model call → tool →
+repair round), so every turn carries an immutable **owner token**: the chat
+id, workspace id and build epoch it started in, plus its run id.
+
+- A workspace replacement (build, media, document, combined, restore) bumps
+  the build epoch and stops the live turn; a tool that returns late
+  re-checks its owner and does not execute (AGENT-E2E-008).
+- A reply lands only in its owner's transcript; a superseded run publishes
+  nothing — run order is tracked in the store.
+- `world.sessionId` is the CHAT and `world.workspaceId` the WORKSPACE; both
+  are persisted. **+ New chat** rotates only the chat id — the workspace's
+  verified facts stay; a new dataset or studio rotates both, and the old
+  workspace's facts, tables and approvals are unreachable (AGENT-E2E-005,
+  IDENT-UNIT-01/02).
+- A code approval is bound to ONE immutable proposal — exact payload preview,
+  a fingerprint over code + tables, its owner; an old button can never
+  approve a newer payload (`lib/codeApproval.ts` — AGENT-E2E-006,
+  APPR-UNIT-01…03).
+- A tool call's `validation` array is the truth: an invalid output is not
+  rendered, not remembered, not logged as a result — in the loop, in
+  `execute-tool` and in the capability chips (AGENT-E2E-007).
+- `compose_workspace` returns a discriminated outcome (`no-dataset` / `stale`
+  / `reattach` / committed) and routes image, document and mixed drops
+  through their real builders (AGENT-E2E-009).
+- DuckDB tables are registered per workspace; SQL naming a foreign table is
+  refused before the engine (`E_SQL_SCOPE` — SCOPE-UNIT-01…03).
+
+## Declarative layers — no execution logic
+
+- **Templates** (`apps/web/src/templates/registry.ts`) — five manifests over
+  the native builders, ranked by intent + ingested kinds + shape.
+- **Business recipes** (`templates/businessRecipes.ts` + generated
+  `businessRecipes.data.ts`) — 60 launchers over those builders; readiness is
+  DERIVED from the live registry + the workspace's real inputs, never read
+  off the descriptor ([BUSINESS-RECIPES.md](BUSINESS-RECIPES.md)).
+- **Stage B candidate** — the model's composition is a candidate: executed
+  against run-local staging, business-checked against its own spec, and
+  committed as ONE atomic store update (`commitCandidateWorkspace`) only if
+  the workspace is still exactly as it was.
 
 ## Honest states
 

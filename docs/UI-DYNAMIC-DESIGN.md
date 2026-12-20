@@ -132,3 +132,26 @@ The design system now enforces itself — violations fail the build
   for the deployed app export. Row action **+ card** adds a `kittool` card
   through the ONE dispatcher (`component.add`) — the exact road the agent
   uses (KIT-EMB-02); no side door.
+
+## Business recipes (Dec 20 — shipped)
+
+- **Home → Business recipes** gallery — 60 launches in 12 families as
+  icon-chip rows (rule 7) under tinted in-card headers (rule 10). Each row
+  carries a readiness chip that is **derived** at render time from the live
+  registry + the workspace's real inputs: `Runs now` · `Guided` ·
+  `Guided — columns missing` (the columns are named) · `Needs a table` /
+  `Needs a document` / `Needs audio/video` / `Needs an image` (or two,
+  joined) · `Needs input` · `Preview only`. Never a claim read off the
+  descriptor.
+- **Launch sheet** — three explicit choices, one filled CTA (rule 8):
+  *Use what is here* · *Try with sample data* (only offered when no real
+  table is loaded; the workspace is then labeled `sample data — synthetic`) ·
+  *Browse files…* (the drop's new workspace keeps the recipe). A recipe never
+  replaces a real dataset.
+- **Canvas banner** — the active recipe, its guided steps, what verification
+  means and its follow-up intents; a follow-up opens the copilot as an intent
+  with the recipe in its brief. A native build (plain drop, template
+  launcher) leaves the recipe context — no stale banner.
+- The frozen hooks for these surfaces are in [UI-CONTRACT.md](UI-CONTRACT.md);
+  evidence RECIPE-E2E-001/002, RECIPE-UNIT-01…05 —
+  [BUSINESS-RECIPES.md](BUSINESS-RECIPES.md).
