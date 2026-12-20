@@ -164,3 +164,181 @@ test('AGENT-E2E-004: closed capability vocabulary — hallucinated STT id is rej
   await expect(thread.getByText(/did not fake a transcript/)).toBeVisible({ timeout: 25_000 });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+// ─── Audit P0 — identity, ownership, approval exactness, validation, honest compose ───
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const FIX = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
+type Identity = { workspaceId: string; sessionId: string; artifacts: string[]; runId: string | null };
+const identity = (page: Page): Promise<Identity> =>
+  page.evaluate(() => (window as unknown as { __eagleforge: { identity: () => Identity } }).__eagleforge.identity());
+const toolCall = (id: string, name: string, args: Record<string, unknown>) => ({ model: 'glm-mock', choices: [{ message: { tool_calls: [{ id, function: { name, arguments: JSON.stringify(args) } }] } }] });
+const said = (content: string) => ({ model: 'glm-mock', choices: [{ message: { content } }] });
+const fulfill = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+test('AGENT-E2E-005: transcript + verified facts survive a reload; + New chat recalls the workspace fact without the old history', async ({ page }) => {
+  test.setTimeout(150_000);
+  const briefs: string[] = [];
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    briefs.push(body);
+    // the mock answers from what the BRIEF actually carries — it cannot invent a recall
+    const reply = !body.includes('RECALL') ? 'A reply that must survive the reload — 6f1c2d.'
+      : body.includes('Enterprise Pricing Studio: run') ? 'RECALLED-THE-PRICING-FACT' : 'NO-PRICING-FACT-HERE';
+    await fulfill(route, said(reply));
+  });
+  await buildPricing(page);
+  const before = await identity(page);
+  await ask(page, 'hello there');
+  const thread = page.getByTestId('copilot-thread');
+  await expect(thread.getByText(/6f1c2d/)).toBeVisible({ timeout: 25_000 });
+  // MEM-01 — a REAL reload: the persisted chat id brings the transcript back with the restored workspace
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio').first()).toBeVisible({ timeout: 30_000 });
+  await expect(thread.getByText('hello there')).toBeVisible({ timeout: 15_000 });
+  await expect(thread.getByText(/6f1c2d/)).toBeVisible({ timeout: 15_000 });
+  // AGENT-01 — a NEW chat in the SAME workspace: fresh history, same verified facts
+  await page.getByTestId('agent-new-chat').click();
+  await expect(thread).toHaveCount(0); // history does not carry over
+  const after = await identity(page);
+  expect(after.workspaceId).toBe(before.workspaceId); // same workspace
+  expect(after.sessionId).not.toBe(before.sessionId); // new chat
+  await ask(page, 'RECALL: what was the verified margin');
+  await expect(thread.getByText('RECALLED-THE-PRICING-FACT')).toBeVisible({ timeout: 25_000 });
+  const brief = briefs[briefs.length - 1];
+  expect(brief).toContain('VERIFIED by kernel run'); // the kernel-recorded fact rides the brief
+  expect(brief).toContain('Enterprise Pricing Studio: run');
+  expect(brief).not.toContain('6f1c2d'); // the other chat's history is NOT merged
+  // ANOTHER workspace recalls nothing of this one — facts are workspace-scoped (MEM-02)
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByTestId('template-data-intelligence').click();
+  await expect(page.getByText('Analytics Studio').first()).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('EXECUTED').first()).toBeVisible({ timeout: 30_000 }); // committed — its verified fact is recorded only after the commit
+  await ask(page, 'RECALL: what was the verified margin here');
+  await expect(thread.getByText('NO-PRICING-FACT-HERE')).toBeVisible({ timeout: 25_000 });
+  const other = briefs[briefs.length - 1];
+  expect(other).not.toContain('Enterprise Pricing Studio: run');
+  expect(other).toContain('Analytics Studio: run'); // only its own verified fact
+});
+
+test('AGENT-E2E-006: approval exactness — an old approval button can never approve a newer code payload', async ({ page }) => {
+  test.setTimeout(150_000);
+  let copilotCalls = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    copilotCalls += 1;
+    if (copilotCalls === 1) return fulfill(route, toolCall('c-x', 'run_capability', { capabilityId: 'eagle.code.run.v1', input: { code: "return { value: 'X-RAN' }" } }));
+    if (copilotCalls === 2) return fulfill(route, said('Proposed X — its approval button is below.'));
+    if (copilotCalls === 3) return fulfill(route, toolCall('c-y', 'run_capability', { capabilityId: 'eagle.code.run.v1', input: { code: "return { value: 'Y-RAN' }" } }));
+    return fulfill(route, said('Proposed Y — its approval button is below.'));
+  });
+  await buildPricing(page);
+  const actions = page.getByTestId('suggested-actions');
+  const thread = page.getByTestId('copilot-thread');
+  await ask(page, 'propose code X');
+  await expect(actions.getByRole('button', { name: /X-RAN/ })).toBeVisible({ timeout: 25_000 }); // the button shows the EXACT payload
+  await expect(thread.getByText(/Proposed X/)).toBeVisible({ timeout: 25_000 });
+  await ask(page, 'propose code Y');
+  await expect(actions.getByRole('button', { name: /Y-RAN/ })).toBeVisible({ timeout: 25_000 });
+  await expect(thread.getByText(/Proposed Y/)).toBeVisible({ timeout: 25_000 });
+  // the OLD button (X) is clicked AFTER Y superseded it — it must not run anything
+  await actions.getByRole('button', { name: /X-RAN/ }).click();
+  await expect(thread.getByText('approval rejected — a newer code proposal replaced the one this button was shown for; nothing ran')).toBeVisible({ timeout: 10_000 });
+  await expect(thread.getByText(/✓ eagle\.code\.run\.v1/)).toHaveCount(0);
+  // the CURRENT proposal's button still works — and runs exactly the payload it shows
+  await actions.getByRole('button', { name: /Y-RAN/ }).click();
+  await expect(thread.getByText(/^✓ eagle\.code\.run\.v1 — \{"value":\{"value":"Y-RAN"\}\}$/)).toBeVisible({ timeout: 20_000 });
+  await expect(thread.getByText(/X-RAN/)).toHaveCount(0);
+});
+
+test('AGENT-E2E-007: output validation is the truth — an invalid tool output is never success (loop + execute-tool)', async ({ page }) => {
+  test.setTimeout(120_000);
+  let copilotCalls = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    copilotCalls += 1;
+    if (copilotCalls === 1) return fulfill(route, toolCall('c-bad', 'run_capability', { capabilityId: 'eagle.data.import.v1', input: { text: 'sku,qty\n' } })); // header only → no rows → INVALID output
+    return fulfill(route, said('The import produced no rows — nothing is credited.'));
+  });
+  await buildPricing(page);
+  await ask(page, 'import an empty table');
+  const thread = page.getByTestId('copilot-thread');
+  await expect(thread.getByText('✗ run_capability — eagle.data.import.v1 ran but OUTPUT VALIDATION failed (eagle.data.import.check: no rows parsed) — the result is not credited')).toBeVisible({ timeout: 25_000 });
+  await expect(thread.getByText('executed + validated')).toHaveCount(0);
+  // the SAME truth on the execute-tool action path: ok:false · tool.failed event · no ✓ line
+  const result = await page.evaluate(async () => {
+    const w = (window as unknown as { __eagleforge: { dispatchAction: (r: unknown) => Promise<{ ok: boolean; summary: string }>; state: () => { revision: number } } }).__eagleforge;
+    return w.dispatchAction({ actionId: crypto.randomUUID(), workspaceId: 'x', baseRevision: w.state().revision, actionType: 'execute-tool', arguments: { capabilityId: 'eagle.data.import.v1', input: { text: 'sku,qty\n' } } });
+  });
+  expect(result.ok).toBe(false);
+  expect(result.summary).toContain('output validation failed');
+  expect(await page.evaluate(() => (window as unknown as { __eagleforgeLastToolResult: { valid: boolean } }).__eagleforgeLastToolResult.valid)).toBe(false);
+  await expect(page.getByText('tool.failed').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/✓ tool eagle\.data\.import\.v1/)).toHaveCount(0);
+});
+
+test('AGENT-E2E-008: switch isolation — a late agent turn is stopped on a workspace switch and cannot touch the new workspace', async ({ page }) => {
+  test.setTimeout(150_000);
+  let copilotCalls = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    copilotCalls += 1;
+    if (copilotCalls === 1) {
+      await new Promise((r) => setTimeout(r, 8000)); // a slow model — the user switches workspace meanwhile
+      return fulfill(route, toolCall('c-late', 'dispatch_action', { actionType: 'compute', baseRevision: 1, arguments: { key: 'discount', value: 20 } }));
+    }
+    return fulfill(route, said('LATE REPLY MUST NOT PAINT'));
+  });
+  await buildPricing(page);
+  const a = await identity(page);
+  await ask(page, 'take your time and change the discount');
+  await expect(page.getByTestId('agent-stop')).toBeVisible({ timeout: 15_000 }); // the loop is running
+  // the user drops an audio file — a NEW workspace (+ chat); the pending turn belongs to the old one
+  const wav = fs.readFileSync(FIX('generated/tone-5s.wav'));
+  await page.locator('#global-file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
+  await expect(page.getByText('Audio Studio').first()).toBeVisible({ timeout: 45_000 });
+  const b = await identity(page);
+  expect(b.workspaceId).not.toBe(a.workspaceId);
+  expect(b.sessionId).not.toBe(a.sessionId);
+  expect(b.artifacts).toEqual(['tone-5s.wav']);
+  await expect(page.getByTestId('agent-stop')).toHaveCount(0, { timeout: 30_000 }); // the switch STOPPED the loop
+  await page.waitForTimeout(9000); // the slow model "returns" now — nothing may land anywhere
+  await expect(page.getByText('LATE REPLY MUST NOT PAINT')).toHaveCount(0);
+  await expect(page.getByText('✓ dispatch_action')).toHaveCount(0);
+  await expect(page.getByTestId('copilot-thread')).toHaveCount(0); // the NEW chat stays untouched
+  // back in the ORIGINAL workspace (its own chat): the turn was stopped honestly — and nothing executed
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: /Enterprise Pricing Studio/ }).first().click();
+  await expect(page.getByText('Enterprise Pricing Studio').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('copilot-thread').getByText(/Stopped — here is what completed/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('copilot-thread').getByText('LATE REPLY MUST NOT PAINT')).toHaveCount(0);
+  await expect(page.locator('input[type=range]').first()).toHaveValue('12'); // the late compute never ran
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // the delayed fulfill may outlive the test
+});
+
+test('AGENT-E2E-009: compose honesty — compose_workspace without a dataset reports the REAL outcome, never a blind ok', async ({ page }) => {
+  test.setTimeout(90_000);
+  let copilotCalls = 0;
+  const toolResults: string[] = [];
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    copilotCalls += 1;
+    if (copilotCalls === 1) return fulfill(route, toolCall('c-compose', 'compose_workspace', { objective: 'a dashboard over my sales' }));
+    const parsed = JSON.parse(body) as { messages: Array<{ role: string; content?: string }> };
+    toolResults.push(String(parsed.messages.find((m) => m.role === 'tool')?.content ?? ''));
+    return fulfill(route, said('No dataset yet — drop a file first.'));
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  await ask(page, 'build me a dashboard');
+  await expect(page.getByTestId('copilot-thread').getByText('✗ compose_workspace — no dataset ingested — drop a CSV/Excel first, then compose again (nothing was built)')).toBeVisible({ timeout: 25_000 });
+  expect(toolResults[0]).toContain('"ok":false'); // the model is told the truth too
+  expect(toolResults[0]).toContain('no-dataset');
+});

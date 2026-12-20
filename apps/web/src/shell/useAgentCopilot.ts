@@ -1,8 +1,21 @@
 /**
  * The copilot — agent chat state, layered-memory hydration, the tool loop
  * (agentLoop.runAgentTurn + executeTool), studio-scoped deterministic intents,
- * and the approval gate for model-authored code. Extracted verbatim from
- * App.tsx (behavior-preserving split — bodies and dep arrays unchanged).
+ * and the approval gate for model-authored code.
+ *
+ * OWNERSHIP (audit P0 — session isolation): every turn captures an OWNER
+ * token {chat, workspace, build epoch} before its first await. Tools execute
+ * only while that owner is still current; replies are persisted to the
+ * owner's transcript and shown only while that chat is the visible one. A
+ * workspace/chat switch aborts the loop (App.invalidatePending) — whatever
+ * returns late can neither execute nor paint over the new workspace.
+ *
+ * APPROVAL EXACTNESS (audit P0): a code approval button is bound to ONE
+ * immutable proposal id. An older button can never approve a newer payload.
+ *
+ * VALIDATION (audit P0): `registry.invoke` does not throw on invalid OUTPUT —
+ * the capability's `validation` array is the truth, and it gates every
+ * success message, event and memory write.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
@@ -10,12 +23,14 @@ import { useEagle, routerConfig } from '../state/store';
 import { runAgentTurn } from '../lib/agentLoop';
 import {
   saveFact, recallFacts, findPlaybook, loadThread, appendThread, loadTasks, saveTasks,
-  taskOutcomeSummary, hydrateFacts, hydratePlaybooks, renderMemoryBlock, type AgentTask,
+  taskOutcomeSummary, hydrateFacts, hydratePlaybooks, renderMemoryBlock, redactSecrets, datasetFingerprint, type AgentTask,
 } from '../lib/agentMemory';
 import { remember, memoryBlock } from '../lib/memory';
 import { renderFeasibilityBlock, checkFeasibility, suggestCapabilities } from '../lib/feasibility';
 import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, type KeyContext } from '../lib/actionSpace';
 import { issueCodePermit, CODE_CAP_ID } from '../lib/codeCapability';
+import { createCodeProposal, resolveApproval, type CodeProposal } from '../lib/codeApproval';
+import type { ComposeOutcome } from '../lib/composeOutcome';
 import { semanticLayout } from '../lib/workflows';
 import { queryTables, listTables, describeTable } from '../lib/duckdb';
 import { events } from '../lib/events';
@@ -25,7 +40,7 @@ import type { FileKind } from '../lib/detect';
 
 export function useAgentCopilot({
   objective, mediaFile, selection, ingestedKindsRef, currentKeys, ensureServerProbe,
-  buildWorkspace, dispatchAction, runCapabilityChip,
+  composeWorkspace, getBuildEpoch, dispatchAction, runCapabilityChip,
   runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames,
   setKeyPanel, setSuggested, addLog,
 }: {
@@ -35,7 +50,10 @@ export function useAgentCopilot({
   ingestedKindsRef: RefObject<FileKind[]>;
   currentKeys: () => KeyContext;
   ensureServerProbe: () => Promise<boolean>;
-  buildWorkspace: (objectiveOverride?: string) => Promise<string | null>;
+  /** Recompose through the RIGHT builder for the current studio — returns the REAL outcome (never a blind ok). */
+  composeWorkspace: (objectiveOverride?: string) => Promise<ComposeOutcome>;
+  /** The workspace build epoch — advances on every replacement; an agent turn is bound to the one it started in. */
+  getBuildEpoch: () => number;
   /** Returns the REAL outcome — a rejected action is never reported as success. */
   dispatchAction: (req: ActionRequest) => Promise<{ ok: boolean; summary: string }>;
   runCapabilityChip: (id: string) => Promise<void>;
@@ -47,7 +65,7 @@ export function useAgentCopilot({
   setSuggested: Dispatch<SetStateAction<Array<{ label: string; run: () => void }>>>;
   addLog: (l: string) => void;
 }) {
-  const { plan, world, registry, modelStatus } = useEagle();
+  const { plan, world, registry, modelStatus, newChat } = useEagle();
   const [lastReasoning, setLastReasoning] = useState<{ model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [agentStream, setAgentStream] = useState<{ phase: string; model: string; intent: string; dataFit: string; tools: string[]; sketch?: string } | null>(null);
   const [agentMessages, setAgentMessages] = useState<Array<{ id: number; role: 'you' | 'agent' | 'tool'; text: string }>>([]);
@@ -58,40 +76,73 @@ export function useAgentCopilot({
   const [agentInput, setAgentInput] = useState('');
   const threadIdRef = useRef(0);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  /** Counts started turns — the async transcript hydration must never clobber a conversation that began meanwhile. */
+  const turnSeqRef = useRef(0);
   const pushMsg = useCallback((role: 'you' | 'agent' | 'tool', m: string) => {
     setAgentMessages((prev) => [...prev.slice(-40), { id: threadIdRef.current++, role, text: m }]);
   }, []);
   const copilotDownRef = useRef(false); // session-sticky: one network failure parks the loop, recovery on model-available
   /**
    * Approval gate for model-authored code (eagle.code.run.v1) — audit P0-06.
-   * There is NO session-wide "approved" flag: every proposal is its own pending
-   * payload, and approving it issues a ONE-SHOT permit bound to the exact code +
-   * input tables (enforced inside the capability, so no path bypasses it).
+   * There is NO session-wide "approved" flag: every proposal is its own
+   * immutable payload (lib/codeApproval), and approving it issues a ONE-SHOT
+   * permit bound to the exact code + input tables (enforced inside the
+   * capability, so no path bypasses it). A newer proposal supersedes the
+   * older one — the older button becomes stale, by construction.
    */
-  const pendingCodeRef = useRef<{ id: string; input: Record<string, unknown>; label: string } | null>(null);
+  const pendingCodeRef = useRef<CodeProposal | null>(null);
 
   useEffect(() => { threadEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [agentMessages]);
   useEffect(() => { if (modelStatus === 'available') copilotDownRef.current = false; }, [modelStatus]);
-  // Restore the agent's persisted state (L0 thread + L2 task tree + L2 facts + L3 playbooks)
-  // after a reload — unfinished tasks reappear so "continue" picks up mid-task.
+  // Restore the agent's persisted state after a reload or a chat/workspace
+  // switch: L0 transcript (now VISIBLE — it used to be loaded only for the
+  // model), L2 task tree + facts, L3 playbooks. Suggestions belong to the chat
+  // that received them — a different chat starts with a clean slate.
   useEffect(() => {
     const sid = world.sessionId || 'session';
+    const wId = world.workspaceId || 'workspace';
     let alive = true;
+    const seqAtStart = turnSeqRef.current;
+    setSuggested([]);
     void (async () => {
-      const [tree] = await Promise.all([loadTasks(sid), hydrateFacts(world.workspaceId || 'workspace'), hydratePlaybooks()]);
-      if (alive) {
-        setTaskTree(tree.filter((x) => x.status === 'pending' || x.status === 'running' || x.status === 'blocked'));
-        setMemTick((t) => t + 1); // re-render the Memory panel once durable state is hydrated
+      const [tree, thread] = await Promise.all([loadTasks(sid), loadThread(sid), hydrateFacts(wId), hydratePlaybooks()]);
+      if (!alive) return;
+      setTaskTree(tree.filter((x) => x.status === 'pending' || x.status === 'running' || x.status === 'blocked'));
+      if (turnSeqRef.current === seqAtStart && (useEagle.getState().world.sessionId || 'session') === sid) {
+        setAgentMessages(thread.map((turn) => ({ id: threadIdRef.current++, role: turn.role, text: turn.text })));
       }
+      setMemTick((t) => t + 1); // re-render the Memory panel once durable state is hydrated
     })();
     return () => { alive = false; };
-  }, [world.sessionId, world.workspaceId]);
+  }, [world.sessionId, world.workspaceId, setSuggested]);
 
-  /** Approval-gated code run — the human-approved invocation lands OUTSIDE the loop. */
-  const runApprovedCode = useCallback(async (capId: string, input: Record<string, unknown>) => {
-    pushMsg('tool', '⏳ approved — running sandboxed code…');
+  /** "+ New chat" — same workspace (facts + tables stay), fresh history and task tree. */
+  const agentNewChat = useCallback(() => {
+    agentAbortRef.current?.abort();
+    pendingCodeRef.current = null; // an approval belongs to the chat that received the proposal
+    newChat(); // rotates the chat id → the hydration effect loads an empty transcript
+    setAgentMessages([]);
+    setTaskTree([]);
+    setSuggested([]);
+  }, [newChat, setSuggested]);
+
+  /**
+   * Approved code run — lands OUTSIDE the loop. Success is gated on the
+   * capability's OUTPUT validation: the registry does not throw on invalid
+   * output, so an unvalidated result is reported as exactly that.
+   */
+  const runApprovedCode = useCallback(async (proposal: CodeProposal) => {
+    const { capId, input } = proposal;
+    pushMsg('tool', `⏳ approved — running sandboxed code (payload ${proposal.codeHash})…`);
     try {
-      const r = await registry.invoke(capId, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'code-approved', credentials: { apiBase: routerConfig.apiBase } });
+      const s = useEagle.getState();
+      const r = await registry.invoke(capId, input, { workspaceId: s.world.workspaceId, sessionId: s.world.sessionId, runId: crypto.randomUUID(), nodeId: 'code-approved', credentials: { apiBase: routerConfig.apiBase } });
+      const failed = r.validation.filter((v) => !v.valid);
+      if (failed.length) {
+        pushMsg('tool', `✗ ${capId} — output validation failed (${failed.map((v) => v.validator).join(', ')}) — nothing is credited`);
+        addLog(`⚠ approved code run — output validation failed (${failed.map((v) => v.validator).join(', ')})`);
+        return;
+      }
       pushMsg('tool', `✓ ${capId} — ${JSON.stringify(r.output).slice(0, 400)}`);
       addLog('✓ approved code run — sandboxed, capped, validated');
     } catch (e) {
@@ -104,22 +155,39 @@ export function useAgentCopilot({
   const agentAct = useCallback(async (text: string) => {
     const t = text.trim();
     if (!t) return;
-    const reply = (m: string) => pushMsg('agent', m);
+    turnSeqRef.current += 1;
+    // ── OWNER TOKEN (audit P0 — session isolation). Captured before the first
+    // await. Every reply is persisted to THIS chat and shown only while this
+    // chat is the visible one; tools additionally require the workspace and
+    // the build epoch to be unchanged (`owned()`).
+    const startState = useEagle.getState();
+    const owner = { sessionId: startState.world.sessionId || 'session', workspaceId: startState.world.workspaceId || 'workspace', epoch: getBuildEpoch() };
+    const isCurrentChat = () => (useEagle.getState().world.sessionId || 'session') === owner.sessionId;
+    const owned = () => isCurrentChat()
+      && (useEagle.getState().world.workspaceId || 'workspace') === owner.workspaceId
+      && getBuildEpoch() === owner.epoch;
+    const SUPERSEDED = { ok: false, summary: 'superseded — the workspace or chat changed while the agent was working; nothing was executed', data: { superseded: true } };
+    /** A conversation reply: persisted to the owner's transcript, painted only in the owner's chat. */
+    const say = (m: string) => { void appendThread(owner.sessionId, 'agent', m); if (isCurrentChat()) pushMsg('agent', m); };
+    /** A transient status line — shown, never stored as a conversation turn. */
+    const note = (m: string) => { if (isCurrentChat()) pushMsg('agent', m); };
+    const trace = (m: string) => { if (isCurrentChat()) pushMsg('tool', m); };
     pushMsg('you', t);
+    void appendThread(owner.sessionId, 'you', t); // every path persists — deterministic replies included
     const ws = plan?.workspaceId ?? '';
 
     // ── deterministic loop-control intents — no model call, always available ──
-    const sid = world.sessionId || 'session';
-    const wId = useEagle.getState().world.workspaceId || 'workspace';
+    const sid = owner.sessionId;
+    const wId = owner.workspaceId;
     if (/^stop\b/i.test(t)) {
-      if (agentAbortRef.current) { agentAbortRef.current.abort(); reply('Stopping — the run will report what completed.'); }
-      else reply('Nothing is running right now.');
+      if (agentAbortRef.current) { agentAbortRef.current.abort(); say('Stopping — the run will report what completed.'); }
+      else say('Nothing is running right now.');
       return;
     }
     if (/what did you do|what have you done|what.*(completed|finished)|task status|where are we/i.test(t)) {
       const tree = await loadTasks(sid);
       const s = useEagle.getState();
-      reply([
+      say([
         tree.length ? `Task tree — ${taskOutcomeSummary(tree)}` : 'No active task tree.',
         s.snapshot ? `Last run: ${s.snapshot.runId.slice(0, 8)} · execution ${s.snapshot.executionVerified ? 'verified' : 'incomplete'} · business ${s.snapshot.businessVerification ?? 'n/a'} · ${Object.keys(s.snapshot.nodeStatuses).length} nodes` : 'No runs yet.',
         `Recent events: ${events.log().slice(0, 5).map((e) => e.type).join(', ') || 'none'}.`,
@@ -129,14 +197,15 @@ export function useAgentCopilot({
     if (/what can (you|i) do with (this|the|it)|what are (my|the) options|show.*(options|capabilities)/i.test(t)) {
       const kind = ingestedKindsRef.current[0];
       if (!kind) {
-        reply('No file ingested yet — drop audio, video, a table, a PDF or an archive, and I will offer the exact capability options (you click, or I run them).');
+        say('No file ingested yet — drop audio, video, a table, a PDF or an archive, and I will offer the exact capability options (you click, or I run them).');
         return;
       }
       await ensureServerProbe(); // decide on probed truth, not assumptions
+      if (!isCurrentChat()) return; // the user moved on while probing
       const suggestions = suggestCapabilities(registry, kind, currentKeys(), 8);
-      if (!suggestions.length) { reply(`No registered capabilities match this ${kind} yet — the compose path can still adapt honestly.`); return; }
+      if (!suggestions.length) { say(`No registered capabilities match this ${kind} yet — the compose path can still adapt honestly.`); return; }
       const mark = (tier: string) => (tier === 'local' ? '▶ executable now' : tier === 'needs-key' ? '🔑 needs a key' : tier === 'gateway' ? '🛰 gateway env' : '🧩 ui-only');
-      reply([
+      say([
         `Options for this ${kind} — ${mediaFile ? mediaFile.name : 'no file ref'} (${suggestions.length}). Pick a button, or just tell me what you want and I run it:`,
         ...suggestions.map((s) => `• ${s.id} — ${s.label} [${mark(s.tier)}]`),
       ].join('\n'));
@@ -147,15 +216,16 @@ export function useAgentCopilot({
     let loopQuestion = t;
     if (/^(continue|carry on|resume|proceed)\b/i.test(t)) {
       const tree = await loadTasks(sid);
-      if (!tree.some((x) => x.status === 'pending' || x.status === 'running')) { reply('Nothing pending — the task tree is complete. What next?'); return; }
+      if (!tree.some((x) => x.status === 'pending' || x.status === 'running')) { say('Nothing pending — the task tree is complete. What next?'); return; }
       loopQuestion = 'Continue the task tree from the first pending/running task. Mark progress with update_tasks (done/failed + note) as you go.';
     }
     if (/\bgo back\b|backtrack|re-?plan\b|redo\b/i.test(t)) {
       const tree = await loadTasks(sid);
       const target = tree.find((x) => x.status === 'running') ?? [...tree].reverse().find((x) => x.status === 'done');
-      if (!target) { reply('Nothing to backtrack — no task has run yet.'); return; }
+      if (!target) { say('Nothing to backtrack — no task has run yet.'); return; }
       loopQuestion = `Backtrack: the step "${target.title}" was rejected by the user. Mark it failed (update_tasks op=update), re-plan the remaining steps (op=replace), and continue.`;
     }
+    if (!isCurrentChat()) return; // the chat changed during the awaits above — this turn belongs to the old chat
 
     // ── agentic tool loop when a model may be reachable; deterministic otherwise ──
     const canLoop = !copilotDownRef.current;
@@ -165,17 +235,18 @@ export function useAgentCopilot({
       setAgentBusy(true);
       const jobA = jobs.begin('agent loop — ' + t.slice(0, 40), 'agent');
       try {
-      reply('Operating the kernel…');
+      note('Operating the kernel…');
       // Layered memory: L0 thread (persisted) · L1 episodic · L2 facts + tree · L3 playbook
       const [hist, tree, facts, playbooks] = await Promise.all([
         loadThread(sid), loadTasks(sid), hydrateFacts(wId), hydratePlaybooks(),
       ]);
+      if (!isCurrentChat()) { jobs.supersede(jobA, 'the chat changed while the agent was preparing'); return; }
       setTaskTree(tree);
       const memoryText = renderMemoryBlock({
-        episodic: memoryBlock(world.sessionId, 6),
+        episodic: memoryBlock(owner.sessionId, 6),
         facts: recallFacts(facts, loopQuestion),
         playbook: findPlaybook(playbooks, loopQuestion),
-      });
+      }, { currentDatasetHash: useEagle.getState().pricingCsvText ? datasetFingerprint(useEagle.getState().pricingCsvText) : undefined });
       // Key classes for THIS run — ONE resolver shared with the chips and compose, on probed truth.
       await ensureServerProbe();
       const loopKeys: KeyContext = currentKeys();
@@ -191,6 +262,7 @@ export function useAgentCopilot({
           const s = useEagle.getState();
           return [
             `title: ${s.workspaceSpec?.title ?? 'none'} · workspaceId: ${s.plan?.workspaceId ?? 'none'} · rev: ${s.workspaceSpec?.revision ?? 0}`,
+            `objective: ${s.world.intent.goal || 'none'}${s.world.intent.successCriteria.length ? ` · recipe steps (guided — resolve each to real tools, never fake one): ${s.world.intent.successCriteria.join(' | ').slice(0, 400)}` : ''}`,
             `inputs: ${JSON.stringify(s.inputs).slice(0, 260)}`,
             `verification: ${s.snapshot?.businessVerification ?? 'unknown'} · selection: ${selection ? `${selection.componentId}:${selection.key ?? ''}` : 'none'}`,
             `file: ${mediaFile?.name ?? 'none'} · artifacts: ${s.world.artifacts.length} · events: ${events.log().slice(0, 5).map((e) => e.type).join(',')}`,
@@ -204,6 +276,9 @@ export function useAgentCopilot({
         })(),
         catalogBlock: catalogBlock(registry, loopKeys),
         executeTool: async (name, args) => {
+          // OWNER GUARD — a tool may act only while the chat, workspace and build
+          // epoch it was planned in are still current (audit P0 — session isolation)
+          if (!owned()) return SUPERSEDED;
           if (name === 'get_workspace_state') {
             const s = useEagle.getState();
             return { ok: true, summary: 'workspace state read', data: { title: s.workspaceSpec?.title, workspaceId: s.plan?.workspaceId, revision: s.workspaceSpec?.revision, inputs: s.inputs, files: mediaFile ? [{ name: mediaFile.name, kind: mediaFile.type || 'media', ref: 'active' }] : [], nodeStatuses: s.snapshot?.nodeStatuses ?? {}, businessVerification: s.snapshot?.businessVerification, events: events.log().slice(0, 6).map((e) => e.type), selection } };
@@ -217,11 +292,23 @@ export function useAgentCopilot({
             const items = listCapabilities(registry, typeof args.query === 'string' ? args.query : undefined, loopKeys);
             return { ok: true, summary: `${items.length} capabilities listed`, data: { capabilities: items } };
           }
-          if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel — stage A committed; stage B runs only when a model is reachable' }; }
+          if (name === 'compose_workspace') {
+            // The ONE build the agent may start itself. The build epoch advances
+            // by design, so the owner re-syncs on success — the answer is the
+            // REAL outcome (audit P0): a missing dataset, a stale run or a
+            // media/document studio is reported as such, never as ok:true.
+            if (!isCurrentChat()) return SUPERSEDED;
+            const r = await composeWorkspace(String(args.objective ?? t));
+            if (isCurrentChat()) owner.epoch = getBuildEpoch();
+            if (r.ok) addLog(`✓ ${r.summary}`);
+            else addLog(`⚠ compose_workspace — ${r.summary}`);
+            return r.ok ? { ok: true, summary: r.summary } : { ok: false, summary: r.summary, data: { reason: r.reason } };
+          }
           if (name === 'dispatch_action') {
             // REAL outcome (audit P0-05): resolves when the kernel has applied
             // (or rejected) the action — never a blind "dispatched".
-            const r = await dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
+            if (!owned()) return SUPERSEDED;
+            const r = await dispatchAction({ actionId: crypto.randomUUID(), workspaceId: owner.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
             return r;
           }
           if (name === 'run_capability') {
@@ -231,23 +318,45 @@ export function useAgentCopilot({
             const guard = unknownCapabilitySummary(registry, capId);
             if (guard) return { ok: false, summary: guard, data: { nearest: nearestIds(registry, capId) } };
             // APPROVAL GATE (audit P0-06) — every model-authored code proposal
-            // needs its OWN one-shot approval of the exact payload. There is no
-            // reusable "approved" state; the permit is enforced in the capability.
+            // needs its OWN one-shot approval of the exact payload. The button is
+            // bound to THIS proposal's id: an older button can never approve a
+            // newer payload (lib/codeApproval).
             if (capId === CODE_CAP_ID) {
-              const input = (args.input ?? {}) as Record<string, unknown>;
+              const input = structuredClone((args.input ?? {}) as Record<string, unknown>);
               const code = String(input.code ?? '');
               if (!code) return { ok: false, summary: 'eagle.code.run.v1 needs input.code — propose the exact function body first' };
-              pendingCodeRef.current = { id: capId, input, label: 'code run' };
-              setSuggested((prev) => [...prev, { label: '✅ Approve THIS code payload (one-shot)', run: () => {
-                const p = pendingCodeRef.current;
-                pendingCodeRef.current = null;
-                if (!p) return;
-                void issueCodePermit(String(p.input.code ?? ''), p.input.inputTables as Record<string, unknown> | undefined).then(() => runApprovedCode(p.id, p.input));
-              } }]);
-              return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL of THIS exact payload (the code is model-authored). An approval button was shown — do not re-attempt until the user approves; an approved permit is one-shot and bound to this code + tables.', data: { codePreview: code.slice(0, 400) } };
+              const proposal = createCodeProposal(capId, input, { sessionId: owner.sessionId, workspaceId: owner.workspaceId });
+              const previous = pendingCodeRef.current;
+              pendingCodeRef.current = proposal; // a newer proposal ALWAYS supersedes the older one
+              if (previous) addLog('ℹ a newer code proposal superseded the previous one — its approval button is now stale');
+              setSuggested((prev) => [...prev, {
+                label: `✅ Approve THIS code (one-shot) · ${proposal.preview}`,
+                run: () => {
+                  // the click resolves against the id THIS button was rendered with — never "whatever is pending now"
+                  const now = useEagle.getState().world;
+                  const verdict = resolveApproval(pendingCodeRef.current, proposal.id, { sessionId: now.sessionId, workspaceId: now.workspaceId });
+                  if (verdict.ok) pendingCodeRef.current = null; // consumed — a stale/foreign click leaves the current proposal intact
+                  if (!verdict.ok) {
+                    const why = verdict.reason === 'stale' ? 'a newer code proposal replaced the one this button was shown for'
+                      : verdict.reason === 'owner' ? 'this proposal belongs to another chat or workspace'
+                      : 'the proposal was already handled or revoked';
+                    pushMsg('tool', `✗ approval rejected — ${why}; nothing ran`);
+                    addLog(`⚠ approval rejected (${verdict.reason}) — no code ran`);
+                    return;
+                  }
+                  void issueCodePermit(String(verdict.proposal.input.code ?? ''), verdict.proposal.input.inputTables as Record<string, unknown> | undefined).then(() => runApprovedCode(verdict.proposal));
+                },
+              }]);
+              return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL of THIS exact payload (the code is model-authored). An approval button was shown — do not re-attempt until the user approves; an approved permit is one-shot and bound to this code + tables.', data: { codePreview: code.slice(0, 400), proposalId: proposal.id, codeHash: proposal.codeHash } };
             }
             try {
-              const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle`, ...(loopKeys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+              const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: owner.workspaceId, sessionId: owner.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle`, ...(loopKeys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+              // OUTPUT VALIDATION IS THE TRUTH — the registry does not throw on an
+              // invalid output; it reports it. Nothing invalid is ever "validated".
+              const failed = r.validation.filter((v) => !v.valid);
+              if (failed.length) {
+                return { ok: false, summary: `${capId} ran but OUTPUT VALIDATION failed (${failed.map((v) => `${v.validator}${v.details ? `: ${v.details}` : ''}`).join('; ')}) — the result is not credited`, data: { output: r.output, validation: r.validation } };
+              }
               return { ok: true, summary: `${capId} executed + validated`, data: r.output };
             } catch (e) {
               // honest failure — the compiler already gave the loop the unlock sentence
@@ -255,16 +364,25 @@ export function useAgentCopilot({
             }
           }
           if (name === 'propose_actions') {
+            if (!owned()) return SUPERSEDED;
             const actions = (args.actions as Array<{ label: string; actionType: string; arguments?: Record<string, unknown> }>) ?? [];
-            setSuggested(actions.filter((a) => a.label && a.actionType).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: (a.arguments ?? {}) as Record<string, unknown> }) })));
+            setSuggested(actions.filter((a) => a.label && a.actionType).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: owner.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: (a.arguments ?? {}) as Record<string, unknown> }) })));
             return { ok: true, summary: `${actions.length} suggested actions shown to the user` };
           }
           if (name === 'save_memory') {
             const kind = String(args.kind ?? 'fact');
-            const text = String(args.text ?? '');
-            const list = await saveFact(wId, kind, text);
-            remember(world.sessionId, kind, text.slice(0, 220));
-            return { ok: true, summary: `saved [${kind}] — ${list.length} durable facts on this workspace` };
+            const rawText = String(args.text ?? '');
+            if (redactSecrets(rawText) !== rawText) return { ok: false, summary: 'that looked like a credential — secrets are never stored as memory; restate the fact without the key' };
+            // PROVENANCE: a model-stated fact is a DRAFT. It earns `verified` only
+            // when it cites the CURRENT published, validator-passed run by id.
+            const cur = useEagle.getState();
+            const snap = cur.snapshot;
+            const verifiedRun = snap && snap.executionVerified && snap.businessVerification !== 'failed' && rawText.includes(snap.runId.slice(0, 8)) ? snap : null;
+            const list = await saveFact(wId, kind, rawText, verifiedRun
+              ? { verified: true, runId: verifiedRun.runId, datasetHash: cur.pricingCsvText ? datasetFingerprint(cur.pricingCsvText) : undefined }
+              : { verified: false });
+            remember(owner.sessionId, kind, rawText.slice(0, 220));
+            return { ok: true, summary: `saved [${kind}] as ${verifiedRun ? `VERIFIED (cites published run ${verifiedRun.runId.slice(0, 8)})` : 'a draft — model-stated facts stay unverified until a kernel run confirms them'} — ${list.length} durable facts on this workspace` };
           }
           if (name === 'inspect_run') {
             const s = useEagle.getState();
@@ -298,69 +416,71 @@ export function useAgentCopilot({
           return { ok: false, summary: `unknown tool ${name}` };
         },
       });
-      for (const tr of outcome.toolTrace) pushMsg('tool', `${tr.ok ? '✓' : '✗'} ${tr.name} — ${tr.summary}`);
-      if (outcome.servedModel) remember(useEagle.getState().world.sessionId, 'compose', `copilot loop via ${outcome.servedModel}`);
-      // L0 thread persistence — the conversation survives reloads
-      void appendThread(sid, 'you', t);
-      for (const r of outcome.replies) void appendThread(sid, 'agent', r);
-      if (outcome.proposedActions.length) {
+      // L0 thread persistence — `say` writes every reply to the OWNER's transcript
+      for (const tr of outcome.toolTrace) trace(`${tr.ok ? '✓' : '✗'} ${tr.name} — ${tr.summary}`);
+      if (outcome.servedModel) remember(owner.sessionId, 'compose', `copilot loop via ${outcome.servedModel}`);
+      if (outcome.proposedActions.length && owned()) {
         const seenA = new Set<string>();
-        setSuggested(outcome.proposedActions.filter((a) => { if (seenA.has(a.label)) return false; seenA.add(a.label); return true; }).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: a.arguments }) })));
+        setSuggested(outcome.proposedActions.filter((a) => { if (seenA.has(a.label)) return false; seenA.add(a.label); return true; }).map((a) => ({ label: a.label, run: () => dispatchAction({ actionId: crypto.randomUUID(), workspaceId: owner.workspaceId, baseRevision: useEagle.getState().workspaceSpec?.revision ?? 0, actionType: a.actionType as never, arguments: a.arguments }) })));
       }
-      for (const r of outcome.replies) reply(r);
-      if (!outcome.replies.length && outcome.proposedActions.length) reply('Done — pick a next step below.');
-      if (!outcome.replies.length && !outcome.proposedActions.length) reply('No tool path found — the deterministic chips below still work.');
-      if (outcome.stopped) jobs.cancel(jobA, 'stopped by user'); else jobs.done(jobA, `${outcome.toolTrace.length} tools · ${outcome.reflections} re-plan(s)`);
+      for (const r of outcome.replies) say(r);
+      if (!outcome.replies.length && outcome.proposedActions.length) say('Done — pick a next step below.');
+      if (!outcome.replies.length && !outcome.proposedActions.length) say('No tool path found — the deterministic chips below still work.');
+      if (outcome.stopped) jobs.cancel(jobA, isCurrentChat() ? 'stopped by user' : 'stopped — the chat or workspace changed');
+      else jobs.done(jobA, `${outcome.toolTrace.length} tools · ${outcome.reflections} re-plan(s)`);
       return;
       } catch (loopError) {
         jobs.fail(jobA, (loopError as Error).message);
         copilotDownRef.current = true; // park the loop — recovers when the model returns
-        pushMsg('tool', `✗ copilot loop — ${(loopError as Error).message}`);
+        trace(`✗ copilot loop — ${(loopError as Error).message}`);
         addLog(`⚠ copilot loop unavailable (${(loopError as Error).message}) — deterministic answers continue`);
       } finally {
-        setAgentBusy(false);
-        agentAbortRef.current = null;
+        // only the turn that owns the slot releases it — a newer turn in a newer chat keeps its own controller
+        if (agentAbortRef.current === abort) {
+          setAgentBusy(false);
+          agentAbortRef.current = null;
+        }
       }
     }
 
     // ── AUDIO studio: audio-scoped actions, answers from the audio snapshot ──
     if (ws === 'audio-studio' && mediaFile) {
       if (/profile|pitch|delivery|voice|psychometric|analyse|analyze/i.test(t)) {
-        reply('Running the voice profile — local WebAudio DSP, nothing uploaded.');
+        note('Running the voice profile — local WebAudio DSP, nothing uploaded.');
         await runVoiceProfile(mediaFile);
         return;
       }
       if (/loud|energy|volume|bars/i.test(t)) {
-        reply('Computing the loudness profile per second.');
+        note('Computing the loudness profile per second.');
         await runLoudness(mediaFile);
         return;
       }
-      reply('Reading this audio\'s analysis…');
-      await agentExplain(t, ws);
+      note('Reading this audio\'s analysis…');
+      await agentExplain(t, ws, say);
       return;
     }
 
     // ── VIDEO studio ──
     if (ws === 'video-inspector' && mediaFile) {
       if (/sheet|thumbnail|frames/i.test(t)) {
-        reply('Sampling frames for the contact sheet.');
+        note('Sampling frames for the contact sheet.');
         await runContactSheet(mediaFile);
         return;
       }
       if (/describe|vision|see|ai/i.test(t)) {
-        reply('Describing key frames with the vision model.');
+        note('Describing key frames with the vision model.');
         await runDescribeFrames(mediaFile);
         return;
       }
-      reply('Reading this video\'s inspection…');
-      await agentExplain(t, ws);
+      note('Reading this video\'s inspection…');
+      await agentExplain(t, ws, say);
       return;
     }
 
     // ── DOCUMENT studio: answers from the extracted text ──
     if (ws === 'document-studio') {
-      reply('Reading the extracted document…');
-      await agentExplain(t, ws);
+      note('Reading the extracted document…');
+      await agentExplain(t, ws, say);
       return;
     }
 
@@ -373,36 +493,38 @@ export function useAgentCopilot({
         // INCREMENTAL (audit Phase 6): the chart joins the WORKING workspace —
         // same committed data, inputs and execution state; nothing is rebuilt.
         const added = semanticLayout([{ ...structuredClone(srcChart), id: `${chart}-${Date.now()}`, type: chart as never, props: { ...srcChart.props, label: `${String(srcChart.props?.label ?? 'Breakdown')} · ${chart}` } }])[0];
-        const r = await dispatchAction({ actionId: crypto.randomUUID(), workspaceId: s.world.workspaceId, baseRevision: s.workspaceSpec.revision, actionType: 'component.add', arguments: { component: added } });
-        reply(r.ok ? `Added a ${chart} to this workspace — bound to the same committed result, nothing rebuilt.` : `The kernel rejected that chart: ${r.summary}`);
+        const r = await dispatchAction({ actionId: crypto.randomUUID(), workspaceId: owner.workspaceId, baseRevision: s.workspaceSpec.revision, actionType: 'component.add', arguments: { component: added } });
+        say(r.ok ? `Added a ${chart} to this workspace — bound to the same committed result, nothing rebuilt.` : `The kernel rejected that chart: ${r.summary}`);
         return;
       }
-      reply(`Recomposing with a ${chart} — the deterministic kernel executes it.`);
-      await buildWorkspace(`${objective}, as a ${chart}`);
+      note(`Recomposing with a ${chart} — the deterministic kernel executes it.`);
+      const chartOutcome = await composeWorkspace(`${objective}, as a ${chart}`);
+      say(chartOutcome.ok ? chartOutcome.summary : `⚠ ${chartOutcome.summary}`);
       return;
     }
     if (/^explain|^why|^what does|^read the/i.test(t) || ws === 'document-studio') {
-      reply('Reading the committed snapshot…');
-      await agentExplain(t, ws);
+      note('Reading the committed snapshot…');
+      await agentExplain(t, ws, say);
       return;
     }
-    reply('Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.');
-    await buildWorkspace(t);
-  }, [plan, objective, mediaFile, buildWorkspace, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames, modelStatus, selection, registry, currentKeys, runCapabilityChip, ensureServerProbe]); // dispatchAction/agentExplain are later consts — safe at call time
+    note('Recomposing the workspace with your words — stage A lands instantly, the model upgrades it.');
+    const finalOutcome = await composeWorkspace(t);
+    say(finalOutcome.ok ? finalOutcome.summary : `⚠ ${finalOutcome.summary}`);
+  }, [plan, objective, mediaFile, composeWorkspace, getBuildEpoch, runVoiceProfile, runLoudness, runContactSheet, runDescribeFrames, modelStatus, selection, registry, currentKeys, runCapabilityChip, ensureServerProbe]); // dispatchAction/agentExplain are later consts — safe at call time
 
-  /** The agent reads the CURRENT studio's committed outputs and answers. */
-  const agentExplain = useCallback(async (question: string, ws: string) => {
+  /** The agent reads the CURRENT studio's committed outputs and answers (through the owner-aware `say`). */
+  const agentExplain = useCallback(async (question: string, ws: string, say: (m: string) => void) => {
     const st = useEagle.getState();
     const outputs = JSON.stringify(st.snapshot?.outputs ?? {}).slice(0, 1200);
     const meta = ws === 'audio-studio' ? 'This is an AUDIO workspace — answer about the audio analysis.' : ws === 'video-inspector' ? 'This is a VIDEO workspace — answer about the video inspection.' : ws === 'document-studio' ? 'This is a DOCUMENT workspace — answer from the extracted text.' : 'This is a TABLE workspace — answer from the aggregated rows.';
     const { understandDocument } = await import('../lib/workflows');
     const ai = await understandDocument({ name: `${st.workspaceSpec?.title ?? 'workspace'} — ${ws}`, pages: 1, words: outputs.length, excerpt: `${meta}\nCommitted outputs: ${outputs}\nQuestion: ${question}` });
     remember(useEagle.getState().world.sessionId, 'compose', `agent answered about ${ws} via ${ai.servedModel ?? 'model'}`);
-    pushMsg('agent', ai.summary || 'could not read the snapshot right now');
+    say(ai.summary || 'could not read the snapshot right now');
   }, [pushMsg]);
 
   return {
     agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, taskTree, memTick,
-    agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct,
+    agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct, agentNewChat,
   };
 }

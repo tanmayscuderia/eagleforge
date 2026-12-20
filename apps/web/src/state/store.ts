@@ -18,6 +18,33 @@ import { PlanExecutor } from '@eagle/dag-adapter';
 
 export type Area = 'home' | 'canvas' | 'lens' | 'control' | 'vault' | 'lab';
 
+// ─── Identity (audit P1 — stable chat + workspace ids) ──────────────────────
+// `world.sessionId` is the CHAT id and `world.workspaceId` the WORKSPACE id.
+// Both are PERSISTED in localStorage so a plain reload keeps them: facts
+// (keyed by workspace), threads + task trees (keyed by chat) and the DuckDB
+// table scope all resolve again. They used to be fresh UUIDs per page load,
+// which orphaned every durable record. A new dataset / studio mints a NEW
+// workspace (+ chat); "+ New chat" rotates only the chat — the workspace's
+// verified facts and tables stay reachable. No authentication is implied:
+// this is a local browser profile.
+export const IDENTITY_KEYS = { chat: 'eagleforge.chatId', workspace: 'eagleforge.workspaceId' } as const;
+const canStore = (): boolean => typeof localStorage !== 'undefined';
+function rotateId(key: string): string {
+  const id = crypto.randomUUID();
+  try { if (canStore()) localStorage.setItem(key, id); } catch { /* private mode — the id stays in-page */ }
+  return id;
+}
+function stableId(key: string): string {
+  if (!canStore()) return crypto.randomUUID();
+  try {
+    const existing = localStorage.getItem(key);
+    return existing || rotateId(key);
+  } catch { return crypto.randomUUID(); }
+}
+function persistId(key: string, value: string): void {
+  try { if (canStore()) localStorage.setItem(key, value); } catch { /* ignore */ }
+}
+
 const sharedRegistry = new CapabilityRegistry();
 const sharedExecutor = new PlanExecutor(sharedRegistry);
 
@@ -42,6 +69,10 @@ interface EagleState {
 
   setArea: (a: Area) => void;
   setWorld: (patch: Partial<WorldState>) => void;
+  /** Fresh CHAT inside the same workspace — history + task tree start over; verified facts and tables stay. */
+  newChat: () => void;
+  /** Fresh WORKSPACE (and chat) — the old workspace's facts, threads and tables become unreachable. */
+  newWorkspace: () => void;
   setPlan: (p: ExecutionPlan | null) => void;
   setWorkspaceSpec: (s: WorkspaceSpec | null) => void;
   setReceipt: (r: ExecutionReceipt | null) => void;
@@ -89,7 +120,7 @@ interface EagleState {
 
 export const useEagle = create<EagleState>((set, get) => ({
   area: 'home',
-  world: emptyWorld(crypto.randomUUID()),
+  world: emptyWorld(stableId(IDENTITY_KEYS.chat), stableId(IDENTITY_KEYS.workspace)),
   registry: sharedRegistry,
   executor: sharedExecutor,
   plan: null,
@@ -109,7 +140,15 @@ export const useEagle = create<EagleState>((set, get) => ({
   runSeq: {},
 
   setArea: (area) => set({ area }),
-  setWorld: (patch) => set((st) => ({ world: { ...st.world, ...patch, revision: st.world.revision + 1 } })),
+  // identity patches persist immediately — a restore (setWorld(s.world))
+  // re-adopts that session's chat + workspace as the current ones
+  setWorld: (patch) => {
+    if (patch.sessionId) persistId(IDENTITY_KEYS.chat, patch.sessionId);
+    if (patch.workspaceId) persistId(IDENTITY_KEYS.workspace, patch.workspaceId);
+    set((st) => ({ world: { ...st.world, ...patch, revision: st.world.revision + 1 } }));
+  },
+  newChat: () => set((st) => ({ world: { ...st.world, sessionId: rotateId(IDENTITY_KEYS.chat), revision: st.world.revision + 1 } })),
+  newWorkspace: () => set({ world: emptyWorld(rotateId(IDENTITY_KEYS.chat), rotateId(IDENTITY_KEYS.workspace)) }),
   setPlan: (plan) => set({ plan }),
   setWorkspaceSpec: (workspaceSpec) => set({ workspaceSpec }),
   setReceipt: (receipt) => set({ receipt }),

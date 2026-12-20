@@ -65,6 +65,12 @@ key steps).
   session-wide "approved" flag; a second proposal needs its own approval, and
   a different payload cannot reuse a permit. Permits are revoked on every
   workspace replacement.
+- **Approval exactness.** A proposal is an immutable record
+  (`lib/codeApproval.ts`): id, exact input, payload fingerprint, the chat +
+  workspace that received it. The approval button is bound to that ONE id — a
+  newer proposal supersedes the older one, so an old button is rejected as
+  `stale` and an approval from another chat/workspace as `owner`. The click
+  never reads "whatever is pending now".
 - **A Web Worker is NOT a security sandbox.** Disabled globals
   (fetch/XHR/WebSocket/importScripts/storage) are an isolation aid, not a
   boundary against hostile same-origin code. We do not advertise arbitrary
@@ -90,6 +96,18 @@ key steps).
   constraint.add / dataset.join) is validated as a CANDIDATE before it
   installs, and the agent's `dispatch_action` returns the real outcome — a
   rejection is never reported as success.
+- **Output validation is the truth.** The registry reports invalid outputs
+  instead of throwing; every success message, rendered card,
+  `tool.completed` event and memory write is gated on the capability's
+  `validation` array.
+- **Ownership + scope.** Each agent turn is bound to the chat, workspace and
+  build epoch it started in; tools refuse to act for a superseded owner and a
+  workspace replacement aborts the loop. DuckDB tables are scoped per
+  workspace — another workspace's tables are neither listed nor queryable
+  (`E_SQL_SCOPE`, `lib/tableScope.ts`). Facts are workspace-scoped and
+  transcripts chat-scoped; provider keys are redacted before anything is
+  stored as memory; `save_memory` refuses anything that looks like a
+  credential.
 
 ### Multi-slot key vault (Model Access Hub)
 

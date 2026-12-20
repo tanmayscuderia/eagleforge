@@ -8,9 +8,14 @@
  */
 import type { CompiledContext, Observation, WorldState, ArtifactRef } from '@eagle/contracts';
 
-export function emptyWorld(sessionId: string): WorldState {
+/**
+ * A fresh world. `workspaceId` defaults to a random id; the store passes its
+ * PERSISTED identity so facts, threads and tables survive a plain reload (a
+ * fresh UUID per page load orphaned all of them).
+ */
+export function emptyWorld(sessionId: string, workspaceId: string = crypto.randomUUID()): WorldState {
   return {
-    workspaceId: crypto.randomUUID(),
+    workspaceId,
     sessionId,
     revision: 0,
     intent: { goal: '', constraints: {}, successCriteria: [] },

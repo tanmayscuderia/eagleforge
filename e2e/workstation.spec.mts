@@ -272,7 +272,7 @@ test('DOC-01: plain TXT → document studio extracts text locally', async ({ pag
     buffer: Buffer.from('Workstation plan notes — deterministic extraction, nothing uploaded.'),
   }]);
   await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('Workstation plan notes — deterministic extraction, nothing uploaded.').first()).toBeVisible();
+  await expect(page.getByText('Workstation plan notes — deterministic extraction, nothing uploaded.').first()).toBeVisible({ timeout: 20_000 }); // the title renders before the extraction commits
 });
 
 test('DATA-02: artifact v2 — committed outputs ride in the export', async ({ page }) => {

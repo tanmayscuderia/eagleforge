@@ -636,6 +636,72 @@
         "selfCorrectsViaListCapabilities": true,
         "noFakeSuccess": true
       }
+    },
+    {
+      "id": "AGENT-E2E-005",
+      "title": "AGENT-E2E-005: transcript + verified facts survive a reload; + New chat recalls the workspace fact without the old history",
+      "priority": "P0",
+      "expected": {
+        "transcriptRestored": true,
+        "newChatSameWorkspace": true,
+        "otherWorkspaceRecallsNothing": true
+      }
+    },
+    {
+      "id": "AGENT-E2E-006",
+      "title": "AGENT-E2E-006: approval exactness — an old approval button can never approve a newer code payload",
+      "priority": "P0",
+      "expected": {
+        "staleApprovalRejected": true,
+        "exactPayloadApproved": true
+      }
+    },
+    {
+      "id": "AGENT-E2E-007",
+      "title": "AGENT-E2E-007: output validation is the truth — an invalid tool output is never success (loop + execute-tool)",
+      "priority": "P0",
+      "expected": {
+        "loopReportsInvalid": true,
+        "executeToolOkFalse": true
+      }
+    },
+    {
+      "id": "AGENT-E2E-008",
+      "title": "AGENT-E2E-008: switch isolation — a late agent turn is stopped on a workspace switch and cannot touch the new workspace",
+      "priority": "P0",
+      "expected": {
+        "loopStoppedOnSwitch": true,
+        "lateReplyNotPainted": true,
+        "lateToolNotExecuted": true
+      }
+    },
+    {
+      "id": "AGENT-E2E-009",
+      "title": "AGENT-E2E-009: compose honesty — compose_workspace without a dataset reports the REAL outcome, never a blind ok",
+      "priority": "P0",
+      "expected": {
+        "okFalse": true,
+        "reason": "no-dataset"
+      }
+    },
+    {
+      "id": "RECIPE-E2E-001",
+      "title": "RECIPE-E2E-001: recipe gallery — 60 recipes with derived readiness; explicit launch; a real dataset is never overwritten",
+      "priority": "P0",
+      "expected": {
+        "recipes": 60,
+        "realDatasetRetained": true,
+        "sampleOnlyWhenExplicit": true
+      }
+    },
+    {
+      "id": "RECIPE-E2E-002",
+      "title": "RECIPE-E2E-002: recipe follow-ups are intents — the click reaches the copilot with the recipe steps in its brief",
+      "priority": "P1",
+      "expected": {
+        "followUpReachesCopilot": true,
+        "recipeInBrief": true
+      }
     }
   ],
   "smoke": [

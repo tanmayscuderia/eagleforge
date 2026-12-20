@@ -25,27 +25,53 @@ const MODEL = process.env.EVAL_MODEL ?? 'deepseek-v4p1-flash-1214';
 const TITLES = { A: 'bare model composition', B: 'composition contract', C: 'context retrieval', D: 'registry + DAG rules', E: 'verified + real repair', F: 'two-phase routing' };
 
 let probe;
+/**
+ * Optional BYOK for the eval run (the deployment has no server key yet):
+ * `EVAL_FIREWORKS_KEY` / `FIREWORKS_API_KEY` in the environment, or
+ * `FIREWORKS_API_KEY=` in a GITIGNORED apps/api/.env.local. The key is sent
+ * ONLY as a bearer to the probe and to the harness — never printed, never
+ * written to any record. Once the VPS container holds FIREWORKS_API_KEY the
+ * server-held path answers and none of this is needed.
+ */
+const DOTENV = join(ROOT, 'apps', 'api', '.env.local');
+function byokKey() {
+  for (const v of [process.env.EVAL_FIREWORKS_KEY, process.env.FIREWORKS_API_KEY]) {
+    if (v && v.trim()) return v.trim();
+  }
+  try {
+    if (!existsSync(DOTENV)) return undefined;
+    const line = readFileSync(DOTENV, 'utf8').split(/\r?\n/).find((l) => /^FIREWORKS_API_KEY=/.test(l));
+    if (!line) return undefined;
+    return line.slice(line.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '') || undefined;
+  } catch {
+    return undefined;
+  }
+}
+const BYOK = byokKey();
 try {
-  const res = await fetch(`${API}/fw/v1/models`, { signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(`${API}/fw/v1/models`, { signal: AbortSignal.timeout(15_000), headers: BYOK ? { authorization: `Bearer ${BYOK}` } : undefined });
   probe = res.ok ? 'available' : `HTTP ${res.status}`;
 } catch (e) {
   probe = (e instanceof Error ? e.message : String(e)).slice(0, 120);
 }
 
 if (probe !== 'available') {
-  const reason = `BLOCKED: deployment proxy not serving models (${probe}) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed.`;
+  const hint = BYOK
+    ? 'the supplied key was not accepted by the proxy (or the network is unreachable)'
+    : 'no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun';
+  const reason = `BLOCKED: deployment proxy not serving models (${probe}) — ${hint}. Recorded as blocked, never as passed.`;
   const now = new Date().toISOString();
   const records = Object.keys(TITLES).map((id) => ({ testId: 'MODEL-EVAL-' + id, category: 'model-eval', title: TITLES[id], priority: 'P1', status: 'blocked', commitSha: tested, environment: 'live-deployment', model: MODEL, latencyMs: 0, usage: null, servedModel: null, errors: [reason], startedAt: now, completedAt: now }));
-  writeFileSync(join(RAW, 'model-evals.json'), JSON.stringify({ status: 'blocked', harness: 'grounded (real validator + executor)', reason, records }, null, 2));
+  writeFileSync(join(RAW, 'model-evals.json'), JSON.stringify({ status: 'blocked', harness: 'grounded (real validator + executor)', access: BYOK ? 'byok' : 'server', reason, records }, null, 2));
   console.log(reason);
   process.exit(0);
 }
 
-console.log(`model evals: ${API} is serving — running the grounded harness with ${MODEL}…`);
+console.log(`model evals: ${API} is serving (${BYOK ? 'BYOK bearer' : 'server-held key'}) — running the grounded harness with ${MODEL}…`);
 const run = spawnSync('pnpm', ['--filter', '@eagle/web', 'exec', 'vitest', 'run', '--config', 'vitest.eval.config.ts', 'eval/'], {
   cwd: ROOT,
   stdio: 'inherit',
-  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? '' },
+  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? '', EVAL_FIREWORKS_KEY: BYOK ?? '' },
 });
 const code = run.status ?? 1;
 if (code !== 0) {

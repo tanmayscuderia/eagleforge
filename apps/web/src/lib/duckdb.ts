@@ -6,10 +6,23 @@
  * CTAS (`CREATE TABLE <name> AS SELECT …`) — everything else stays blocked.
  */
 import * as duckdb from '@duckdb/duckdb-wasm';
+import { TableScope } from './tableScope';
 
 let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
 const registered = new Set<string>();      // dataset hashes present as data_<h> tables
 const createdTables = new Set<string>();    // workspace-created (CTAS) tables
+
+/**
+ * WORKSPACE SCOPE (audit P1 — SQL scope). The catalog is shared by every
+ * studio in the tab; without scoping, `list_tables` / `query_data` in one
+ * workspace could discover and read another workspace's tables. Every table
+ * carries its owning workspace(s); agent-facing reads are filtered to the
+ * ACTIVE workspace and SQL naming a foreign table is rejected (E_SQL_SCOPE).
+ */
+const scope = new TableScope();
+let activeWorkspace = '';
+/** Bind subsequent registrations + agent reads to a workspace (called whenever world.workspaceId changes). */
+export function setDuckDBWorkspace(workspaceId: string): void { activeWorkspace = workspaceId || ''; }
 
 async function getDB(): Promise<duckdb.AsyncDuckDB> {
   if (!dbPromise) {
@@ -59,7 +72,7 @@ export function assertSafeSql(sql: string): void {
 }
 
 /** Register a CSV as a persistent data_<hash> table + refresh the `t` alias. */
-async function ensureDataset(db: duckdb.AsyncDuckDB, csvText: string): Promise<string> {
+async function ensureDataset(db: duckdb.AsyncDuckDB, csvText: string, workspaceId: string = activeWorkspace): Promise<string> {
   const h = hash(csvText);
   const fileName = `data_${h}.csv`;
   const tableName = `data_${h}`;
@@ -73,6 +86,7 @@ async function ensureDataset(db: duckdb.AsyncDuckDB, csvText: string): Promise<s
     }
     registered.add(h);
   }
+  scope.join(tableName, workspaceId); // identical content may legitimately serve several workspaces
   return tableName;
 }
 
@@ -132,14 +146,41 @@ export async function createTable(name: string, sql: string, activeCsv?: string)
     await conn.close();
   }
   createdTables.add(name.toLowerCase());
+  scope.join(name, activeWorkspace);
   return { name };
 }
 
-export async function listTables(): Promise<Array<{ name: string; kind: 'dataset' | 'derived' }>> {
+/** Tables of ONE workspace (default: the active one) — another workspace's tables are not discoverable. */
+export async function listTables(workspaceId: string = activeWorkspace): Promise<Array<{ name: string; kind: 'dataset' | 'derived' }>> {
   const tables: Array<{ name: string; kind: 'dataset' | 'derived' }> = [];
-  for (const h of registered) tables.push({ name: `data_${h}`, kind: 'dataset' });
-  for (const n of createdTables) tables.push({ name: n, kind: 'derived' });
+  for (const h of registered) {
+    const name = `data_${h}`;
+    if (scope.owns(name, workspaceId)) tables.push({ name, kind: 'dataset' });
+  }
+  for (const n of createdTables) if (scope.owns(n, workspaceId)) tables.push({ name: n, kind: 'derived' });
   return tables;
+}
+
+/** Drop every table only `workspaceId` owned (forget / delete a workspace — MEM-04). */
+export async function forgetWorkspaceTables(workspaceId: string): Promise<string[]> {
+  const orphaned = scope.forget(workspaceId);
+  if (!orphaned.length) return [];
+  const db = await getDB();
+  const dropped: string[] = [];
+  const conn = await db.connect();
+  try {
+    for (const name of orphaned) {
+      try {
+        await conn.query(`DROP TABLE IF EXISTS ${qid(name)}`);
+        dropped.push(name);
+      } catch { /* never materialized in this engine session */ }
+      createdTables.delete(name);
+      for (const h of [...registered]) if (`data_${h}` === name) registered.delete(h);
+    }
+  } finally {
+    await conn.close();
+  }
+  return dropped;
 }
 
 // ─── Agent data access: schema discovery + cross-table SQL (agent surface) ──
@@ -170,6 +211,7 @@ export async function describeTable(name: string): Promise<Array<{ column_name: 
 export function queryTables(sql: string): Promise<Array<Record<string, unknown>>> {
   const run = sqlChain.then(async () => {
     assertSafeSql(sql);
+    scope.assertSqlScoped(sql, activeWorkspace); // MEM-02 — a hidden table must also be unqueryable
     const db = await getDB();
     const conn = await db.connect();
     try {
