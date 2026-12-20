@@ -7,18 +7,64 @@
  *     global), no DOM, no IndexedDB — the code can only touch its inputs
  *   • code ≤ 20 KB, output serialized ≤ 1 MB, rows capped 5000
  *   • named-table writes go ONLY through the controlled DuckDB CTAS path
- *   • the AGENT LOOP gates first runs behind user approval (model-authored
- *     code is untrusted until a human has seen it)
- * Static analysis is NOT pretended to be security — the worker boundary is.
+ *   • EVERY run needs a one-shot human approval of the EXACT payload
+ *     (code + input tables) — enforced inside execute(), so no path bypasses it
+ * HONESTY: a Web Worker with disabled globals is an isolation aid, NOT a
+ * security sandbox for hostile code (same-origin JS can still burn CPU until
+ * the 10s wall, and worker-global hardening is best-effort). The approval
+ * gate — a human reading the code — is the real boundary today. Autonomous
+ * model-authored code execution is disabled on every path.
  */
 import type { CapabilityManifest } from '@eagle/contracts';
 import { validateAgainstSchema } from '@eagle/contracts';
 import { registerDataset, createTable } from './duckdb';
 
+export const CODE_CAP_ID = 'eagle.code.run.v1';
 export const CODE_TIME_LIMIT_MS = 10_000;
 export const CODE_SIZE_LIMIT = 20_000;
 export const CODE_OUTPUT_LIMIT = 1_000_000;
 export const CODE_ROW_CAP = 5000;
+
+// ─── Approval permits (audit P0-06) ──────────────────────────────────────────
+// Model-authored code is UNTRUSTED. A human approves ONE exact payload — code
+// + input tables — and that approval is a ONE-SHOT permit bound to its hash.
+// There is no session-wide "approved" flag: every new proposal needs its own
+// approval, and the boundary is enforced inside execute() itself, so EVERY
+// invocation path (copilot loop, DAG plan node, execute-tool action, direct
+// registry.invoke) is gated identically. A Web Worker is NOT a security
+// sandbox for hostile code — the approval gate is the real boundary today.
+const permits = new Set<string>();
+
+async function codePayloadHash(code: string, inputTables?: unknown): Promise<string> {
+  // normalize: no tables and empty tables are the same payload
+  const tables = inputTables && typeof inputTables === 'object' && Object.keys(inputTables as object).length ? inputTables : null;
+  const payload = JSON.stringify({ code, inputTables: tables });
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return 'fnv:' + fnv1a(payload) + ':' + fnv1a(payload.split('').reverse().join(''));
+  }
+}
+function fnv1a(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16);
+}
+
+/** Human approved THIS payload — issue a one-shot permit (consumed by the first execute). */
+export async function issueCodePermit(code: string, inputTables?: Record<string, unknown>): Promise<string> {
+  const h = await codePayloadHash(code, inputTables);
+  permits.add(h);
+  return h;
+}
+/** Drop every outstanding permit (workspace replacement, new session, user revoke). */
+export function revokeCodePermits(): void { permits.clear(); }
+/** Boundary check + consumption — true exactly once per issued permit. */
+async function consumeCodePermit(code: string, inputTables?: unknown): Promise<boolean> {
+  const h = await codePayloadHash(code, inputTables);
+  return permits.delete(h);
+}
 
 export interface CodeRunInput {
   /** Function body over `tables` — must `return` an array of rows or {rows|value}. */
@@ -125,7 +171,7 @@ export function normalizeCodeOutput(out: unknown): CodeRunOutput {
 export const codeRunCap: CapabilityManifest = {
   id: 'eagle.code.run.v1',
   version: '0.1.0',
-  description: 'Run short sandboxed JavaScript over your committed tables (input: code as a function body over `tables`, inputTables from list_tables, optional outputTable). No network, no DOM, 10s wall, rows capped. approvalRequired — first run per session needs user approval.',
+  description: 'Run short sandboxed JavaScript over your committed tables (input: code as a function body over `tables`, inputTables from list_tables, optional outputTable). No network, no DOM, 10s wall, rows capped. approvalRequired — EVERY run needs a one-shot human approval of the exact code + tables payload; the model cannot approve it and a plan node cannot carry it.',
   category: 'code',
   tags: ['code', 'compute', 'transform', 'javascript', 'sandbox', 'interpreter'],
   inputSchema: {
@@ -152,6 +198,16 @@ export const codeRunCap: CapabilityManifest = {
     const { code, inputTables = {}, outputTable } = input as CodeRunInput;
     const v = validateUserCode(code);
     if (!v.ok) throw Object.assign(new Error(v.reason), { code: 'E_BAD_INPUT', recoverable: true });
+    // APPROVAL BOUNDARY — enforced here, at the capability itself, so no
+    // caller (loop, plan node, chip, direct invoke) can bypass it. The permit
+    // is one-shot and bound to this exact code + tables.
+    const approved = await consumeCodePermit(code, inputTables);
+    if (!approved) {
+      throw Object.assign(
+        new Error('model-authored code is approval-gated: the user must approve THIS exact payload before it runs (E_APPROVAL_REQUIRED)'),
+        { code: 'E_APPROVAL_REQUIRED', recoverable: true },
+      );
+    }
     // tables arrive as plain JSON — structured-clone safe, prototype-free
     let raw: unknown;
     try {

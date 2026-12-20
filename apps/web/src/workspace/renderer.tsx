@@ -1230,13 +1230,76 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
  * Same REGISTRY, same RenderContext — the renderer reads only committed
  * snapshots, so switching modes never disturbs kernel state.
  */
+/**
+ * SEMANTIC PLACEMENT (audit §3) — width floors + default regions by component
+ * TYPE, never by array position. A table is a table whether it is first or
+ * seventh. lib/workflows.semanticLayout applies the floors at spec-build time;
+ * the renderer enforces the regions and the container-query responsiveness.
+ */
+export interface PlacementRule {
+  cls: 'stage' | 'wide' | 'control' | 'kpi' | 'full';
+  /** Minimum span (12-col grid) for the component to be usable. */
+  minSpan: number;
+  /** Default region when the spec ships no hint (Workstation docking). */
+  region: 'main' | 'left' | 'right' | 'bottom';
+}
+
+export const COMPONENT_PLACEMENT: Record<string, PlacementRule> = {
+  // stage — analytical surfaces: never dock left/right, never narrow
+  table: { cls: 'stage', minSpan: 8, region: 'main' },
+  perspective: { cls: 'stage', minSpan: 8, region: 'main' },
+  kittool: { cls: 'stage', minSpan: 8, region: 'main' },
+  videoinspector: { cls: 'stage', minSpan: 8, region: 'main' },
+  waveform: { cls: 'stage', minSpan: 8, region: 'main' },
+  spectrogram: { cls: 'stage', minSpan: 7, region: 'main' },
+  // wide — charts, narrative and media that read at half-to-two-thirds width
+  barchart: { cls: 'wide', minSpan: 6, region: 'main' },
+  line: { cls: 'wide', minSpan: 6, region: 'main' },
+  pie: { cls: 'wide', minSpan: 6, region: 'main' },
+  heatmap: { cls: 'wide', minSpan: 6, region: 'main' },
+  audio: { cls: 'wide', minSpan: 6, region: 'main' },
+  image: { cls: 'wide', minSpan: 6, region: 'main' },
+  medialist: { cls: 'wide', minSpan: 6, region: 'main' },
+  evidence: { cls: 'wide', minSpan: 7, region: 'main' },
+  list: { cls: 'wide', minSpan: 6, region: 'main' },
+  timeline: { cls: 'wide', minSpan: 6, region: 'main' },
+  quote: { cls: 'wide', minSpan: 6, region: 'bottom' },
+  text: { cls: 'wide', minSpan: 6, region: 'bottom' },
+  card: { cls: 'wide', minSpan: 4, region: 'bottom' },
+  // control — inputs and verdicts
+  slider: { cls: 'control', minSpan: 4, region: 'right' },
+  select: { cls: 'control', minSpan: 4, region: 'right' },
+  rulecheck: { cls: 'control', minSpan: 4, region: 'right' },
+  progress: { cls: 'control', minSpan: 4, region: 'right' },
+  searchinput: { cls: 'control', minSpan: 4, region: 'right' },
+  badge: { cls: 'control', minSpan: 3, region: 'right' },
+  // kpi — numbers
+  metric: { cls: 'kpi', minSpan: 3, region: 'main' },
+  stattile: { cls: 'kpi', minSpan: 4, region: 'main' },
+  // full — status + artifacts
+  trustgauge: { cls: 'full', minSpan: 12, region: 'bottom' },
+  dagview: { cls: 'full', minSpan: 12, region: 'bottom' },
+  export: { cls: 'full', minSpan: 12, region: 'bottom' },
+};
+
+const DEFAULT_PLACEMENT: PlacementRule = { cls: 'wide', minSpan: 6, region: 'main' };
+export const placementOf = (type: string): PlacementRule => COMPONENT_PLACEMENT[type] ?? DEFAULT_PLACEMENT;
+/** Stage surfaces never dock into the narrow side columns. */
+export const isStageType = (type: string): boolean => placementOf(type).cls === 'stage';
+
 export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext; mode?: 'liquid' | 'workstation' | 'focus' }> = ({ spec, ctx, mode = 'liquid' }) => {
   const [focusId, setFocusId] = React.useState<string | null>(null);
+  /**
+   * CONTAINER-QUERY spans (audit Phase 5): a card takes its fractional width
+   * only when the CANVAS itself is wide enough. Narrow canvas — copilot docked
+   * on a tablet, split screen — every card is full width and usable; wide
+   * canvas — the semantic bento. Type floors live in COMPONENT_PLACEMENT.
+   */
   const SPAN_CLASS: Record<number, string> = {
-    1: 'sm:col-span-6 md:col-span-1', 2: 'sm:col-span-6 md:col-span-2', 3: 'sm:col-span-6 md:col-span-3',
-    4: 'sm:col-span-6 md:col-span-4', 5: 'sm:col-span-6 md:col-span-5', 6: 'sm:col-span-6 md:col-span-6',
-    7: 'sm:col-span-12 md:col-span-7', 8: 'sm:col-span-12 md:col-span-8',
-    9: 'sm:col-span-12 md:col-span-9', 10: 'sm:col-span-12 md:col-span-10', 11: 'sm:col-span-12 md:col-span-11', 12: 'md:col-span-12',
+    1: '@3xl:col-span-1', 2: '@3xl:col-span-2', 3: '@xl:col-span-3',
+    4: '@lg:col-span-4', 5: '@lg:col-span-5', 6: '@lg:col-span-6',
+    7: '@md:col-span-7', 8: '@md:col-span-8',
+    9: '@md:col-span-9', 10: '@md:col-span-10', 11: '@md:col-span-11', 12: 'col-span-12',
   };
   const labelOf = (comp: WorkspaceComponent) => String((comp.props as Record<string, unknown>).label ?? comp.id);
   const renderComp = (comp: WorkspaceComponent, spanClass?: string) => {
@@ -1263,16 +1326,24 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     : null;
   const focused = mode === 'focus' ? (spec.components.find((c) => c.id === focusId) ?? primary) : null;
   const gridCls = (comp: WorkspaceComponent) => `col-span-12 ${SPAN_CLASS[Math.min(Math.max(comp.span, 1), 12)] ?? 'md:col-span-12'}`;
-  // auto-regions (UI-08): when the spec ships no hints, EVERY dataset still
-  // gets the pro layout — controls right, read/export bottom, rest main
-  const hasRegions = spec.components.some((c) => (c.props as Record<string, unknown>).region);
+  // auto-regions (UI-08): every card without a region hint gets its TYPE's
+  // default dock (regionOf below) so every dataset gets the pro layout
   const DEFAULT_REGION: Record<string, string> = {
     slider: 'right', select: 'right', badge: 'right', rulecheck: 'right', progress: 'right',
     quote: 'bottom', text: 'bottom', card: 'bottom', export: 'bottom', dagview: 'bottom', trustgauge: 'bottom',
   };
-  const regionOf = (c: WorkspaceComponent) => hasRegions
-    ? String((c.props as Record<string, unknown>).region ?? 'main')
-    : (DEFAULT_REGION[c.type] ?? 'main');
+  const regionOf = (c: WorkspaceComponent): string => {
+    // PER-CARD fallback: a hinted card docks where it says; an un-hinted card
+    // still gets its type's default dock (a quote still reads at the bottom
+    // even when only the badge carries a region hint).
+    const hinted = String((c.props as Record<string, unknown>).region ?? '');
+    const resolved = hinted || (DEFAULT_REGION[c.type] ?? 'main');
+    // SEMANTIC REGIONS (audit §3): analytical surfaces never dock into the
+    // narrow side columns — a table hinted "right" still renders on the main
+    // stage. Position never overrides what a component IS.
+    if (isStageType(c.type) && resolved !== 'bottom') return 'main';
+    return resolved;
+  };
   const header = (
     <div className="mb-4 flex items-center gap-3">
       <h2 className="text-lg font-semibold">{spec.title}</h2>
@@ -1296,14 +1367,14 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
         <div className="flex items-start gap-3">
           {left.length > 0 && <div data-region="left" className="w-56 shrink-0 space-y-3">{left.map((c) => renderComp(c))}</div>}
           <div data-region="main" className="min-w-0 flex-1">
-            <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3">
+            <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3 @container">
               {main.map((comp) => renderComp(comp, gridCls(comp)))}
             </div>
           </div>
           {right.length > 0 && <div data-region="right" className="w-72 shrink-0 space-y-3">{right.map((c) => renderComp(c))}</div>}
         </div>
         {bottom.length > 0 && (
-          <div data-region="bottom" className="mt-3 grid grid-flow-row-dense grid-cols-12 gap-3">
+          <div data-region="bottom" className="mt-3 grid grid-flow-row-dense grid-cols-12 gap-3 @container">
             {bottom.map((comp) => renderComp(comp, 'col-span-12'))}
           </div>
         )}
@@ -1327,7 +1398,7 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
           </div>
         </>
       ) : (
-        <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3">
+        <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3 @container">
           {spec.components.map((comp) => renderComp(comp, gridCls(comp)))}
         </div>
       )}

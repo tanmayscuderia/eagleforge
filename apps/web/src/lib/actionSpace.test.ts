@@ -11,7 +11,7 @@ import { catalogBlock, listCapabilities, resolveAsk, nearestIds, unknownCapabili
 import { capabilitiesForKind, renderFeasibilityBlock, checkFeasibility, suggestCapabilities } from './feasibility';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './sttCapability';
 import { makeLocalTranscribeCap } from './localTranscribe';
-import { codeRunCap, validateUserCode, capRows, rowsToCsv } from './codeCapability';
+import { codeRunCap, validateUserCode, capRows, rowsToCsv, issueCodePermit, revokeCodePermits } from './codeCapability';
 import type { FileKind } from './detect';
 
 function buildRegistry(): CapabilityRegistry {
@@ -128,7 +128,24 @@ describe('ACTION-SPACE: the agent reads only registry truth', () => {
 
   it('CODE-UNIT-002: outside a browser-worker env the sandbox fails HONESTLY — never a fake result', async () => {
     if (typeof Worker !== 'undefined') return; // browser-like env — the real path is E2E-covered
+    await issueCodePermit('return 1');
     await expect(codeRunCap.execute({ code: 'return 1' }, { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n' })).rejects.toThrow(/E_SANDBOX_UNAVAILABLE/);
+  });
+
+  it('CODE-UNIT-003: approval is ONE-SHOT and bound to the exact payload — no session-wide flag (audit P0-06)', async () => {
+    const ctx = { workspaceId: 'w', sessionId: 's', runId: 'r', nodeId: 'n' };
+    revokeCodePermits();
+    // no permit → the capability itself refuses (every path: loop, plan node, chip, direct invoke)
+    await expect(codeRunCap.execute({ code: 'return 1' }, ctx)).rejects.toThrow(/E_APPROVAL_REQUIRED/);
+    // a permit for payload A does not unlock payload B
+    await issueCodePermit('return 1');
+    await expect(codeRunCap.execute({ code: 'return 2' }, ctx)).rejects.toThrow(/E_APPROVAL_REQUIRED/);
+    // a permit is bound to the input tables too
+    await expect(codeRunCap.execute({ code: 'return 1', inputTables: { t: [{ a: 1 }] } }, ctx)).rejects.toThrow(/E_APPROVAL_REQUIRED/);
+    // the matching permit is consumed exactly once
+    const exhausted = await codeRunCap.execute({ code: 'return 1' }, ctx).then(() => false, (e: Error & { code?: string }) => e.code);
+    expect(exhausted).not.toBe('E_APPROVAL_REQUIRED'); // it got PAST the gate (fails later at the sandbox in this env)
+    await expect(codeRunCap.execute({ code: 'return 1' }, ctx)).rejects.toThrow(/E_APPROVAL_REQUIRED/);
   });
 
   it('AGENT-UNIT-029: capability options are DERIVED per file kind — local first, every id registered, STT tier follows keys', () => {

@@ -16,6 +16,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { evidenceKey } from './evidence-key.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const Q = join(ROOT, 'quality');
@@ -47,7 +48,21 @@ const commit = {
   deployed: null,
   match: null,
   url: process.env.CI_RUN_URL || null,
+  // audit Phase 8: say WHERE the gates ran. Hosted Actions quota-blocked →
+  // the same commands run locally; the ledger never implies a hosted CI run.
+  evidenceSource: process.env.CI_RUN_URL ? 'github-actions' : 'local (equivalent CI commands)',
 };
+
+// ── evidence provenance (audit Phase 8) ─────────────────────────────────────
+// Each raw file may carry a `.key` sidecar from `pnpm quality:stamp` binding it
+// to the exact tree it ran on. Mismatched or missing keys are reported — never
+// silently attributed to the tested commit.
+const evidenceOf = (rawName) => {
+  const stamp = read(join(RAW, `${rawName}.key`));
+  if (!stamp) return { key: null, sha: null, matchesTree: null, note: 'unstamped — produced before evidence keys existed or not stamped' };
+  return { key: stamp.key, sha: stamp.sha, stampedAt: stamp.at, source: stamp.source ?? 'local', matchesTree: stamp.key === currentKey.key };
+};
+const currentKey = evidenceKey(ROOT);
 
 // ── browser (playwright JSON) ───────────────────────────────────────────────
 const pw = read(join(RAW, 'browser-results.json'));
@@ -223,6 +238,41 @@ const criticalFailures = allRecords.filter((r) => r.status === 'failed' && r.pri
 const knownIssues = read(join(Q, 'known-issues.json')) ?? { issues: [] };
 const overallStatus = criticalFailures.length ? 'fail' : suites.browser.passed + suites.unit.passed > 0 ? 'pass' : 'not-run';
 
+// ── qualifications (audit Phase 8) — separate truths, never one green check ──
+const unitEvidence = evidenceOf('unit-results.json');
+const browserEvidence = evidenceOf('browser-results.json');
+const modelRecords = modelEvals.records ?? [];
+const modelPassed = modelRecords.filter((r) => r.status === 'passed').length;
+const deterministicExecution = criticalFailures.length || suites.unit.failed || suites.browser.failed
+  ? 'failed'
+  : suites.unit.passed > 0 && suites.browser.passed > 0 ? 'verified' : 'not-verified';
+const modelEnabledExecution = modelEvals.status === 'blocked' || (!modelRecords.length)
+  ? 'blocked' // honest: not verified — no provider access at ledger time
+  : modelPassed === modelRecords.length && modelPassed > 0 ? 'verified'
+  : modelPassed > 0 ? 'partial' : 'failed';
+const deploymentIdentity = commit.match === true ? 'verified' : commit.match === false ? 'mismatch' : 'unknown';
+const evidenceFresh = unitEvidence.matchesTree === true && browserEvidence.matchesTree === true;
+const submissionReadiness = deterministicExecution !== 'verified' || deploymentIdentity !== 'verified'
+  ? 'not-ready'
+  : modelEnabledExecution === 'blocked' || modelEnabledExecution === 'partial' || !evidenceFresh
+    ? 'ready-with-limitations'
+    : 'ready';
+const qualifications = {
+  deterministicExecution,
+  modelEnabledExecution,
+  deploymentIdentity,
+  evidenceFresh,
+  evidenceSource: commit.evidenceSource,
+  submissionReadiness,
+  notes: [
+    modelEnabledExecution === 'blocked' ? 'Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.' : null,
+    !evidenceFresh ? 'Evidence keys do not both match the current tree — raw results may predate the tested commit (see suites.*.evidence).' : null,
+    !process.env.CI_RUN_URL ? 'Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).' : null,
+  ].filter(Boolean),
+};
+suites.unit.evidence = unitEvidence;
+suites.browser.evidence = browserEvidence;
+
 const latest = {
   schemaVersion: '1.0',
   testedCommit: sha,
@@ -231,6 +281,8 @@ const latest = {
   generatedAt: now(),
   deploymentUrl: 'https://srv1300765.hstgr.cloud/eagleforge/',
   overallStatus,
+  qualifications,
+  commit: { ...commit, evidenceKey: currentKey.key },
   suites,
   criticalFailures,
   knownLimitations: (knownIssues.issues ?? []).map((i) => i.summary ?? i),
@@ -275,7 +327,7 @@ W(join(L, 'environment.json'), {
 W(join(Q, 'coverage-matrix.json'), { generatedAt: now(), commitSha: sha, capabilities: coverage });
 
 const statusEmoji = { pass: '✅', fail: '❌', blocked: '⛔', 'not-run': '⚪' };
-let summary = `# Quality Summary\n\n- **Tested commit:** ${sha}\n- **Deployed commit:** ${commit.deployed ?? 'unknown'}${commit.match === false ? ' ⚠️ MISMATCH' : ''}\n- **Generated:** ${latest.generatedAt}\n- **Overall:** ${statusEmoji[overallStatus] ?? ''} ${overallStatus}\n\n| Suite | Passed | Failed | Skipped/Blocked |\n|---|---|---|---|\n`;
+let summary = `# Quality Summary\n\n- **Tested commit:** ${sha}\n- **Deployed commit:** ${commit.deployed ?? 'unknown'}${commit.match === false ? ' ⚠️ MISMATCH' : ''}\n- **Generated:** ${latest.generatedAt}\n- **Evidence source:** ${commit.evidenceSource}\n- **Overall (deterministic gates):** ${statusEmoji[overallStatus] ?? ''} ${overallStatus}\n\n## Qualifications\n\n| Qualification | Status |\n|---|---|\n| Deterministic execution | ${qualifications.deterministicExecution} |\n| Model-enabled execution | ${qualifications.modelEnabledExecution} |\n| Deployment identity | ${qualifications.deploymentIdentity} |\n| Evidence matches tested tree | ${qualifications.evidenceFresh ? 'yes' : 'NO — see notes'} |\n| Submission readiness | **${qualifications.submissionReadiness}** |\n\n${qualifications.notes.map((n) => `- ℹ ${n}`).join('\n')}\n\n## Suites\n\n| Suite | Passed | Failed | Skipped/Blocked |\n|---|---|---|---|\n`;
 for (const [name, s] of Object.entries(suites)) summary += `| ${name} | ${s.passed} | ${s.failed} | ${s.skipped} |\n`;
 if (criticalFailures.length) {
   summary += '\n## Critical (P0) failures\n\n';
@@ -300,12 +352,14 @@ if (existsSync(readmePath)) {
   let block = `${START}\n## EagleForge Quality Status\n\n| | |\n|---|---|\n`;
   block += `| Automated tests | **${suites.unit.passed} unit · ${suites.browser.passed} browser** (fail: ${suites.unit.failed + suites.browser.failed}) |\n`;
   block += `| Tested commit | ${sha.slice(0, 7)}${commit.deployed ? ` · deployed ${String(commit.deployed).slice(0, 7)}${commit.match ? ' ✅' : ' ⚠️'}` : ''} |\n`;
+  block += `| Gates executed | ${commit.evidenceSource} |\n`;
+  block += `| Qualifications | deterministic **${qualifications.deterministicExecution}** · model-enabled **${qualifications.modelEnabledExecution}** · deployment identity **${qualifications.deploymentIdentity}** → submission **${qualifications.submissionReadiness}** |\n`;
   block += `| Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |\n`;
   block += `| Open P0 failures | **${criticalFailures.length}** |\n`;
   block += `| File ingestion | ${browserRecords.some((r) => r.testId.startsWith('INGEST') && r.status === 'passed') ? '✅ verified' : '—'} |\n`;
   block += `| Execution consistency | ${browserRecords.some((r) => r.testId.startsWith('STRESS') && r.status === 'passed') ? '✅ verified' : '—'} |\n`;
   block += `| Memory & persistence | ${browserRecords.some((r) => r.title.includes('restore') && r.status === 'passed') ? '✅ verified' : '—'} |\n`;
-  block += `| Model evaluations | ${modelEvals.status === 'blocked' ? '⛔ blocked (no key)' : suites.modelEvaluations.passed ? '✅' : '—'} |\n`;
+  block += `| Model evaluations | ${modelEvals.status === 'blocked' ? '⛔ blocked (no provider access) — not verified' : suites.modelEvaluations.passed ? `✅ ${suites.modelEvaluations.passed}/${modelRecords.length} grounded (real validator + executor)` : '❌ see model-evals.json'} |\n`;
   block += `| Generated | ${latest.generatedAt} |\n`;
   block += `\nFull evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)\n${END}`;
   if (readme.includes(START)) readme = readme.replace(new RegExp(`${START}[\\s\\S]*?${END}`), block);

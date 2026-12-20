@@ -50,6 +50,35 @@ interface EagleState {
   setInputs: (i: Record<string, unknown>) => void;
   commitSnapshot: (snap: ExecutionSnapshot, guard?: { inputVersion: number; revision: number; runId: string }) => boolean;
   markRunning: (snap: ExecutionSnapshot) => void;
+  /**
+   * The run that currently owns the publish right (set when a snapshot
+   * publishes). Run ORDER is tracked in `runSeq`: a run that announced itself
+   * EARLIER can never publish over a NEWER run's snapshot at the same input
+   * version — an obsolete callback is rejected even when its self-consistent
+   * guard would pass. Unannounced runs (restore, studios) are treated as the
+   * newest when they commit — latest legitimate workspace wins.
+   */
+  activeRunId: string | null;
+  runSeq: Record<string, number>;
+  /**
+   * ATOMIC candidate commit (audit P0-01): plan + workspace spec + inputs +
+   * snapshot + receipt + node statuses land in ONE store update, or nothing
+   * does. CAS inside the store: rejects when the live inputVersion is no
+   * longer `expectedInputVersion` (something touched the workspace after the
+   * candidate was computed) or when a different run owns the publish right.
+   */
+  commitCandidateWorkspace: (payload: {
+    plan: ExecutionPlan;
+    spec: WorkspaceSpec;
+    inputs: Record<string, unknown>;
+    snapshot: ExecutionSnapshot;
+    receipt: ExecutionReceipt;
+    nodeStatuses: Record<string, NodeStatus>;
+    expectedInputVersion: number;
+    /** The run the candidate was computed against (Stage A's run) — if a
+     * different run has published since, the candidate is stale. */
+    expectedSnapshotRunId?: string | null;
+  }) => boolean;
   setDispatcher: (d: ((action: WorkspaceAction) => void) | null) => void;
   dispatch: (action: WorkspaceAction) => void;
   requestRecompute: () => void;
@@ -76,6 +105,8 @@ export const useEagle = create<EagleState>((set, get) => ({
   pricingRows: [],
   pricingCsvText: '',
   dispatcher: null,
+  activeRunId: null,
+  runSeq: {},
 
   setArea: (area) => set({ area }),
   setWorld: (patch) => set((st) => ({ world: { ...st.world, ...patch, revision: st.world.revision + 1 } })),
@@ -100,6 +131,10 @@ export const useEagle = create<EagleState>((set, get) => ({
    * CAS commit — returns true if published.
    * Guard rejects: older inputVersion · different revision · different runId.
    * Status-only 'running' snapshots may only refresh their own run.
+   * Run ownership (audit P0-02): a 'running' snapshot claims the publish right
+   * for its run; a FINAL snapshot from a different run at the same input
+   * version is rejected — an obsolete run can never clobber a newer one, even
+   * when its self-consistent guard would pass.
    */
   commitSnapshot: (snap, guard) => {
     const cur = get().snapshot;
@@ -110,7 +145,22 @@ export const useEagle = create<EagleState>((set, get) => ({
     }
     // authoritative gate: the snapshot may only publish at the CURRENT input version
     if (get().inputVersion !== snap.inputVersion) return false;
-    set({ snapshot: snap });
+    // run-ownership gate (audit P0-02): order runs by first publication. A run
+    // that announced itself BEFORE the run currently on screen can never
+    // clobber it at the same input version — stale callbacks die here.
+    const st = get();
+    const seqs = { ...st.runSeq };
+    const nextSeq = (id: string): number => (seqs[id] ??= (Object.values(seqs).reduce((m, n) => Math.max(m, n), 0) + 1));
+    if (cur && cur.runId !== snap.runId && cur.inputVersion === snap.inputVersion) {
+      const curSeq = nextSeq(cur.runId);
+      const snapSeq = nextSeq(snap.runId);
+      if (curSeq > snapSeq) return false;
+    }
+    nextSeq(snap.runId);
+    // prune: only recent runs matter for ordering
+    const ids = Object.keys(seqs);
+    if (ids.length > 64) for (const id of ids.slice(0, ids.length - 64)) delete seqs[id];
+    set({ snapshot: snap, activeRunId: snap.runId, runSeq: seqs });
     return true;
   },
 
@@ -122,6 +172,31 @@ export const useEagle = create<EagleState>((set, get) => ({
       set({ snapshot: { ...snap, outputs: cur.outputs } });
     }
     // different run → ignored (new runs announce via commitSnapshot guard)
+  },
+
+  commitCandidateWorkspace: (p) => {
+    const st = get();
+    // CAS inside the store (single synchronous update — no interleaving):
+    // the workspace must be exactly as it was when the candidate was computed.
+    if (st.inputVersion !== p.expectedInputVersion) return false;
+    if (p.expectedSnapshotRunId !== undefined && (st.snapshot?.runId ?? null) !== p.expectedSnapshotRunId) return false;
+    // a run that announced itself AFTER the candidate's base run owns the publish right
+    const cur = st.snapshot;
+    if (cur && cur.runId !== p.snapshot.runId && cur.inputVersion === p.expectedInputVersion && (st.runSeq[cur.runId] ?? 0) > (st.runSeq[p.snapshot.runId] ?? 0) && cur.status === 'running') return false;
+    const inputVersion = st.inputVersion + 1; // the candidate's inputs are a new input version
+    const snapshot: ExecutionSnapshot = { ...p.snapshot, inputVersion };
+    set({
+      plan: p.plan,
+      workspaceSpec: p.spec,
+      inputs: p.inputs,
+      inputVersion,
+      snapshot,
+      activeRunId: snapshot.runId,
+      runSeq: { ...st.runSeq, [snapshot.runId]: (Object.values(st.runSeq).reduce((m, n) => Math.max(m, n), 0) + 1) },
+      receipt: p.receipt,
+      nodeStatuses: p.nodeStatuses,
+    });
+    return true;
   },
 }));
 

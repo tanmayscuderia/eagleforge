@@ -22,6 +22,9 @@ jobs:
       - run: pnpm -r typecheck
       - name: Unit tests (JSON evidence)
         run: pnpm --filter @eagle/web exec vitest run --reporter=json --outputFile=../../quality/raw/unit-results.json
+      - name: Stamp unit evidence with the tree key (ledger refuses stale attribution)
+        if: always()
+        run: node scripts/quality/stamp.mjs quality/raw/unit-results.json
       - name: API unit tests (key handling)
         run: pnpm --filter @eagle/api test
       - name: MCP server — bundle + stdio smoke
@@ -34,6 +37,9 @@ jobs:
           E2E_TARGET: local-preview
           CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter @eagle/web exec playwright install --with-deps chromium && pnpm --filter @eagle/web exec playwright test
+      - name: Stamp browser evidence with the tree key
+        if: always()
+        run: node scripts/quality/stamp.mjs quality/raw/browser-results.json
       - name: Assemble quality ledger
         if: always()
         env:

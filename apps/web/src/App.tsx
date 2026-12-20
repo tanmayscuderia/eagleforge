@@ -8,6 +8,7 @@ import { useEagle, routerConfig, setByokKey } from './state/store';
 import {
   ingestCsv, defaultPricingPlan, pricingDerived, pricingWorkspaceSpec,
   pricingInputs, modelComposition, validateComposition, genericAnalysisPlan, genericWorkspaceSpec, detectShape, pickColumns, shapeFromObjective, understandDocument,
+  semanticLayout, COMPOSITION_NODE_CAP,
   PRICING_FIXTURE_NAME, PRICING_FIXTURE_CSV,
 } from './lib/workflows';
 import { WorkspaceRenderer, COMPONENT_TYPES } from './workspace/renderer';
@@ -21,10 +22,10 @@ import { compilePacket, packetSystemText } from '@eagle/context-fabric';
 import { remember, memoryBlock, forget } from './lib/memory';
 import { listFacts, listPlaybooks } from './lib/agentMemory';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
-import { renderFeasibilityBlock, suggestCapabilities, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
-import { tierOf, unlockFor, type KeyContext } from './lib/actionSpace';
+import { renderFeasibilityBlock, suggestCapabilities, capabilitiesForKind, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
+import { tierOf, unlockFor, unplannableCapabilityIds, unknownCapabilitySummary, type KeyContext } from './lib/actionSpace';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './lib/sttCapability';
-import { codeRunCap } from './lib/codeCapability';
+import { codeRunCap, CODE_CAP_ID, revokeCodePermits } from './lib/codeCapability';
 import { jobs, useJobs } from './lib/jobs';
 import { events, useEvents } from './lib/events';
 import { PSP_URL } from './lib/psp';
@@ -46,12 +47,13 @@ import { validateComponentSpec } from '@eagle/contracts';
 import type { WorkspaceSelection, ActionRequest } from '@eagle/contracts';
 import { classifyDrop, type DropBrief } from './lib/classifyDrop';
 import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
-import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec, ActionType } from '@eagle/contracts';
+import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec, ActionType, NodeStatus, ExecutionNode, WorkspaceBinding } from '@eagle/contracts';
 import { useActivityLog } from './shell/useActivityLog';
 import { useSessions } from './shell/useSessions';
 import { useMediaOps } from './shell/useMediaOps';
 import { useAgentCopilot } from './shell/useAgentCopilot';
 import { useVoiceControl } from './shell/useVoiceControl';
+import { resolveTemplate, TEMPLATES, templateById, SALES_SAMPLE_NAME, SALES_SAMPLE_CSV, type WorkspaceTemplate } from './templates/registry';
 
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -68,9 +70,9 @@ const SHOTS = [
 ];
 
 /** One-click recipes — fill the objective (sample data where useful). */
-const RECIPES: Array<{ label: string; objective: string; sample?: boolean }> = [
-  { label: 'Pricing calculator', objective: 'Build an enterprise pricing calculator with a minimum margin of 25%', sample: true },
-  { label: 'Sales analytics from a CSV', objective: 'Analyze sales by region — totals, chart and ranking', sample: true },
+const RECIPES: Array<{ label: string; objective: string; sample?: 'pricing' | 'generic' }> = [
+  { label: 'Pricing calculator', objective: 'Build an enterprise pricing calculator with a minimum margin of 25%', sample: 'pricing' },
+  { label: 'Sales analytics from a CSV', objective: 'Analyze sales by region — totals, chart and ranking', sample: 'generic' },
   { label: 'Contract review from a PDF', objective: 'Review this contract: parties, term, payment and termination' },
 ];
 
@@ -102,12 +104,29 @@ async function probeServer(apiBase: string): Promise<'available' | 'unavailable'
 }
 
 
+/** Map a typed ActionRequest (workspace-patch actionTypes) onto the ONE dispatcher's WorkspaceAction. */
+function toWorkspaceAction(req: ActionRequest): WorkspaceAction | null {
+  const a = req.arguments ?? {};
+  switch (req.actionType) {
+    case 'component.add': return a.component ? { type: 'component.add', component: structuredClone(a.component) as WorkspaceComponent } : null;
+    case 'component.update': return a.componentId ? { type: 'component.update', componentId: String(a.componentId), props: (a.props ?? {}) as Record<string, unknown> } : null;
+    case 'component.remove': return a.componentId ? { type: 'component.remove', componentId: String(a.componentId) } : null;
+    case 'binding.update': return a.componentId && a.field && a.binding ? { type: 'binding.update', componentId: String(a.componentId), field: String(a.field), binding: structuredClone(a.binding) as WorkspaceBinding } : null;
+    case 'node.add': return a.node ? { type: 'node.add', node: structuredClone(a.node) as ExecutionNode } : null;
+    case 'node.update': return a.nodeId && a.node ? { type: 'node.update', nodeId: String(a.nodeId), node: structuredClone(a.node) as ExecutionNode } : null;
+    case 'node.remove': return a.nodeId ? { type: 'node.remove', nodeId: String(a.nodeId) } : null;
+    case 'constraint.add': return a.a && a.b ? { type: 'constraint.add', label: String(a.label ?? 'rule'), a: structuredClone(a.a) as WorkspaceBinding, b: structuredClone(a.b) as WorkspaceBinding } : null;
+    case 'dataset.join': return a.csvB ? { type: 'dataset.join', csvB: String(a.csvB), kind: a.kind === 'left' ? 'left' : 'inner' } : null;
+    default: return null;
+  }
+}
+
 export default function App() {
   const {
     area, setArea, registry, world, setWorld, workspaceSpec, setWorkspaceSpec,
     receipt, setReceipt, inputs, setInputs, modelStatus, setModelStatus,
     plan, setPlan, setNodeStatus, nodeStatuses, executor, setPricingRows, setPricingCsvText,
-    snapshot, commitSnapshot, markRunning, inputVersion,
+    snapshot, commitSnapshot, markRunning, inputVersion, commitCandidateWorkspace,
     requestBuild, buildRequest, setDispatcher, dispatch,
   } = useEagle();
 
@@ -133,13 +152,33 @@ export default function App() {
     if (prev) setWorkspaceSpec({ ...prev, components: [...prev.components, ...cards] });
   }, [setWorkspaceSpec]);
 
+  /** Build epoch — advances on EVERY workspace replacement; late callbacks compare against it. */
+  const buildEpochRef = useRef(0);
+  /** True once the user edits an input — a pending background recompose must not undo that. */
+  const userTouchedRef = useRef(false);
+  /**
+   * Workspace REPLACEMENT guard (audit P0-02): every genuinely new build —
+   * tabular, media, image, document, combined, restore — advances the epoch
+   * (pending recomposes and late media ops from the previous workspace are
+   * dropped), clears the user-edit latch (the new build IS the user's intent)
+   * and revokes outstanding code-approval permits (they belong to the old
+   * payload). Returns the new epoch for the caller's own late-callback checks.
+   */
+  const invalidatePending = useCallback((): number => {
+    buildEpochRef.current += 1;
+    userTouchedRef.current = false;
+    revokeCodePermits();
+    return buildEpochRef.current;
+  }, []);
+  const getBuildEpoch = useCallback((): number => buildEpochRef.current, []);
+
   // Media operations — local DSP / gateway ops for audio, video and image studios.
   const {
     mediaFile, setMediaFile, mediaFileRef, mediaBusy, setMediaBusy,
     lastImageFile, visionBusy, setVisionBusy, visionBullets, setVisionBullets, lastModelCall,
     runVoiceProfile, runLoudness, runSpectrogram, runTranscribe, runClip,
     runImageCompare, sampleFrames, runContactSheet, runDescribeFrames, runVisionDescribe,
-  } = useMediaOps({ appendSpecCards, addLog, setKeyPanel, setSuggested });
+  } = useMediaOps({ appendSpecCards, addLog, setKeyPanel, setSuggested, getBuildEpoch });
   const jobsList = useJobs();
   const eventList = useEvents();
   const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
@@ -165,7 +204,6 @@ export default function App() {
   const copilotBackdropCls = layoutMode === 'workstation' ? 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] lg:hidden' : 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] xl:hidden';
   const copilotCloseCls = layoutMode === 'workstation' ? 'eagle-chip px-2 lg:hidden' : 'eagle-chip px-2 xl:hidden';
   const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
-  const buildEpochRef = useRef(0);
   /** Server-held key state — a lazy probe decides honestly whether THIS deployment serves (models + STT) without BYOK. */
   const serverModelRef = useRef(false);
   const serverProbeRef = useRef<Promise<boolean> | null>(null);
@@ -192,7 +230,6 @@ export default function App() {
   }), [modelStatus, serverModel]);
   const ingestedKindsRef = useRef<FileKind[]>([]); // FEAS-02 — availability ground truth for the compose packet
   const [tableCtx, setTableCtx] = useState<{ csvText: string; groupBy: string; valueColumn: string } | null>(null);
-  const userTouchedRef = useRef(false);
   const [dropBrief, setDropBrief] = useState<DropBrief | null>(null);
   // cross-component selection (Phase 2) — table rows / chart bars publish here
   const [selection, setSelection] = useState<WorkspaceSelection | null>(null);
@@ -281,7 +318,7 @@ export default function App() {
   }, []);
 
   // Session persistence — save/restore/remove + activity heatmap (shell hook).
-  const { sessions, setSessions, persist, removeSession, restoreSession, heatmap } = useSessions({ lastNodeOutputs, addLog });
+  const { sessions, setSessions, persist, removeSession, restoreSession, heatmap } = useSessions({ lastNodeOutputs, addLog, onWorkspaceReplaced: invalidatePending });
 
   const ingest = useCallback(async (name: string, text: string) => {
     setBusy(true);
@@ -304,6 +341,7 @@ export default function App() {
     setMediaFile(file);
     addLog(`ingesting ${kind}: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
     const capId = kind === 'audio' ? 'jellykit.audio.analyze.v1' : 'eagle.media.video.inspect.v1';
+    invalidatePending();
     revisionRef.current += 1;
     const plan: ExecutionPlan = {
       planId: crypto.randomUUID(),
@@ -347,17 +385,18 @@ export default function App() {
     const runId = crypto.randomUUID();
     const inputVersion = useEagle.getState().inputVersion;
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
+    const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, { file }, {
       credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
-        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+        if (result?.output !== undefined) staging.set(id, result.output);
       },
     });
     const mediaSnap: ExecutionSnapshot = {
       workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
       status: receipt.verified ? 'completed' : 'failed',
-      inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+      inputs: {}, outputs: Object.fromEntries(staging),
       nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
       executionVerified: receipt.verified, businessVerification: 'not-applicable',
       validationResults: receipt.nodes.flatMap((n) => n.validation),
@@ -366,9 +405,10 @@ export default function App() {
       startedAt: Date.now(), completedAt: Date.now(),
     };
     const published = commitSnapshot(mediaSnap);
+    if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); return null; }
+    lastNodeOutputs.current = staging;
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} ${kind} workspace ready — processed locally, nothing uploaded`);
-    if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
     return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
@@ -376,6 +416,7 @@ export default function App() {
     lastImageFile.current = file;
     setVisionBullets(null);
     addLog(`ingesting image: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+    invalidatePending();
     revisionRef.current += 1;
     const plan: ExecutionPlan = {
       planId: crypto.randomUUID(), workspaceId: 'image-studio', revision: revisionRef.current,
@@ -407,17 +448,18 @@ export default function App() {
     const runId = crypto.randomUUID();
     const inputVersion = useEagle.getState().inputVersion;
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
+    const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, {}, {
       credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
-        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+        if (result?.output !== undefined) staging.set(id, result.output);
       },
     });
     const mediaSnap: ExecutionSnapshot = {
       workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
       status: receipt.verified ? 'completed' : 'failed',
-      inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+      inputs: {}, outputs: Object.fromEntries(staging),
       nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
       executionVerified: receipt.verified, businessVerification: 'not-applicable',
       validationResults: receipt.nodes.flatMap((n) => n.validation),
@@ -426,9 +468,10 @@ export default function App() {
       startedAt: Date.now(), completedAt: Date.now(),
     };
     const published = commitSnapshot(mediaSnap);
+    if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); return null; }
+    lastNodeOutputs.current = staging;
     setReceipt({ ...receipt, businessVerified: true });
     addLog(`${receipt.verified ? '✓' : '⚠'} image studio ready — compressed locally, nothing uploaded`);
-    if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
     return await persist(spec, mediaSnap, receipt, `${spec.title} · ${file.name}`);
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
@@ -444,6 +487,7 @@ export default function App() {
     const jobC = jobs.begin(`Combined workstation — ${items.length} sources`, 'kernel');
     try {
       events.newCorrelation();
+      invalidatePending();
       revisionRef.current += 1;
       const nodes: ExecutionPlan['nodes'] = [];
       const components: WorkspaceComponent[] = [];
@@ -498,17 +542,18 @@ export default function App() {
       const runId = crypto.randomUUID();
       const inputVersion = useEagle.getState().inputVersion;
       markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
-      const receipt = await executor.run(plan, registry, {}, {
+      const staging = new Map<string, unknown>(); // run-local — never the shared map
+    const receipt = await executor.run(plan, registry, {}, {
         credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
         onNodeStatus: (id, status, result) => {
           setNodeStatus(id, status);
-          if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+          if (result?.output !== undefined) staging.set(id, result.output);
         },
       });
       const combinedSnap: ExecutionSnapshot = {
         workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
         status: receipt.verified ? 'completed' : 'failed',
-        inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
+        inputs: {}, outputs: Object.fromEntries(staging),
         nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
         executionVerified: receipt.verified, businessVerification: 'not-applicable',
         validationResults: receipt.nodes.flatMap((n) => n.validation),
@@ -517,12 +562,13 @@ export default function App() {
         startedAt: Date.now(), completedAt: Date.now(),
       };
       const published = commitSnapshot(combinedSnap);
+      if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); jobs.supersede(jobC, 'a newer workspace took over'); setBusy(false); return null; }
+      lastNodeOutputs.current = staging;
       setReceipt({ ...receipt, businessVerified: true });
       events.emit('workspace.committed', { workspaceId: 'combined-studio', sessionId: useEagle.getState().world.sessionId, inputVersion: useEagle.getState().inputVersion, workspaceRevision: revisionRef.current }, { sources: items.length, nodes: nodes.length }, 'kernel');
       remember(useEagle.getState().world.sessionId, 'compose', `combined workstation — ${items.length} sources, ${nodes.length} nodes`);
       jobs.done(jobC, `${receipt.verified ? 'verified' : 'partial'} · ${nodes.length} nodes`);
       addLog(`${receipt.verified ? '✓' : '⚠'} combined workstation — ${items.length} sources in one snapshot, all local`);
-      if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
       return await persist(spec, combinedSnap, receipt, `${spec.title}`);
     } catch (e) {
       jobs.fail(jobC, (e as Error).message);
@@ -538,6 +584,7 @@ export default function App() {
    */
   const buildDocumentStudio = useCallback(async (file: File) => {
     addLog(`ingesting document: ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+    invalidatePending();
     revisionRef.current += 1;
     const plan: ExecutionPlan = {
       planId: crypto.randomUUID(),
@@ -574,15 +621,16 @@ export default function App() {
     const runId = crypto.randomUUID();
     const inputVersion = useEagle.getState().inputVersion;
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
+    const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, { file }, {
       credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
-        if (result?.output !== undefined) lastNodeOutputs.current.set(id, result.output);
+        if (result?.output !== undefined) staging.set(id, result.output);
       },
     });
     // register the extracted pages as a DuckDB dataset — full-text SQL over `t`
-    const extractOut = lastNodeOutputs.current.get('extract') as { pages?: Array<{ page: number; text: string }>; meta?: { pages?: number; words?: number; chars?: number } } | undefined;
+    const extractOut = staging.get('extract') as { pages?: Array<{ page: number; text: string }>; meta?: { pages?: number; words?: number; chars?: number } } | undefined;
     const pages = extractOut?.pages ?? [];
     if (pages.length) {
       try {
@@ -605,11 +653,34 @@ export default function App() {
       }
     }
 
+    // commit FIRST (stage-A doctrine): the extracted studio is live and verified
+    // before any model read — a late or failed read never withholds it.
+    const docSnap: ExecutionSnapshot = {
+      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
+      status: receipt.verified ? 'completed' : 'failed',
+      inputs: {}, outputs: Object.fromEntries(staging),
+      nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
+      executionVerified: receipt.verified, businessVerification: 'not-applicable',
+      validationResults: receipt.nodes.flatMap((n) => n.validation),
+      cachedNodes: receipt.nodes.filter((n) => n.cached).map((n) => n.nodeId),
+      tables: (await listTables().catch(() => [])).map((t) => t.name),
+      startedAt: Date.now(), completedAt: Date.now(),
+    };
+    const published = commitSnapshot(docSnap);
+    if (!published) { addLog('⏳ stale run discarded (a newer workspace took over) — nothing overwritten'); return null; }
+    lastNodeOutputs.current = staging;
+    setReceipt({ ...receipt, businessVerified: true });
+    addLog(`${receipt.verified ? '✓' : '⚠'} document studio ready — extracted locally, nothing uploaded`);
+    // persist the committed studio BEFORE the model read — a late model result
+    // never decides whether a verified session exists
+    const docSessionId = await persist(spec, docSnap, receipt, `${spec.title} · ${file.name}`);
+
     // ── liquid: the model reads a bounded excerpt and understands the document ──
     const meta = extractOut?.meta ?? {};
     const docPages = meta.pages ?? pages.length;
     const docWords = meta.words ?? pages.reduce((n, p) => n + (p.text ?? '').split(/\s+/).length, 0);
     if ((modelStatus === 'available' || !!routerConfig.fireworksKey) && pages.length) {
+      const docEpoch = buildEpochRef.current; // a workspace replaced during the model call must not receive this result
       setAgentStream({
         phase: 'thinking',
         model: routerConfig.modelOverride ?? (String(routerConfig.provider).startsWith('zai') ? 'GLM-5.3' : 'the model'),
@@ -627,6 +698,12 @@ export default function App() {
         excerpt: pages.slice(0, 3).map((p) => p.text ?? '').join('\n\n'),
       });
       setAgentStream(null);
+      if (buildEpochRef.current !== docEpoch) {
+        // the user moved on (new file / new build) while the model was reading — drop the late result
+        jobs.supersede(jobDoc, 'a newer workspace took over');
+        addLog('ℹ document understanding finished late — your newer workspace was kept');
+        return docSessionId;
+      }
       if (ai.summary) {
         {
           const base = spec;
@@ -657,23 +734,7 @@ export default function App() {
         addLog('⚠ document understanding unavailable — the extracted text and SQL search remain fully usable');
       }
     }
-
-    const docSnap: ExecutionSnapshot = {
-      workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
-      status: receipt.verified ? 'completed' : 'failed',
-      inputs: {}, outputs: Object.fromEntries(lastNodeOutputs.current.entries()),
-      nodeStatuses: Object.fromEntries(receipt.nodes.map((n) => [n.nodeId, n.status])),
-      executionVerified: receipt.verified, businessVerification: 'not-applicable',
-      validationResults: receipt.nodes.flatMap((n) => n.validation),
-      cachedNodes: receipt.nodes.filter((n) => n.cached).map((n) => n.nodeId),
-      tables: (await listTables().catch(() => [])).map((t) => t.name),
-      startedAt: Date.now(), completedAt: Date.now(),
-    };
-    const published = commitSnapshot(docSnap);
-    setReceipt({ ...receipt, businessVerified: true });
-    addLog(`${receipt.verified ? '✓' : '⚠'} document studio ready — extracted locally, nothing uploaded`);
-    if (!published) addLog('⚠ snapshot was stale — results shown may be from a previous run');
-    return await persist(spec, docSnap, receipt, `${spec.title} · ${file.name}`);
+    return docSessionId;
   }, [registry, executor, setPlan, setWorkspaceSpec, setInputs, setArea, setReceipt, setNodeStatus, setWorld, addLog, persist, markRunning, commitSnapshot]);
 
   const loadFixture = useCallback(async () => {
@@ -683,13 +744,24 @@ export default function App() {
   /**
    * THE kernel: execute plan → staging → business rules → CAS commit → persist.
    * Every execution path (pricing, SQL, audio, video, search, restore) goes here.
+   *
+   * Candidate mode (audit P0-01): `opts.candidate` is a workspace spec that is
+   * NOT installed yet. The run executes against run-local staging + statuses,
+   * business rules evaluate against the CANDIDATE spec, and nothing touches the
+   * live store — the caller commits plan+spec+inputs+snapshot+receipt together
+   * through `commitCandidateWorkspace` only if the workspace is still current.
+   * On failure the prior committed workspace simply remains.
    */
-  const runAndCommit = useCallback(async (plan: ExecutionPlan, baseInputs: Record<string, unknown>) => {
+  const runAndCommit = useCallback(async (plan: ExecutionPlan, baseInputs: Record<string, unknown>, opts?: { candidate?: WorkspaceSpec }): Promise<{
+    snapshot: ExecutionSnapshot; receipt: ExecutionReceipt; nodeStatuses: Record<string, NodeStatus>;
+    published: boolean; sessionId: string | null; milestoneCard: WorkspaceComponent | null;
+  } | null> => {
+    const candidateSpec = opts?.candidate ?? null;
     const st = useEagle.getState();
     const inputVersion = st.inputVersion;
     const runId = crypto.randomUUID();
     const startedAt = Date.now();
-    const spec = st.workspaceSpec;
+    const spec = candidateSpec ?? st.workspaceSpec;
 
     const runningSnap: ExecutionSnapshot = {
       workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
@@ -698,16 +770,20 @@ export default function App() {
       executionVerified: false, businessVerification: 'unknown',
       validationResults: [], cachedNodes: [], startedAt,
     };
-    commitSnapshot(runningSnap, { inputVersion, revision: plan.revision, runId });
+    // A live run announces itself (claims the publish right); a candidate run
+    // stays invisible — the committed Stage A workspace remains on screen.
+    if (!candidateSpec) commitSnapshot(runningSnap, { inputVersion, revision: plan.revision, runId });
 
     const staging = new Map<string, unknown>();
     const cachedNodes: string[] = [];
+    const localStatuses: Record<string, NodeStatus> = {};
     const receipt = await executor.run(plan, registry, baseInputs, {
       credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
       onNodeStatus: (id, status, result) => {
-        setNodeStatus(id, status);
         if (result?.output !== undefined) staging.set(id, result.output);
         if (result?.cached) cachedNodes.push(id);
+        if (candidateSpec) { localStatuses[id] = status; return; } // run-local — an obsolete run never paints
+        setNodeStatus(id, status);
         markRunning({ ...runningSnap, nodeStatuses: { ...useEagle.getState().nodeStatuses } });
       },
       // PLAN-02 — checkpoint progress is visible, and a halt is named, never silent
@@ -744,52 +820,56 @@ export default function App() {
         : 'unknown';
 
     const executionVerified = receipt.verified;
+    const nodeStatuses = candidateSpec ? localStatuses : { ...useEagle.getState().nodeStatuses };
     const finalSnap: ExecutionSnapshot = {
       workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId,
       status: executionVerified ? 'completed' : 'failed',
       inputs: baseInputs,
       outputs: Object.fromEntries(staging),
-      nodeStatuses: { ...useEagle.getState().nodeStatuses },
+      nodeStatuses,
       executionVerified, businessVerification,
       validationResults: receipt.nodes.flatMap((n) => n.validation),
       cachedNodes,
       tables: (await listTables().catch(() => [])).map((t) => t.name),
       startedAt, completedAt: Date.now(),
     };
+    const verifiedReceipt: ExecutionReceipt = { ...receipt, businessVerified: businessVerification === 'passed', businessVerification, modelCalls: lastModelCall.current ?? [] };
+    // PLAN-02 — multi-level plans render their checkpoint evidence as a timeline card
+    const ms = verifiedReceipt.milestones;
+    const milestoneCard: WorkspaceComponent | null = ms && ms.length > 1 ? {
+      id: `milestones-${plan.revision}`, type: 'timeline', span: 12,
+      props: {
+        label: `Plan milestones — ${ms.filter((m) => m.status === 'done').length}/${ms.length} checkpoints passed`,
+        items: ms.map((m) => ({
+          label: `${m.status === 'done' ? '✓' : m.status === 'halted' ? '⚠' : '○'} ${m.title}`,
+          at: m.status,
+          detail: m.status === 'halted' ? (m.error ?? 'failed') : m.status === 'skipped' ? 'skipped — an earlier milestone failed (honest stop)' : `${m.nodeIds.length} node(s)`,
+        })),
+      },
+      bindings: {},
+    } : null;
+
+    // ── candidate: hand everything to the caller — NOTHING is committed here ──
+    if (candidateSpec) {
+      return { snapshot: finalSnap, receipt: verifiedReceipt, nodeStatuses, published: false, sessionId: null, milestoneCard };
+    }
 
     const published = commitSnapshot(finalSnap, { inputVersion, revision: plan.revision, runId });
     if (!published) {
       addLog('⏳ stale run discarded (inputs changed mid-run) — previous results preserved');
       return null;
     }
-    const verifiedReceipt: ExecutionReceipt = { ...receipt, businessVerified: businessVerification === 'passed', businessVerification, modelCalls: lastModelCall.current ?? [] };
     setReceipt(verifiedReceipt);
-    // PLAN-02 — multi-level plans render their checkpoint evidence as a timeline card
-    const ms = verifiedReceipt.milestones;
-    if (ms && ms.length > 1) {
+    if (milestoneCard) {
       const cur = useEagle.getState().workspaceSpec;
-      if (cur) setWorkspaceSpec({
-        ...cur,
-        components: [...cur.components, {
-          id: `milestones-${plan.revision}`, type: 'timeline', span: 12,
-          props: {
-            label: `Plan milestones — ${ms.filter((m) => m.status === 'done').length}/${ms.length} checkpoints passed`,
-            items: ms.map((m) => ({
-              label: `${m.status === 'done' ? '✓' : m.status === 'halted' ? '⚠' : '○'} ${m.title}`,
-              at: m.status,
-              detail: m.status === 'halted' ? (m.error ?? 'failed') : m.status === 'skipped' ? 'skipped — an earlier milestone failed (honest stop)' : `${m.nodeIds.length} node(s)`,
-            })),
-          },
-          bindings: {},
-        }],
-      });
+      if (cur && !cur.components.some((c) => c.id === milestoneCard.id)) setWorkspaceSpec({ ...cur, components: [...cur.components, milestoneCard] });
     }
     const badge = verificationBadge(finalSnap);
     addLog(`${executionVerified ? '✓ executed' : '⚠ execution incomplete'} · ${badge.label} · ${receipt.nodes.length} nodes, ${cachedNodes.length} cached`);
     const sessionId = await persist(spec ?? useEagle.getState().workspaceSpec ?? plan as unknown as WorkspaceSpec, finalSnap, verifiedReceipt);
     speak(businessVerification === 'failed' ? 'Constraint failed. Suggestion available.' : '');
-    return { snapshot: finalSnap, receipt: verifiedReceipt, sessionId };
-  }, [registry, executor, setNodeStatus, markRunning, commitSnapshot, setReceipt, addLog, persist]);
+    return { snapshot: finalSnap, receipt: verifiedReceipt, nodeStatuses, published: true, sessionId, milestoneCard: null };
+  }, [registry, executor, setNodeStatus, markRunning, commitSnapshot, setReceipt, addLog, persist, setWorkspaceSpec]);
 
   const buildWorkspace = useCallback(async (objectiveOverride?: string) => {
     setBusy(true);
@@ -802,8 +882,7 @@ export default function App() {
       const sessionId = st.world.sessionId;
       const shape = detectShape(profileTable(rows));
       const t0 = performance.now();
-      buildEpochRef.current += 1;
-      const epoch = buildEpochRef.current;
+      const epoch = invalidatePending();
       events.newCorrelation();
 
       // ════ Stage A — INSTANT deterministic studio (<1s, blocking) ════
@@ -836,28 +915,55 @@ export default function App() {
       setArea('canvas');
       const committedA = await runAndCommit(planA, useEagle.getState().inputs);
       const stageAMs = Math.round(performance.now() - t0);
+      const stageARunId = committedA?.snapshot.runId ?? null;
       jobs.done(jobA, `${stageAMs}ms`);
       events.emit('workspace.committed', evCtx(), { ms: stageAMs, shape }, 'kernel');
+      // the data event belongs to the deterministic commit — it is a fact about
+      // the dataset, not about the model phase (which is skipped keyless)
+      events.emit('dataset.loaded', evCtx(), { rows: rows.length, columns: Object.keys(rows[0] ?? {}) }, 'kernel');
       addLog(`✓ live in ${stageAMs}ms — deterministic base committed`);
       void (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800)))(() => {
         void import(/* @vite-ignore */ (PSP_URL as string)).catch(() => undefined); // pre-warm the pivot module
       });
 
-      // ════ Stage B — the model recomposes in the background (async) ════
-      // stage B fires for EVERY build: with a key it recomposes, keyless it still
-      // attempts the compose (instant 503 → honest fallback) so the canary and
-      // receipts always see the real outbound behavior.
-      const canReason = modelStatus === 'available' || !!routerConfig.fireworksKey || serverModelRef.current;
-      const keys: KeyContext = currentKeys();
+      // ════ Stage B — the model recomposes in the background (CANDIDATE) ════
+      // Audit P0-01 / P0-03: Stage B runs ONLY with model access — a BYOK key
+      // or the deployment's server-held key (decided by the lazy zero-token
+      // /models probe). Keyless → Stage B is SKIPPED honestly: no outbound
+      // model request, no red job — Stage A is the product. With access, the
+      // composition is a CANDIDATE: validated as a whole, executed against
+      // run-local staging, business-checked against its OWN spec, and committed
+      // atomically (plan + spec + inputs + snapshot + receipt) only if the
+      // workspace is still exactly as it was. Anything else → Stage A stands.
+      const stageAT0 = t0;
       void (async () => {
         try {
+          await ensureServerProbe();
+          const keys: KeyContext = currentKeys();
+          if (!keys.hasModelKey) {
+            setModelStatus('unavailable');
+            events.emit('model.skipped', evCtx(), { reason: 'no model access on this deployment' }, 'kernel');
+            remember(sessionId, 'fallback', 'stage B skipped — no model access; the deterministic studio is the product');
+            addLog('stage B skipped — no model access (connect a key in Model Access to enable AI recomposition)');
+            return;
+          }
           const caps = registry.retrieve(objText, { limit: 12 });
-          const toolInventory = registry.all().map((c) => ({
-            id: c.id,
-            description: c.description,
-            inputs: Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', '),
-            remote: c.executionTarget === 'mcp',
-          }));
+          // BOUNDED inventory (audit P0-04): the reasoner sees ≤15 relevant tools —
+          // retrieval picks + the kind-scoped local core + the matched template's
+          // capabilities — never the full registry. Anything else stays one
+          // list_capabilities away for the copilot; the composer works with what
+          // the data and the template actually need.
+          const kindCaps = ingestedKindsRef.current.length ? ingestedKindsRef.current : (['csv'] as FileKind[]);
+          const templateHit = resolveTemplate({ objective: objText, kinds: kindCaps, shape });
+          const inventoryIds = [...new Set<string>([
+            ...caps.map((c) => c.id),
+            ...capabilitiesForKind(registry, kindCaps[0], keys).filter((e) => e.availability === 'local').map((e) => e.id),
+            ...templateHit.template.capabilities,
+          ])].filter((id) => registry.get(id)).slice(0, 15);
+          const toolInventory = inventoryIds.map((id) => {
+            const c = registry.get(id)!;
+            return { id: c.id, description: c.description, inputs: Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', '), remote: c.executionTarget === 'mcp' };
+          });
           const columns = Object.keys(rows[0]);
           const columnTypes: Record<string, string> = {};
           const columnStats: Record<string, { type: string; distinct: number; missing: number; min?: number; max?: number }> = {};
@@ -897,7 +1003,6 @@ export default function App() {
             // executable here; needs-key/gateway capabilities must land in plan.deferred instead.
             feasibility: renderFeasibilityBlock(registry, ingestedKindsRef.current.length ? ingestedKindsRef.current : ['csv'], keys),
           });
-          events.emit('dataset.loaded', evCtx(), { rows: rows.length, columns }, 'kernel');
           // the reasoner sees the EagleKit universe: retrieval-picked catalog tools, honestly marked non-executable
           try {
             const catalogEntries = await loadCatalog();
@@ -948,11 +1053,11 @@ export default function App() {
           addLog('stage B — composing with selected tools…');
           const jobC = jobs.begin(`Compose — ${theaterModel}`, 'model');
           setAgentStream((prev) => ({ ...(prev ?? { phase: 'composing', model: theaterModel, intent: reason?.intent ?? '', dataFit: reason?.dataFit ?? '', tools: reason?.tools ?? [], sketch: reason?.sketch ?? '' }), phase: 'composing' }));
-          const selectedIds = ((canReason && !routerConfig.modelOverride ? reason?.tools : undefined) ?? []).filter((t: string) => registry.get(t));
-          const chosen = selectedIds.length >= 3 ? selectedIds : caps.map((c) => c.id);
+          const selectedIds = ((!routerConfig.modelOverride ? reason?.tools : undefined) ?? []).filter((t: string) => inventoryIds.includes(t));
+          const chosen = selectedIds.length >= 3 ? selectedIds : inventoryIds;
           const capLines = chosen.map((id) => { const c = registry.get(id)!; return `${c.id} — ${c.description} [inputs: ${Object.keys((c.inputSchema['properties'] as Record<string, unknown>) ?? {}).join(', ')}]`; });
           const profileSummary = `table with ${rows.length} rows; columns: ${columns.join(', ')}`;
-          const composeSystem = packetSystemText(packet, chosen);
+          const composeSystem = packetSystemText(packet, chosen) + `\n\nTEMPLATE MATCH: ${templateHit.template.id} — ${templateHit.template.compositionHint}`;
           let { composition, servedModel, modelLatencyMs } = await modelComposition(objText, capLines, profileSummary, composeSystem);
 
           if (!composition) {
@@ -963,15 +1068,19 @@ export default function App() {
             addLog('⚠ model compose unavailable — deterministic base stands (labeled)');
             return;
           }
+          setModelStatus('available'); // the model answered — availability is a fact about the model, not the commit
           events.emit('model.plan.proposed', evCtx(), { model: servedModel, nodes: composition.plan.nodes.length }, 'kernel');
-          let v = validateComposition(composition, registry);
-          // ── bounded compose loop (Phase 4, LLM-01): ≤2 repairs inside an
-          // 8-turn budget; plans above 20 nodes are rejected outright ──
-          const NODE_CAP = 20;
+          // ENFORCED availability (audit P0-05): needs-key / gateway / ui-only
+          // capabilities AND model-authored code are not plannable here — the
+          // rule lives in the validator, not only in the prompt.
+          const unplannable = unplannableCapabilityIds(registry, keys);
+          unplannable.add(CODE_CAP_ID);
+          const validate = (c: { plan: ExecutionPlan; workspace: WorkspaceSpec }) => validateComposition(c, registry, { unavailableCapabilities: unplannable });
+          let v = validate(composition); // includes the node cap — re-checked after EVERY repair
+          // ── bounded compose loop (Phase 4, LLM-01): ≤2 repairs inside an 8-turn budget ──
           const TURN_BUDGET = 8;
           let turns = 2; // reason + compose spent
           let repairs = 0;
-          if (composition.plan.nodes.length > NODE_CAP) v = { ok: false, errors: [`plan exceeds the ${NODE_CAP}-node cap`] };
           while (!v.ok && repairs < 2 && turns < TURN_BUDGET) {
             repairs += 1;
             turns += 1;
@@ -982,7 +1091,7 @@ export default function App() {
               composition = repaired.composition;
               servedModel = repaired.servedModel ?? servedModel;
               modelLatencyMs = (modelLatencyMs ?? 0) + (repaired.modelLatencyMs ?? 0);
-              v = validateComposition(composition, registry);
+              v = validate(composition);
               addLog(v.ok ? '✓ repair accepted — the model fixed its own plan' : `⚠ repair ${repairs} still invalid`);
             }
           }
@@ -995,28 +1104,64 @@ export default function App() {
             return;
           }
 
-          // supersede guard: user edits or a newer build wins over a late recompose
-          if (buildEpochRef.current !== epoch || userTouchedRef.current) {
+          // ── candidate lifecycle (audit P0-01) ──
+          // supersede guard #1 — before spending an execution: user edits or a
+          // newer build win over a late recompose
+          const superseded = (why: string) => {
             addLog('ℹ recompose finished late — your adjustments kept (skipped)');
-            jobs.supersede(jobC, 'the user edit won — recompose dropped');
+            jobs.supersede(jobC, why);
             setAgentStream(null);
+          };
+          if (buildEpochRef.current !== epoch || userTouchedRef.current) { superseded('the user edit won — recompose dropped'); return; }
+          const authority = useEagle.getState();
+          const revisionB = revisionRef.current + 1;
+          const planB: ExecutionPlan = { ...composition.plan, workspaceId: shape === 'pricing' ? 'pricing-studio' : 'analytics-studio', revision: revisionB };
+          const specB: WorkspaceSpec = { ...composition.workspace, revision: revisionB, components: semanticLayout(composition.workspace.components) };
+          const inputsB = { ...pricingInputs(rows, planB), totalRows: rows.length };
+          addLog(`✓ recomposed by ${servedModel} (${planB.nodes.length} nodes) — executing the candidate…`);
+          setAgentStream((prev) => ({ ...(prev ?? { model: theaterModel, intent: '', dataFit: '', tools: [], sketch: '', phase: 'executing' }), phase: 'executing' }));
+          const outcome = await runAndCommit(planB, inputsB, { candidate: specB });
+          if (!outcome) { jobs.fail(jobC, 'candidate execution failed'); setAgentStream(null); addLog('⚠ recompose could not execute — deterministic base stands'); return; }
+          if (outcome.milestoneCard) specB.components = [...specB.components, outcome.milestoneCard];
+          if (!outcome.receipt.verified) {
+            // the model's plan failed EXECUTION validation — Stage B failed, Stage A stays
+            events.emit('model.plan.rejected', evCtx(), { errors: ['candidate failed execution validation'], model: servedModel }, 'kernel');
+            jobs.fail(jobC, 'candidate failed execution — base stands');
+            remember(sessionId, 'fallback', 'recomposed plan failed execution — deterministic base stands');
+            setAgentStream(null);
+            addLog('⚠ recomposed plan failed execution — deterministic base stands');
             return;
           }
-
-          revisionRef.current += 1;
-          const planB: ExecutionPlan = { ...composition.plan, workspaceId: shape === 'pricing' ? 'pricing-studio' : 'analytics-studio', revision: revisionRef.current };
-          const specB: WorkspaceSpec = { ...composition.workspace, revision: revisionRef.current };
-          setModelStatus('available');
-          lastModelCall.current = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : null;
+          // supersede guard #2 — the execution took time; commit only if the
+          // workspace is STILL exactly the one the candidate was computed against
+          if (buildEpochRef.current !== epoch || userTouchedRef.current
+            || useEagle.getState().inputVersion !== authority.inputVersion
+            || (useEagle.getState().snapshot?.runId ?? null) !== stageARunId) {
+            superseded('a newer run won — recompose dropped');
+            return;
+          }
+          const composeCalls = servedModel ? [{ purpose: 'compose_ui', model: servedModel, latencyMs: modelLatencyMs }] : [];
+          const committed = commitCandidateWorkspace({
+            plan: planB, spec: specB, inputs: inputsB,
+            snapshot: outcome.snapshot,
+            receipt: { ...outcome.receipt, modelCalls: composeCalls },
+            nodeStatuses: outcome.nodeStatuses,
+            expectedInputVersion: authority.inputVersion,
+            expectedSnapshotRunId: stageARunId,
+          });
+          if (!committed) { superseded('the workspace changed — recompose dropped'); return; }
+          revisionRef.current = revisionB;
+          lastNodeOutputs.current = new Map(Object.entries(outcome.snapshot.outputs));
+          // attribution — ONLY for the composition that was actually committed
+          lastModelCall.current = composeCalls;
           remember(sessionId, 'compose', `${objText} → recomposed by ${servedModel}`);
           jobs.done(jobC, `${servedModel} · ${modelLatencyMs ?? '?'}ms`);
-          addLog(`✓ recomposed by ${servedModel} (${composition.plan.nodes.length} nodes) — swapping in…`);
-          setPlan(planB);
-          setInputs({ ...pricingInputs(rows, planB), totalRows: rows.length });
-          lastNodeOutputs.current.clear();
-          await runAndCommit(planB, useEagle.getState().inputs);
+          events.emit('workspace.committed', evCtx(), { ms: Math.round(performance.now() - stageAT0), shape, stage: 'B', model: servedModel, nodes: planB.nodes.length }, 'kernel');
           setAgentStream((prev) => ({ ...(prev ?? { model: theaterModel, intent: '', dataFit: '', tools: [], sketch: '', phase: 'done' }), phase: 'done' }));
           addLog('✦ workspace upgraded by the model');
+          void persist(specB, outcome.snapshot, { ...outcome.receipt, modelCalls: composeCalls }, specB.title)
+            .then(async (sid) => { const { listSessions } = await import('./lib/storage'); void listSessions().then(setSessions).catch(() => undefined); return sid; })
+            .catch(() => undefined);
         } catch (e) {
           setAgentStream(null);
           addLog(`⚠ AI upgrade skipped: ${(e as Error).message}`);
@@ -1028,7 +1173,22 @@ export default function App() {
       const { listSessions } = await import('./lib/storage');
       void listSessions().then(setSessions).catch(() => undefined);
     }
-  }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog]);
+  }, [objective, dropBrief, registry, modelStatus, setModelStatus, setPlan, setWorkspaceSpec, setInputs, setArea, runAndCommit, addLog, persist, commitCandidateWorkspace, invalidatePending, ensureServerProbe, currentKeys]);
+
+  /**
+   * One-click template launch (audit Phase 4): tabular templates load a
+   * synthetic sample and build through the SAME kernel; file-based templates
+   * fill the intent and open the picker — the existing drop router builds the
+   * studio. No template carries execution logic of its own.
+   */
+  const launchTemplate = useCallback(async (id: string) => {
+    const t = templateById(id);
+    if (!t) return;
+    setObjective(t.launchObjective);
+    if (t.sample === 'pricing') { await loadFixture(); await buildWorkspace(t.launchObjective); return; }
+    if (t.sample === 'generic') { await ingest(SALES_SAMPLE_NAME, SALES_SAMPLE_CSV); await buildWorkspace(t.launchObjective); return; }
+    document.getElementById('file-input')?.click();
+  }, [ingest, loadFixture, buildWorkspace]);
 
 
   /** Render ONE capability output as an honest card (shape-mapped, never faked). */
@@ -1136,50 +1296,59 @@ export default function App() {
    * Central dispatch — the ONLY mutation path for workspace actions
    * (audit P0: one handler performs the complete execution + verification).
    */
-  const dispatchWorkspaceAction = useCallback(async (action: WorkspaceAction) => {
+  const dispatchWorkspaceAction = useCallback(async (action: WorkspaceAction): Promise<{ ok: boolean; summary: string }> => {
     if (action.type === 'input.update') userTouchedRef.current = true;
     const st = useEagle.getState();
     events.emit('ui.action.invoked', evCtx(), { type: action.type }, 'user');
+    const reject = (summary: string) => { addLog(`⚠ ${summary}`); return { ok: false, summary }; };
+    const accept = (summary: string) => ({ ok: true, summary });
+    // Availability for node-level planning — derived from the SAME resolver the
+    // composer uses (audit P0-05: the rule is enforced, not prompted).
+    const unplannableNow = (): Set<string> => {
+      const u = unplannableCapabilityIds(registry, currentKeys());
+      u.add(CODE_CAP_ID);
+      return u;
+    };
+    // Incremental plan gate: only errors that are NEW relative to the current
+    // composition block a node op — pre-existing drift never freezes the kernel.
+    const planGate = (next: ExecutionPlan): string[] => {
+      const opts = { unavailableCapabilities: unplannableNow() };
+      const baseline = new Set(validateComposition({ plan: st.plan!, workspace: st.workspaceSpec ?? { schema: 'eagle.workspace.v1', revision: 0, title: '', layout: { type: 'grid', columns: 12 }, components: [] } }, registry, opts).errors);
+      return validateComposition({ plan: next, workspace: st.workspaceSpec ?? { schema: 'eagle.workspace.v1', revision: 0, title: '', layout: { type: 'grid', columns: 12 }, components: [] } }, registry, opts).errors.filter((e) => !baseline.has(e));
+    };
     switch (action.type) {
       case 'input.update': {
-        if (!st.plan) { addLog('⚠ build a workspace first — nothing to update'); return; }
-        if (!(action.key in st.inputs)) { addLog(`⚠ unknown input '${action.key}' — ignored`); return; }
+        if (!st.plan) return reject('build a workspace first — nothing to update');
+        if (!(action.key in st.inputs)) return reject(`unknown input '${action.key}' — ignored`);
         const def = st.plan.inputs[action.key];
         let value = action.value;
         if (def?.type === 'number') {
           value = Number(value);
-          if (isNaN(value as number)) { addLog(`⚠ '${action.key}' needs a number`); return; }
+          if (isNaN(value as number)) return reject(`'${action.key}' needs a number`);
           if (def.min !== undefined) value = Math.max(def.min, value as number);
           if (def.max !== undefined) value = Math.min(def.max, value as number);
         }
         const newInputs = { ...st.inputs, [action.key]: value };
         setInputs(newInputs);
-        await runAndCommit(st.plan, newInputs);
+        const run = await runAndCommit(st.plan, newInputs);
         // DAG invalidation trail — the event stream records WHY nodes recomputed
         events.emit('dataset.updated', evCtx(), { key: action.key }, 'kernel');
-        break;
+        return run ? accept(`input ${action.key} → ${String(value)} · recomputed and committed`) : reject(`input ${action.key} → stale run discarded (a newer run owns the workspace)`);
       }
       case 'component.add':
       case 'component.update':
       case 'component.remove':
       case 'binding.update': {
         const spec = st.workspaceSpec;
-        if (!spec) return;
-        // component-registry gate (Phase 1 contract) — invalid specs never land.
-        // INCREMENTAL: only the touched component's own errors block the op —
-        // the whole-spec re-run also re-checks pre-existing components, and one
-        // stale binding elsewhere must never freeze every future UI op.
+        if (!spec) return reject('no workspace to edit — build one first');
+        // CANDIDATE-FIRST (audit P0-05): apply the op to a clone, validate the
+        // RESULT, and only then install it. INCREMENTAL: only errors that are
+        // new (the touched component, duplicates, dangling links) block the op.
         const touchedId = action.type === 'component.add' ? action.component.id : action.componentId;
-        const gate = validateComponentSpec(
-          action.type === 'component.add' ? { components: [...spec.components, action.component] } : spec,
-          st.plan,
-          COMPONENT_TYPES,
-        );
-        const fatal = gate.errors.filter((e) => !touchedId || e.startsWith(`component ${touchedId}:`));
-        if (fatal.length) { console.warn('[eagleforge] spec rejected:', fatal.join('; ')); addLog(`⚠ spec rejected: ${fatal.slice(0, 2).join('; ')}`); return; }
+        if (action.type !== 'component.add' && !spec.components.some((c) => c.id === touchedId)) return reject(`unknown component '${touchedId}'`);
         const next = structuredClone(spec);
         next.revision += 1;
-        if (action.type === 'component.add') next.components.push(action.component);
+        if (action.type === 'component.add') next.components.push(semanticLayout([structuredClone(action.component)])[0]);
         if (action.type === 'component.remove') next.components = next.components.filter((c) => c.id !== action.componentId);
         if (action.type === 'component.update') {
           const c = next.components.find((x) => x.id === action.componentId);
@@ -1190,60 +1359,67 @@ export default function App() {
           if (c && c.bindings) c.bindings[action.field] = action.binding;
           else if (c) c.bindings = { [action.field]: action.binding };
         }
+        const before = new Set(validateComponentSpec(spec, st.plan, COMPONENT_TYPES).errors);
+        const after = validateComponentSpec(next, st.plan, COMPONENT_TYPES).errors.filter((e) => !before.has(e));
+        for (const c of next.components) {
+          const linked = c.props?.linkedTo as { componentId?: string } | undefined;
+          if (linked?.componentId && !next.components.some((x) => x.id === linked.componentId)) after.push(`component ${c.id}: linkedTo references unknown component '${linked.componentId}'`);
+        }
+        if (after.length) { console.warn('[eagleforge] spec rejected:', after.join('; ')); return reject(`spec rejected: ${after.slice(0, 2).join('; ')}`); }
         setWorkspaceSpec(next);
-        break;
+        return accept(`${action.type} ${touchedId} applied at rev ${next.revision} (validated)`);
       }
-      case 'node.add': {
-        const plan = st.plan;
-        if (!plan) return;
-        const next: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
-        next.nodes.push(action.node);
-        setPlan(next);
-        await runAndCommit(next, st.inputs);
-        break;
-      }
-      case 'node.update': {
-        const plan = st.plan;
-        if (!plan) return;
-        const next: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
-        const i = next.nodes.findIndex((n) => n.id === action.nodeId);
-        if (i === -1) { addLog(`⚠ unknown node ${action.nodeId}`); return; }
-        next.nodes[i] = action.node;
-        setPlan(next);
-        await runAndCommit(next, st.inputs);
-        break;
-      }
+      case 'node.add':
+      case 'node.update':
       case 'node.remove': {
         const plan = st.plan;
-        if (!plan) return;
+        if (!plan) return reject('no plan to edit — build a workspace first');
+        // CANDIDATE-FIRST: the modified graph is validated BEFORE installation.
         const next: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
-        next.nodes = next.nodes.filter((n) => n.id !== action.nodeId);
-        for (const n of next.nodes) n.dependencies = n.dependencies.filter((d) => d !== action.nodeId);
+        if (action.type === 'node.add') {
+          if (next.nodes.some((n) => n.id === action.node.id)) return reject(`node '${action.node.id}' already exists`);
+          next.nodes.push(structuredClone(action.node));
+        }
+        if (action.type === 'node.update') {
+          const i = next.nodes.findIndex((n) => n.id === action.nodeId);
+          if (i === -1) return reject(`unknown node ${action.nodeId}`);
+          next.nodes[i] = structuredClone(action.node);
+        }
+        if (action.type === 'node.remove') {
+          next.nodes = next.nodes.filter((n) => n.id !== action.nodeId);
+          for (const n of next.nodes) n.dependencies = n.dependencies.filter((d) => d !== action.nodeId);
+        }
+        const fresh = planGate(next);
+        if (fresh.length) return reject(`plan rejected (${action.type}): ${fresh.slice(0, 2).join('; ')}`);
+        const newInputs = { ...st.inputs };
+        for (const [k, def] of Object.entries(next.inputs)) if (!(k in newInputs) && def.value !== undefined) newInputs[k] = def.value;
         setPlan(next);
-        await runAndCommit(next, st.inputs);
-        break;
+        if (Object.keys(newInputs).length !== Object.keys(st.inputs).length) setInputs(newInputs);
+        const run = await runAndCommit(next, newInputs);
+        return run ? accept(`${action.type} applied — ${next.nodes.length} nodes recomputed and committed`) : reject(`${action.type} applied but the run was superseded — results shown are from the newer run`);
       }
       case 'constraint.add': {
         const spec = st.workspaceSpec;
-        if (!spec) return;
+        if (!spec) return reject('no workspace for a constraint — build one first');
         const next: WorkspaceSpec = { ...structuredClone(spec), revision: spec.revision + 1 };
-        next.components.push({
-          id: `rule-${crypto.randomUUID().slice(0, 6)}`,
-          type: 'rulecheck', span: 12,
-          props: { label: action.label },
-          bindings: { a: action.a, b: action.b },
-        });
+        const ruleId = `rule-${crypto.randomUUID().slice(0, 6)}`;
+        next.components.push({ id: ruleId, type: 'rulecheck', span: 4, props: { label: action.label }, bindings: { a: action.a, b: action.b } });
+        const before = new Set(validateComponentSpec(spec, st.plan, COMPONENT_TYPES).errors);
+        const after = validateComponentSpec(next, st.plan, COMPONENT_TYPES).errors.filter((e) => !before.has(e));
+        if (after.length) return reject(`constraint rejected: ${after.slice(0, 2).join('; ')}`);
         setWorkspaceSpec(next);
-        break;
+        return accept(`constraint '${action.label}' added at rev ${next.revision}`);
       }
       case 'dataset.join': {
         // multi-dataset join (DATA-01) — node + input + card land together,
         // through the ONE dispatcher, then commit via the executor
         const plan = st.plan;
         const spec = st.workspaceSpec;
-        if (!plan || !spec || plan.workspaceId !== 'analytics-studio') { addLog('⚠ join needs an analytics workspace with a dataset'); return; }
+        if (!plan || !spec || plan.workspaceId !== 'analytics-studio') return reject('join needs an analytics workspace with a dataset');
         const nextPlan: ExecutionPlan = { ...structuredClone(plan), revision: plan.revision + 1 };
-        nextPlan.inputs = { ...nextPlan.inputs, joinCsvB: { type: 'string', value: action.csvB } };
+        if (nextPlan.nodes.some((n) => n.id === 'joinedTable')) return reject('a joined table already exists — remove node joinedTable first');
+        // the join reads the ingested rows + the second dataset — both DECLARED inputs
+        nextPlan.inputs = { ...nextPlan.inputs, rows: { type: 'array', value: st.inputs.rows ?? [] }, joinCsvB: { type: 'string', value: action.csvB } };
         nextPlan.nodes = [...nextPlan.nodes, {
           id: 'joinedTable',
           capabilityId: 'eagle.data.join.v1',
@@ -1256,12 +1432,6 @@ export default function App() {
           },
           timeoutMs: 15000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false,
         }];
-        const gate = validateComponentSpec(
-          { components: [{ id: 'joinedTable', type: 'table', span: 12, bindings: { value: { source: 'node', ref: 'node.joinedTable.output.rows' } } }] },
-          { nodes: nextPlan.nodes, inputs: nextPlan.inputs },
-          COMPONENT_TYPES,
-        );
-        if (!gate.ok) { addLog(`⚠ join spec rejected: ${gate.errors.slice(0, 2).join('; ')}`); return; }
         const nextSpec: WorkspaceSpec = { ...structuredClone(spec), revision: spec.revision + 1 };
         nextSpec.components = [...nextSpec.components, {
           id: 'joinedTable',
@@ -1270,77 +1440,94 @@ export default function App() {
           props: { label: `Joined datasets (${action.kind}) — via local DuckDB`, maxRows: 12 },
           bindings: { value: { source: 'node', ref: 'node.joinedTable.output.rows' } },
         }];
+        const fresh = validateComposition({ plan: nextPlan, workspace: nextSpec }, registry, { unavailableCapabilities: unplannableNow() }).errors
+          .filter((e) => !validateComposition({ plan, workspace: spec }, registry, { unavailableCapabilities: unplannableNow() }).errors.includes(e));
+        if (fresh.length) return reject(`join rejected: ${fresh.slice(0, 2).join('; ')}`);
         const newInputs = { ...st.inputs, joinCsvB: action.csvB };
         setPlan(nextPlan);
         setInputs(newInputs);
         setWorkspaceSpec(nextSpec);
-        await runAndCommit(nextPlan, newInputs);
+        const run = await runAndCommit(nextPlan, newInputs);
         events.emit('dataset.updated', evCtx(), { key: 'joinCsvB' }, 'kernel');
-        addLog(`✓ datasets joined (${action.kind}) — node joinedTable committed`);
-        break;
+        return run ? accept(`datasets joined (${action.kind}) — node joinedTable committed`) : reject('datasets joined but the run was superseded');
       }
     }
-  }, [addLog, setInputs, runAndCommit, setPlan, setWorkspaceSpec, setNodeStatus, setReceipt, commitSnapshot]);
+    return reject(`unhandled action ${(action as { type: string }).type}`);
+  }, [addLog, setInputs, runAndCommit, setPlan, setWorkspaceSpec, setNodeStatus, setReceipt, commitSnapshot, registry, currentKeys]);
 
   /**
    * ActionRequest routing (Phase 2, UI-04/06): typed requests carry a
    * baseRevision — stale requests are rejected, never applied blindly.
    */
-  const dispatchAction = useCallback((req: ActionRequest) => {
+  const dispatchAction = useCallback(async (req: ActionRequest): Promise<{ ok: boolean; summary: string }> => {
     const curRev = useEagle.getState().workspaceSpec?.revision ?? revisionRef.current;
     if (req.baseRevision !== curRev) {
       events.emit('ui.action.invoked', evCtx(), { type: req.actionType, actionId: req.actionId, rejected: `stale baseRevision ${req.baseRevision} vs ${curRev}` }, 'user');
       addLog(`⚠ action ${req.actionId.slice(0, 8)} based on rev ${req.baseRevision} — workspace is at rev ${curRev} (rejected)`);
-      return;
+      return { ok: false, summary: `stale baseRevision ${req.baseRevision} — the workspace is at rev ${curRev}; call get_workspace_state and retry` };
     }
     events.emit('ui.action.invoked', evCtx(), { type: req.actionType, actionId: req.actionId }, 'user');
     switch (req.actionType) {
       case 'compute':
       case 'filter': {
         const key = String(req.arguments.key ?? '');
-        if (key) void dispatchWorkspaceAction({ type: 'input.update', key, value: req.arguments.value });
-        else void buildWorkspace();
-        break;
+        if (key) return dispatchWorkspaceAction({ type: 'input.update', key, value: req.arguments.value });
+        await buildWorkspace();
+        return { ok: true, summary: 'workspace rebuilt through the kernel (stage A committed; stage B follows when a model is available)' };
       }
       case 'open-panel':
         setArea('canvas');
-        break;
+        return { ok: true, summary: 'canvas opened' };
       case 'compose-workspace':
-        void buildWorkspace();
-        break;
+        await buildWorkspace();
+        return { ok: true, summary: 'workspace recomposed through the kernel' };
       case 'create-artifact': {
         // artifact from the committed snapshot only — never mid-run state
         const snap = useEagle.getState().snapshot;
-        if (!snap) { addLog('⚠ nothing to artifact — no committed run yet'); return; }
+        if (!snap) { addLog('⚠ nothing to artifact — no committed run yet'); return { ok: false, summary: 'nothing to artifact — no committed run yet' }; }
         const blob = { generatedBy: 'EagleForge', runId: snap.runId, revision: snap.revision, inputs: snap.inputs, outputs: snap.outputs, businessVerification: snap.businessVerification, at: new Date().toISOString() };
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
         a.download = `eagle-artifact-${Date.now()}.json`;
         a.click();
         addLog('✓ artifact written from the committed snapshot');
-        break;
+        return { ok: true, summary: `artifact written from committed run ${snap.runId.slice(0, 8)} (${snap.businessVerification})` };
       }
       case 'execute-tool': {
+        // Real outcome (audit P0-05): the action resolves when the capability
+        // has actually run and validated — a rejection is never reported as success.
         const capId = String(req.arguments.capabilityId ?? '');
-        if (!capId) { addLog('⚠ execute-tool needs arguments.capabilityId'); return; }
+        if (!capId) { addLog('⚠ execute-tool needs arguments.capabilityId'); return { ok: false, summary: 'execute-tool needs arguments.capabilityId' }; }
+        const guard = unknownCapabilitySummary(registry, capId);
+        if (guard) return { ok: false, summary: guard };
         events.emit('tool.started', evCtx(), { capabilityId: capId }, 'user');
-        void registry.invoke(capId, (req.arguments.input ?? {}) as Record<string, unknown>, {
-          workspaceId: req.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: req.actionId,
-          credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
-        }).then((r) => {
+        try {
+          const r = await registry.invoke(capId, (req.arguments.input ?? {}) as Record<string, unknown>, {
+            workspaceId: req.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: req.actionId,
+            credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+          });
           (window as unknown as Record<string, unknown>).__eagleforgeLastToolResult = { capabilityId: capId, output: r.output, valid: r.validation.every((v) => v.valid) };
           events.emit('tool.completed', evCtx(), { capabilityId: capId }, 'kernel');
           addLog(`✓ tool ${capId} → ${JSON.stringify(r.output).slice(0, 120)}`);
-        }).catch((e: unknown) => {
+          return { ok: r.validation.every((v) => v.valid), summary: `${capId} executed${r.validation.every((v) => v.valid) ? ' + validated' : ' — output validation failed'}` };
+        } catch (e) {
           events.emit('tool.failed', evCtx(), { capabilityId: capId, error: (e as Error).message.slice(0, 80) }, 'kernel');
           addLog(`⚠ tool ${capId} failed: ${(e as Error).message}`);
-        });
-        break;
+          return { ok: false, summary: `${capId} failed: ${(e as Error).message}` };
+        }
       }
       case 'request-approval':
         // the waiting-approval gate lands with the job state machine (Phase 5)
         addLog(`⏸ approval requested (${req.actionId.slice(0, 8)}) — recorded; gate ships with the queue phase`);
-        break;
+        return { ok: true, summary: 'approval request recorded' };
+      default: {
+        // typed workspace patches (component.* / node.* / binding.update /
+        // constraint.add / dataset.join) → the ONE dispatcher, candidate-validated.
+        // (Before this route existed these actions were silently dropped.)
+        const wa = toWorkspaceAction(req);
+        if (!wa) return { ok: false, summary: `unknown or malformed action ${String(req.actionType)} — see the dispatch_action contract` };
+        return dispatchWorkspaceAction(wa);
+      }
     }
   }, [addLog, dispatchWorkspaceAction, buildWorkspace, setArea, registry]);
 
@@ -1759,7 +1946,7 @@ export default function App() {
           </label>
           <button
             onClick={() => setKeyPanel((v) => !v)}
-            title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys never leave this browser."
+            title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys are held in this browser and sent only to the hardened proxy for the calls you start — never stored server-side."
             className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
           >
             <span className="sm:hidden">✦ AI</span>
@@ -1840,7 +2027,7 @@ export default function App() {
                 <div className="min-w-0">
                 <div className="eagle-label">{greeting} — EagleForge, the model-optional AI workspace</div>
                 <h1 className="font-display mt-3 text-4xl leading-[1.06] text-ink xl:text-5xl">Describe it. Drop your data.<br />Get a working app.</h1>
-                <p className="mt-2 max-w-[62ch] text-sm text-muted">Parsed locally, composed by open-weight models, verified with receipts. Your data never leaves this browser — and it works with or without a model key.</p>
+                <p className="mt-2 max-w-[62ch] text-sm text-muted">Parsed and executed locally. With a model connected, only a bounded context — schema, aggregates, excerpts — goes to it. Works with or without a model key.</p>
                 <textarea
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
@@ -1878,17 +2065,31 @@ export default function App() {
                   <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Execute locally</span>
                   <span className="text-slate-300">→</span>
                   <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Verify</span>
-                  <span className="ml-auto text-[11px] text-muted">open-weight models · nothing uploaded</span>
+                  <span className="ml-auto text-[11px] text-muted">open-weight models · local-first · bounded context</span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="text-[11px] text-muted">Try:</span>
                   {RECIPES.map((r) => (
-                    <button key={r.label} onClick={() => { setObjective(r.objective); if (r.sample) void loadFixture(); }}
+                    <button key={r.label} onClick={() => { setObjective(r.objective); if (r.sample === 'pricing') void loadFixture(); else if (r.sample === 'generic') void ingest(SALES_SAMPLE_NAME, SALES_SAMPLE_CSV); }}
                       className="eagle-chip bg-[var(--chip)] text-ink-2 hover:text-ink"
                       title="Fills the objective — sample recipe">
                       {r.label}
                     </button>
                   ))}
+                </div>
+                <div className="mt-4" data-testid="template-launchers">
+                  <div className="eagle-label mb-2">Studio templates — one click, the same kernel</div>
+                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                    {(Object.values(TEMPLATES) as WorkspaceTemplate[]).filter((t) => t.id !== 'combined-workstation').map((t) => (
+                      <button key={t.id} data-testid={`template-${t.id}`} onClick={() => void launchTemplate(t.id)} disabled={busy}
+                        className="eagle-card p-3 text-left transition hover:border-[var(--accent)] disabled:opacity-60"
+                        title={`${t.tagline} ${t.limitations.join(' ')}`}>
+                        <div className="text-sm font-semibold text-ink">{t.title}</div>
+                        <div className="mt-1 line-clamp-2 text-xs text-muted">{t.tagline}</div>
+                        <div className="eagle-mono mt-2 text-[10px] text-muted">v{t.version} · {t.sample ? 'sample data' : 'pick a file'}</div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {['25+ formats in', 'DAG runs in your browser', 'Model-optional — works keyless', 'Verified receipts · honest exports'].map((t) => (
@@ -1920,7 +2121,7 @@ export default function App() {
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                     <span className="eagle-chip bg-[var(--chip)] text-ink-2">1 · Pick a provider — Fireworks · Nexus · Z.ai</span>
                     <span className="text-slate-300">→</span>
-                    <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Paste your key — never leaves this browser</span>
+                    <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Paste your key — held in this browser, used only via the proxy</span>
                     <span className="text-slate-300">→</span>
                     <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Pick a model from the live catalog</span>
                   </div>
@@ -2039,7 +2240,7 @@ export default function App() {
                     <div className="eagle-label">First time here</div>
                     <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-muted">
                       Every workspace EagleForge builds is real: plans execute in your browser, numbers come from your data,
-                      and nothing ships without a validator. Sessions save locally — your files never leave this device.
+                      and nothing ships without a validator. Sessions save locally — files are parsed here; only a bounded context reaches a connected model.
                     </p>
                   </div>
                   <button className="eagle-btn eagle-btn-ghost px-2 py-0.5" onClick={() => { localStorage.setItem('eagleforge.seen', '1'); setFirstRun(false); }}>Got it</button>

@@ -15,6 +15,8 @@ import {
 import { remember, memoryBlock } from '../lib/memory';
 import { renderFeasibilityBlock, checkFeasibility, suggestCapabilities } from '../lib/feasibility';
 import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, type KeyContext } from '../lib/actionSpace';
+import { issueCodePermit, CODE_CAP_ID } from '../lib/codeCapability';
+import { semanticLayout } from '../lib/workflows';
 import { queryTables, listTables, describeTable } from '../lib/duckdb';
 import { events } from '../lib/events';
 import { jobs } from '../lib/jobs';
@@ -34,7 +36,8 @@ export function useAgentCopilot({
   currentKeys: () => KeyContext;
   ensureServerProbe: () => Promise<boolean>;
   buildWorkspace: (objectiveOverride?: string) => Promise<string | null>;
-  dispatchAction: (req: ActionRequest) => void;
+  /** Returns the REAL outcome — a rejected action is never reported as success. */
+  dispatchAction: (req: ActionRequest) => Promise<{ ok: boolean; summary: string }>;
   runCapabilityChip: (id: string) => Promise<void>;
   runVoiceProfile: (file: File) => Promise<void>;
   runLoudness: (file: File) => Promise<void>;
@@ -59,9 +62,13 @@ export function useAgentCopilot({
     setAgentMessages((prev) => [...prev.slice(-40), { id: threadIdRef.current++, role, text: m }]);
   }, []);
   const copilotDownRef = useRef(false); // session-sticky: one network failure parks the loop, recovery on model-available
-  /** Approval gate for model-authored code (eagle.code.run.v1) — untrusted until a human approves. */
-  const codeApprovedRef = useRef(false);
-  const pendingCodeRef = useRef<{ id: string; input: Record<string, unknown> } | null>(null);
+  /**
+   * Approval gate for model-authored code (eagle.code.run.v1) — audit P0-06.
+   * There is NO session-wide "approved" flag: every proposal is its own pending
+   * payload, and approving it issues a ONE-SHOT permit bound to the exact code +
+   * input tables (enforced inside the capability, so no path bypasses it).
+   */
+  const pendingCodeRef = useRef<{ id: string; input: Record<string, unknown>; label: string } | null>(null);
 
   useEffect(() => { threadEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [agentMessages]);
   useEffect(() => { if (modelStatus === 'available') copilotDownRef.current = false; }, [modelStatus]);
@@ -210,10 +217,12 @@ export function useAgentCopilot({
             const items = listCapabilities(registry, typeof args.query === 'string' ? args.query : undefined, loopKeys);
             return { ok: true, summary: `${items.length} capabilities listed`, data: { capabilities: items } };
           }
-          if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel' }; }
+          if (name === 'compose_workspace') { await buildWorkspace(String(args.objective ?? t)); return { ok: true, summary: 'workspace rebuilt through the kernel — stage A committed; stage B runs only when a model is reachable' }; }
           if (name === 'dispatch_action') {
-            dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
-            return { ok: true, summary: `action ${String(args.actionType)} dispatched (baseRevision ${Number(args.baseRevision ?? 0)})` };
+            // REAL outcome (audit P0-05): resolves when the kernel has applied
+            // (or rejected) the action — never a blind "dispatched".
+            const r = await dispatchAction({ actionId: crypto.randomUUID(), workspaceId: useEagle.getState().world.workspaceId, baseRevision: Number(args.baseRevision ?? 0), actionType: String(args.actionType) as never, arguments: (args.arguments ?? {}) as Record<string, unknown> });
+            return r;
           }
           if (name === 'run_capability') {
             const capId = String(args.capabilityId ?? '');
@@ -221,11 +230,21 @@ export function useAgentCopilot({
             // loop gets did-you-mean over the REAL registry and self-corrects.
             const guard = unknownCapabilitySummary(registry, capId);
             if (guard) return { ok: false, summary: guard, data: { nearest: nearestIds(registry, capId) } };
-            // APPROVAL GATE — model-authored code is untrusted until a human approves the run.
-            if (capId === 'eagle.code.run.v1' && !codeApprovedRef.current) {
-              pendingCodeRef.current = { id: capId, input: (args.input ?? {}) as Record<string, unknown> };
-              setSuggested((prev) => [...prev, { label: '✅ Approve sandboxed code run', run: () => { codeApprovedRef.current = true; const p = pendingCodeRef.current; pendingCodeRef.current = null; if (p) void runApprovedCode(p.id, p.input); } }]);
-              return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL (the code is model-authored). An approval button was shown to the user — do not re-attempt until they approve.', data: { codePreview: String((args.input as { code?: string })?.code ?? '').slice(0, 400) } };
+            // APPROVAL GATE (audit P0-06) — every model-authored code proposal
+            // needs its OWN one-shot approval of the exact payload. There is no
+            // reusable "approved" state; the permit is enforced in the capability.
+            if (capId === CODE_CAP_ID) {
+              const input = (args.input ?? {}) as Record<string, unknown>;
+              const code = String(input.code ?? '');
+              if (!code) return { ok: false, summary: 'eagle.code.run.v1 needs input.code — propose the exact function body first' };
+              pendingCodeRef.current = { id: capId, input, label: 'code run' };
+              setSuggested((prev) => [...prev, { label: '✅ Approve THIS code payload (one-shot)', run: () => {
+                const p = pendingCodeRef.current;
+                pendingCodeRef.current = null;
+                if (!p) return;
+                void issueCodePermit(String(p.input.code ?? ''), p.input.inputTables as Record<string, unknown> | undefined).then(() => runApprovedCode(p.id, p.input));
+              } }]);
+              return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL of THIS exact payload (the code is model-authored). An approval button was shown — do not re-attempt until the user approves; an approved permit is one-shot and bound to this code + tables.', data: { codePreview: code.slice(0, 400) } };
             }
             try {
               const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle`, ...(loopKeys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
@@ -345,9 +364,19 @@ export function useAgentCopilot({
       return;
     }
 
-    // ── TABLE (analytics/pricing): chart words, explain, recompose ──
+    // ── TABLE (analytics/pricing): add-a-chart (incremental), explain, recompose ──
     const chart = /\bpie\b|donut/i.test(t) ? 'pie' : /\bbar\b/i.test(t) ? 'barchart' : /\bline\b/i.test(t) ? 'line' : null;
     if (chart && /chart|plot|graph|make|show|use|as a/i.test(t)) {
+      const s = useEagle.getState();
+      const srcChart = (s.workspaceSpec?.components ?? []).find((c) => ['barchart', 'line', 'pie'].includes(c.type));
+      if (srcChart && s.workspaceSpec && /add|another|also|instead|turn|change|switch/i.test(t)) {
+        // INCREMENTAL (audit Phase 6): the chart joins the WORKING workspace —
+        // same committed data, inputs and execution state; nothing is rebuilt.
+        const added = semanticLayout([{ ...structuredClone(srcChart), id: `${chart}-${Date.now()}`, type: chart as never, props: { ...srcChart.props, label: `${String(srcChart.props?.label ?? 'Breakdown')} · ${chart}` } }])[0];
+        const r = await dispatchAction({ actionId: crypto.randomUUID(), workspaceId: s.world.workspaceId, baseRevision: s.workspaceSpec.revision, actionType: 'component.add', arguments: { component: added } });
+        reply(r.ok ? `Added a ${chart} to this workspace — bound to the same committed result, nothing rebuilt.` : `The kernel rejected that chart: ${r.summary}`);
+        return;
+      }
       reply(`Recomposing with a ${chart} — the deterministic kernel executes it.`);
       await buildWorkspace(`${objective}, as a ${chart}`);
       return;

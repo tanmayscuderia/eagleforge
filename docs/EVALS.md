@@ -16,7 +16,7 @@ Plus: max-discount solver at 25% margin ≈ 13.13% · concurrent-runs race
 regression · unknown-capability refusal · **golden cross-format equivalence**
 (the Eagle Industries dataset in 9 tabular formats yields identical
 totals) · voice-intent fixtures (incl. Hinglish) · malformed-input refusals ·
-WAV trim math. **170 unit tests + 81 browser E2E (75 + 6 llm-tier; CI vs preview) + nightly live audit against the deploy —
+WAV trim math. **189 unit tests + 84 browser E2E (78 + 6 llm-tier; local preview or live) + nightly live audit against the deploy —
 see the [Quality Ledger](QUALITY-LEDGER.md).**
 
 ## The question Eagle Lab answers
@@ -25,18 +25,37 @@ Does the Eagle harness improve **actual task completion** vs a bare model?
 
 ## Six configurations (harness: `pnpm eval:models`)
 
-| Config | Setup |
-|---|---|
-| A | Bare model (chat only) |
-| B | + structured schemas (plan/component JSON contract) |
-| C | + context retrieval (dataset profile, business policy) |
-| D | + capability registry & DAG composition rules |
-| E | + verification with one bounded repair attempt |
-| F | + adaptive routing with memory & caching |
+The configurations are **cumulative HARNESS layers**, not prompt variants —
+each one adds a real piece of the EagleForge machinery, and every composition
+is put through the REAL pipeline: `@eagle/intelligence-router` lane →
+`validateComposition` (availability, DAG rules, node cap, bindings) → bounded
+repair → the real `PlanExecutor` → ground-truth numbers from the pricing
+fixture. The old "JSON has a plan key = passed" check is gone.
 
-Full methodology: [EVALUATION-METHODOLOGY.md](EVALUATION-METHODOLOGY.md).
-Runs are recorded in the Quality Ledger — **blocked (no server key) is a
-legitimate status, never faked**.
+| Config | Setup (cumulative) | What it proves |
+|---|---|---|
+| A | Bare model — objective + data profile | the model alone |
+| B | + composition contract (JSON shape, component vocabulary) | structure |
+| C | + retrieval — bounded capability inventory + template hint | the right tools, not all tools |
+| D | + DAG rules — dependencies, availability, node cap, bindings | the kernel's rules in the brief |
+| E | + REAL repair — one round fed the validator's exact errors | self-correction against the kernel |
+| F | + two-phase routing — reason (tool selection) → compose (product path) | the Stage B path (set `EVAL_FAST_MODEL` for true model routing) |
+
+Measured per configuration: valid on first attempt · valid after repair ·
+executable DAG (executor-verified) · **ground truth** (gross margin 25.97 % at
+12 %, 20.55 % at 18 % with the rule FAILING) · binding integrity · template
+selection · model calls · latency · tokens · served model. Each record carries
+the exact commit, model, provider, timestamp, errors and limitations
+(`quality/raw/model-evals.json`).
+
+Honest limits (also stamped on every record): one objective (pricing) — a
+corpus, not a benchmark; F uses the same model for both phases unless
+`EVAL_FAST_MODEL` names a second allowed model.
+
+Runs are recorded in the Quality Ledger — **blocked (no provider access) is a
+legitimate status, never faked**, and the ledger's `modelEnabledExecution`
+qualification says `blocked` / `partial` / `verified` separately from the
+deterministic gates.
 
 ## Dataset plan (60 cases)
 

@@ -12,6 +12,7 @@ function reset() {
     snapshot: null, inputVersion: 0, inputs: {}, plan: null,
     workspaceSpec: null, receipt: null, nodeStatuses: {},
     pricingRows: [], pricingCsvText: '', recomputeTick: 0, buildRequest: null,
+    activeRunId: null, runSeq: {},
   });
   useEagle.getState().setDispatcher(null);
 }
@@ -109,4 +110,71 @@ it('workspace isolation: two workspaces never share outputs', () => {
   useEagle.getState().commitSnapshot(other, { inputVersion: 1, revision: 1, runId: 'run-ws2' });
   expect(useEagle.getState().snapshot?.outputs).toEqual({ b: {} });
   expect(useEagle.getState().snapshot?.outputs).not.toHaveProperty('a');
+});
+
+describe('run ownership + atomic candidate commit (audit P0-01 / P0-02)', () => {
+  beforeEach(reset);
+
+  it('an OBSOLETE announced run cannot publish over a newer run at the SAME inputVersion', () => {
+    useEagle.setState({ inputVersion: 7 });
+    // run-1 announces (running) then stalls; run-2 announces later at the same version
+    expect(useEagle.getState().commitSnapshot(snap(7, 'run-1', { status: 'running' }), { inputVersion: 7, revision: 1, runId: 'run-1' })).toBe(true);
+    expect(useEagle.getState().commitSnapshot(snap(7, 'run-2', { status: 'running' }), { inputVersion: 7, revision: 1, runId: 'run-2' })).toBe(true);
+    // run-1's late FINAL arrives with a self-consistent guard — still rejected
+    expect(useEagle.getState().commitSnapshot(snap(7, 'run-1'), { inputVersion: 7, revision: 1, runId: 'run-1' })).toBe(false);
+    expect(useEagle.getState().snapshot?.runId).toBe('run-2');
+    // the newer run's final publishes
+    expect(useEagle.getState().commitSnapshot(snap(7, 'run-2'), { inputVersion: 7, revision: 1, runId: 'run-2' })).toBe(true);
+    expect(useEagle.getState().snapshot?.runId).toBe('run-2');
+  });
+
+  it('the newer run still wins when the inputVersion differs (classic CAS)', () => {
+    useEagle.setState({ inputVersion: 3 });
+    useEagle.getState().commitSnapshot(snap(3, 'run-1', { status: 'running' }), { inputVersion: 3, revision: 1, runId: 'run-1' });
+    useEagle.setState({ inputVersion: 4 });
+    expect(useEagle.getState().commitSnapshot(snap(3, 'run-1'), { inputVersion: 3, revision: 1, runId: 'run-1' })).toBe(false);
+  });
+
+  it('commitCandidateWorkspace lands plan + spec + inputs + snapshot + receipt in ONE update', () => {
+    useEagle.setState({ inputVersion: 2 });
+    useEagle.getState().commitSnapshot(snap(2, 'run-A'), { inputVersion: 2, revision: 1, runId: 'run-A' });
+    const plan = { planId: 'p', workspaceId: 'w', revision: 2, nodes: [], inputs: {}, createdAt: '' } as never;
+    const spec = { schema: 'eagle.workspace.v1', revision: 2, title: 'B', layout: { type: 'grid', columns: 12 }, components: [] } as never;
+    const receipt = { verified: true, businessVerified: true, nodes: [], startedAt: 0, completedAt: 1 } as never;
+    const ok = useEagle.getState().commitCandidateWorkspace({
+      plan, spec, inputs: { discount: 18 }, snapshot: snap(2, 'run-B', { revision: 2 }), receipt,
+      nodeStatuses: { n: 'completed' } as never, expectedInputVersion: 2, expectedSnapshotRunId: 'run-A',
+    });
+    expect(ok).toBe(true);
+    const st = useEagle.getState();
+    expect(st.plan).toBe(plan);
+    expect(st.workspaceSpec).toBe(spec);
+    expect(st.inputs).toEqual({ discount: 18 });
+    expect(st.receipt).toBe(receipt);
+    expect(st.snapshot?.runId).toBe('run-B');
+    expect(st.snapshot?.inputVersion).toBe(3); // rebased onto the candidate's new input version
+    expect(st.inputVersion).toBe(3);
+  });
+
+  it('commitCandidateWorkspace REJECTS when the workspace changed after the candidate was computed', () => {
+    useEagle.setState({ inputVersion: 2 });
+    useEagle.getState().commitSnapshot(snap(2, 'run-A'), { inputVersion: 2, revision: 1, runId: 'run-A' });
+    const payload = {
+      plan: { planId: 'p', workspaceId: 'w', revision: 2, nodes: [], inputs: {}, createdAt: '' } as never,
+      spec: { schema: 'eagle.workspace.v1', revision: 2, title: 'B', layout: { type: 'grid', columns: 12 }, components: [] } as never,
+      inputs: { discount: 18 }, snapshot: snap(2, 'run-B', { revision: 2 }),
+      receipt: { verified: true, businessVerified: true, nodes: [], startedAt: 0, completedAt: 1 } as never,
+      nodeStatuses: {} as never,
+    };
+    // (a) the user touched an input → inputVersion moved on
+    useEagle.setState({ inputVersion: 3 });
+    expect(useEagle.getState().commitCandidateWorkspace({ ...payload, expectedInputVersion: 2, expectedSnapshotRunId: 'run-A' })).toBe(false);
+    // (b) a different run published since (restore / another studio)
+    useEagle.setState({ inputVersion: 2 });
+    useEagle.getState().commitSnapshot(snap(2, 'run-OTHER'), { inputVersion: 2, revision: 1, runId: 'run-OTHER' });
+    expect(useEagle.getState().commitCandidateWorkspace({ ...payload, expectedInputVersion: 2, expectedSnapshotRunId: 'run-A' })).toBe(false);
+    // nothing leaked: the prior workspace is intact
+    expect(useEagle.getState().workspaceSpec).toBeNull();
+    expect(useEagle.getState().snapshot?.runId).toBe('run-OTHER');
+  });
 });

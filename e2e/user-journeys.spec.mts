@@ -114,6 +114,11 @@ test.describe('user journeys — private corpus', () => {
 
   test('J7: PII canary — outbound model request carries no identities', async ({ page }) => {
     const bodies: string[] = [];
+    // Model access is legitimately ENABLED for the canary (audit P0-03: a keyless
+    // build skips stage B instead of firing a doomed request) — the deployment's
+    // /models probe says "serving", so the compose request really goes out and
+    // the privacy boundary is exercised on a real outbound body.
+    await page.route('**/eagleforge/api/fw/v1/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'accounts/fireworks/models/glm-mock' }] }) }));
     await page.route('**/eagleforge/api/fw/v1/chat/completions', async (route) => {
       bodies.push(route.request().postData() ?? '');
       await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'no key (canary)' } }) });
@@ -130,7 +135,7 @@ test.describe('user journeys — private corpus', () => {
     });
     await expect(page.getByText(/analytics studio/i).first()).toBeVisible({ timeout: 45_000 });
     await page.getByRole('button', { name: 'Build', exact: true }).click();
-    await page.waitForTimeout(5000); // compose attempt fires (503 → deterministic)
+    await page.waitForTimeout(5000); // reason + compose attempts fire (503 → deterministic base stands)
     // Column NAMES may appear in the bounded profile (schema, by design) —
     // but no cell VALUES, names, ID numbers or amounts may ever leave.
     const joined = bodies.join('\n');

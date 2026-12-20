@@ -12,7 +12,7 @@ import { PRICING_FIXTURE_CSV as fixtureCsv } from './pricingFixture';
 import type { ExecutionPlan, ModelRequest, WorkspaceComponent, WorkspaceSpec } from '@eagle/contracts';
 import { WORKSPACE_COMPONENT_TYPES } from '@eagle/contracts';
 import { milestoneIssues } from '@eagle/dag-adapter';
-import { COMPONENT_DOCS } from '../workspace/renderer';
+import { COMPONENT_DOCS, COMPONENT_PLACEMENT } from '../workspace/renderer';
 import { profileTable, type TableMeta } from '@eagle/capability-registry';
 import { routerConfig } from '../state/store';
 
@@ -71,6 +71,11 @@ export function defaultPricingPlan(revision: number): ExecutionPlan {
     inputs: {
       discount: { type: 'number', value: 12, min: 0, max: 30, label: 'Customer discount %' },
       marginTarget: { type: 'number', value: 25, min: 0, max: 60, label: 'Margin target %' },
+      // derived from the ingested table at build time — DECLARED so every node
+      // binding in this plan resolves (a plan that fails its own validator is drift)
+      totalListRevenue: { type: 'number', value: 0, label: 'List revenue (monthly)' },
+      totalCost: { type: 'number', value: 0, label: 'Total cost (monthly)' },
+      rows: { type: 'array', value: [], label: 'Dataset rows' },
     },
     nodes: [
       {
@@ -133,58 +138,74 @@ export function pricingWorkspaceSpec(revision: number): WorkspaceSpec {
     revision,
     title: 'Enterprise Pricing Studio',
     layout: { type: 'grid', columns: 12 },
-    components: layoutBento([
+    components: semanticLayout([
       { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust — every ring is computed from the committed snapshot' }, bindings: {} },
       { id: 'discRev', type: 'stattile', span: 7, props: { label: 'Discounted revenue', format: 'currency-inr', prominence: 'hero' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } },
       { id: 'discount', type: 'slider', span: 5, props: { label: 'Customer discount', min: 0, max: 30, suffix: '%', region: 'right' }, bindings: { value: { source: 'input', ref: 'discount' } }, actions: { change: 'workspace.update_input' } },
       { id: 'marginTarget', type: 'slider', span: 5, props: { label: 'Margin target', min: 0, max: 60, suffix: '%', region: 'right' }, bindings: { value: { source: 'input', ref: 'marginTarget' } }, actions: { change: 'workspace.update_input' } },
       { id: 'rule', type: 'rulecheck', span: 4, props: { label: 'Margin ≥ target', region: 'right' }, bindings: { a: { source: 'node', ref: 'node.grossMargin.output.value' }, b: { source: 'input', ref: 'marginTarget' } } },
       { id: 'listRev', type: 'metric', span: 3, props: { label: 'List revenue (monthly)', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'input', ref: 'totalListRevenue' } } },
+      { id: 'byCategory', type: 'barchart', span: 8, props: { label: 'Monthly units by category', labelKey: 'category', valueKey: 'sum_monthly_units' }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
       { id: 'grossProfit', type: 'metric', span: 4, props: { label: 'Gross profit', format: 'currency-inr', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossProfit.output.value' } } },
-      { id: 'grossMargin', type: 'metric', span: 3, props: { label: 'Gross margin', format: 'percent', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossMargin.output.value' } } },
-      { id: 'byCategory', type: 'barchart', span: 7, props: { label: 'Monthly units by category', labelKey: 'category', valueKey: 'sum_monthly_units' }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
-      { id: 'table', type: 'table', span: 5, props: { label: 'Grouped data', maxRows: 8, linkedTo: { componentId: 'byCategory', keyField: 'category' } }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
+      { id: 'table', type: 'table', span: 8, props: { label: 'Grouped data', maxRows: 8, linkedTo: { componentId: 'byCategory', keyField: 'category' } }, bindings: { value: { source: 'node', ref: 'node.byCategory.output.groups' } } },
+      { id: 'grossMargin', type: 'metric', span: 4, props: { label: 'Gross margin', format: 'percent', prominence: 'compact' }, bindings: { value: { source: 'node', ref: 'node.grossMargin.output.value' } } },
       { id: 'export', type: 'export', span: 12, props: { label: 'Export verified scenario (JSON)', region: 'bottom' } },
     ]),
   };
 }
 
-/** Seeded inputs: derived totals + plan-defined defaults (audit P0: defaults initialized). */
+/**
+ * Seeded inputs: plan-defined defaults + derived totals. DERIVED WINS — a plan
+ * may declare a derived input with a placeholder default (0 / []), but the
+ * numbers computed from the real rows are the truth (audit P0-05).
+ */
 export function pricingInputs(rows: Array<Record<string, unknown>>, plan: ExecutionPlan): Record<string, unknown> {
   const derived = pricingDerived(rows);
   const defaults: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(plan.inputs)) defaults[k] = v.value;
-  return { ...derived, ...defaults };
+  return { ...defaults, ...derived, totalRows: rows.length };
 }
 
 /**
- * Bento composer — automatic editorial layout: exactly one dominant hero,
- * a couple of medium tiles, then small ones; no more than 2 identical
- * component types in a row. Applied to every deterministic spec.
+ * SEMANTIC PLACEMENT REGISTRY (audit §3) — width floors by component TYPE,
+ * never by array position. A table is a table whether it is first or seventh:
+ * analytical surfaces (tables, pivots, charts, media, documents) are unusable
+ * when narrow, so they carry a floor. Explicit spans are PRESERVED when they
+ * already meet the floor; only narrower ones are raised.
  */
-export function layoutBento(components: WorkspaceComponent[]): WorkspaceComponent[] {
-  const FULL: ReadonlySet<string> = new Set(['trustgauge', 'dagview', 'export']);
-  const reflow = components.filter((c) => !FULL.has(c.type));
-  const spans = new Map<string, number>(reflow.map((c, i) => [c.id, spanAt(i, reflow.length)]));
-  const out: WorkspaceComponent[] = components.map((c) => (FULL.has(c.type) ? c : { ...c, span: spans.get(c.id) ?? c.span }));
-  // variety: cap runs of identical types at 2 by nudging spans so tiles alternate visually
-  let run = 1;
-  for (let i = 1; i < out.length; i++) {
-    run = out[i].type === out[i - 1].type ? run + 1 : 1;
-    if (run > 2 && !FULL.has(out[i].type) && out[i].span === out[i - 1].span) out[i] = { ...out[i], span: Math.max(3, out[i].span - 1) };
-  }
-  return out;
+export type LayoutClass = 'stage' | 'wide' | 'control' | 'kpi' | 'full';
+
+export interface PlacementRule {
+  cls: LayoutClass;
+  /** Minimum span (12-col grid) for the component to be usable. */
+  minSpan: number;
 }
 
-function spanAt(i: number, n: number): number {
-  if (i === 0) return n <= 2 ? 8 : 7;
-  if (n <= 2) return 4;
-  if (i === 1) return 5;
-  if (i === 2) return n === 3 ? 7 : 5;
-  if (i === 3) return 4;
-  if (i === 4) return 4;
-  return 3;
+/** See workspace/renderer.tsx — COMPONENT_PLACEMENT is the single source (renderer owns layout). */
+export const placementOf = (type: string): PlacementRule => COMPONENT_PLACEMENT[type] ?? { cls: 'wide', minSpan: 6 };
+/** Stage surfaces never dock into the narrow side columns. */
+export const isStageType = (type: string): boolean => placementOf(type).cls === 'stage';
+
+/**
+ * Semantic layout — applies the type floors to a component list. The FIRST
+ * hero-marked stattile/metric is promoted to a dominant 7; every component
+ * keeps its explicit span when that already meets its floor.
+ */
+export function semanticLayout(components: WorkspaceComponent[]): WorkspaceComponent[] {
+  let heroSeen = false;
+  return components.map((c) => {
+    const rule = placementOf(c.type);
+    let span = Math.round(c.span ?? 12);
+    const hero = !heroSeen && (c.type === 'stattile' || c.type === 'metric') && c.props?.prominence === 'hero';
+    if (hero) { heroSeen = true; span = Math.max(span, 7); }
+    if (!(span >= 1 && span <= 12)) span = rule.minSpan;
+    span = Math.max(span, rule.minSpan);
+    return span === c.span ? c : { ...c, span };
+  });
 }
+
+/** @deprecated position-based composer — kept as an alias so old imports resolve to the semantic rules. */
+export const layoutBento = semanticLayout;
 
 /** Ask the model for a full composition envelope via /api (Fireworks); null → deterministic fallback. */
 export async function modelComposition(
@@ -235,15 +256,22 @@ export async function modelComposition(
   }
 }
 
+/** Plans above this many nodes are rejected outright — re-checked after EVERY repair (audit P0-05). */
+export const COMPOSITION_NODE_CAP = 20;
+
 /**
  * Composition validation (audit P0 #10): every capability id, node id, dep,
  * input ref, component type and binding ref must resolve — otherwise the
  * composition is rejected wholesale and the labeled fallback is used.
+ * P0-05: `opts.unavailableCapabilities` is ENFORCED (needs-key / gateway /
+ * ui-only / non-plannable ids derived from the live deployment) and a node
+ * binding may only read an output of a DECLARED dependency (DAG order is
+ * never implicit).
  */
 export function validateComposition(
   comp: { plan: ExecutionPlan; workspace: WorkspaceSpec },
   registry: import('@eagle/capability-registry').CapabilityRegistry,
-  opts: { unavailableCapabilities?: string[] } = {},
+  opts: { unavailableCapabilities?: Iterable<string> } = {},
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
   const ids = new Set<string>();
@@ -252,17 +280,22 @@ export function validateComposition(
   const ALLOWED_TYPES = new Set<string>(WORKSPACE_COMPONENT_TYPES);
   const unavailable = new Set(opts.unavailableCapabilities ?? []);
 
+  if (comp.plan.nodes.length > COMPOSITION_NODE_CAP) errors.push(`plan exceeds the ${COMPOSITION_NODE_CAP}-node cap (${comp.plan.nodes.length})`);
   for (const n of comp.plan.nodes) {
-    if (ids.has(n.id)) errors.push(`duplicate node id: ${n.id}`);
-    ids.add(n.id);
+    if (!n.id || typeof n.id !== 'string') errors.push('node without an id');
+    else if (ids.has(n.id)) errors.push(`duplicate node id: ${n.id}`);
+    else ids.add(n.id);
     if (!registry.get(n.capabilityId)) errors.push(`unknown capability: ${n.capabilityId}`);
-    else if (unavailable.has(n.capabilityId)) errors.push(`capability '${n.capabilityId}' is NOT executable on this deployment — put it in plan.deferred with a reason + alternative instead of planning it`);
+    else if (unavailable.has(n.capabilityId)) errors.push(`capability '${n.capabilityId}' is not plannable on this deployment — put it in plan.deferred with a reason + alternative instead of planning it`);
   }
   for (const n of comp.plan.nodes) {
     for (const dep of n.dependencies) if (!ids.has(dep)) errors.push(`node ${n.id}: unknown dependency ${dep}`);
+    if (n.dependencies.includes(n.id)) errors.push(`node ${n.id}: depends on itself`);
     const cap = registry.get(n.capabilityId);
     if (cap) {
       const props = (cap.inputSchema['properties'] ?? {}) as Record<string, unknown>;
+      const required = (cap.inputSchema['required'] ?? []) as string[];
+      for (const field of required) if (!(field in n.input)) errors.push(`node ${n.id}: missing required input '${field}' for ${n.capabilityId}`);
       for (const field of Object.keys(n.input)) {
         if (!(field in props)) errors.push(`node ${n.id}: input field '${field}' not in ${n.capabilityId} schema`);
         const b = n.input[field];
@@ -270,13 +303,18 @@ export function validateComposition(
         if (b.source === 'node') {
           const target = b.ref?.replace(/^node\./, '').split('.')[0];
           if (target && !ids.has(target)) errors.push(`node ${n.id}: binding references unknown node '${target}'`);
+          else if (target && target !== n.id && !n.dependencies.includes(target)) errors.push(`node ${n.id}: reads node.${target} but does not declare it as a dependency`);
         }
         if (b.source === 'input' && !(b.ref && b.ref in comp.plan.inputs)) errors.push(`node ${n.id}: binding references unknown plan input '${b.ref}'`);
       }
     }
   }
+  const compIds = new Set<string>();
   for (const c of comp.workspace.components) {
+    if (compIds.has(c.id)) errors.push(`duplicate component id: ${c.id}`);
+    compIds.add(c.id);
     if (!ALLOWED_TYPES.has(c.type)) errors.push(`workspace: unknown component type '${c.type}'`);
+    if (!(c.span >= 1 && c.span <= 12)) errors.push(`component ${c.id}: span ${c.span} outside 1..12`);
     for (const b of Object.values(c.bindings ?? {})) {
       if (b.source === 'node') {
         const target = (b.ref ?? '').replace(/^node\./, '').split('.')[0];
@@ -285,6 +323,9 @@ export function validateComposition(
         errors.push(`component ${c.id}: binding references unknown input '${b.ref}'`);
       }
     }
+    // linkedTo must point at a sibling that exists (selection flow never dangles)
+    const linked = c.props?.linkedTo as { componentId?: string } | undefined;
+    if (linked?.componentId && !comp.workspace.components.some((x) => x.id === linked.componentId)) errors.push(`component ${c.id}: linkedTo references unknown component '${linked.componentId}'`);
   }
   if (detectCycleShallow(comp.plan.nodes)) errors.push('plan contains a cycle');
   // PLAN-02 — milestones must partition the plan cleanly and stay dependency-ordered
@@ -444,11 +485,11 @@ export function genericWorkspaceSpec(
     revision,
     title: 'Analytics Studio',
     layout: { type: 'grid', columns: 12 },
-    components: layoutBento([
+    components: semanticLayout([
       { id: 'totalRows', type: 'stattile', span: 7, props: { label: 'Rows ingested', format: 'default', prominence: 'hero' }, bindings: { value: { source: 'input', ref: 'totalRows' } } },
-      { id: 'groupCol', type: 'badge', span: 5, props: { label: 'Grouped by' }, bindings: { value: { source: 'literal', value: groupBy } } },
-      { id: 'pivot', type: 'perspective', span: 7, props: { label: `Pivot — ${groupBy} × ${valueColumn}`, row: 'category', value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
-      { id: 'breakdown', type: chart, span: 5, props: chart === 'pie'
+      { id: 'groupCol', type: 'badge', span: 5, props: { label: 'Grouped by', region: 'right' }, bindings: { value: { source: 'literal', value: groupBy } } },
+      { id: 'pivot', type: 'perspective', span: 8, props: { label: `Pivot — ${groupBy} × ${valueColumn}`, row: 'category', value: alias, agg: op === 'count' ? 'count' : op }, bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },
+      { id: 'breakdown', type: chart, span: 4, props: chart === 'pie'
           ? { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} share by ${groupBy}`, labelKey: 'category', valueKey: alias }
           : { label: `${op === 'avg' ? 'Average' : op === 'count' ? 'Count' : 'Total'} ${valueColumn} by ${groupBy}`, labelKey: 'category', valueKey: alias },
         bindings: { value: { source: 'node', ref: 'node.sqlBreakdown.output.rows' } } },

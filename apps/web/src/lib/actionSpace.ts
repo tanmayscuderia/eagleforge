@@ -71,6 +71,21 @@ const isJellykit = (cap: CapabilityManifest): boolean => cap.tags.includes('jell
 const isCallable = (cap: CapabilityManifest): boolean => !cap.tags.includes('ui-only') && !cap.tags.includes('kit-embed');
 
 /**
+ * Ids a model may NOT turn into plan nodes on THIS deployment (audit P0-05):
+ * needs-key, gateway-gated and ui-only capabilities — derived from the SAME
+ * tier resolver the catalog shows the model. `validateComposition` enforces
+ * the list; a prompt line alone is not a rule.
+ */
+export function unplannableCapabilityIds(registry: CapabilityRegistry, keys: KeyContext): Set<string> {
+  const out = new Set<string>();
+  for (const c of registry.all()) {
+    const t = tierOf(c, keys);
+    if (t === 'needs-key' || t === 'gateway' || t === 'ui-only') out.add(c.id);
+  }
+  return out;
+}
+
+/**
  * The catalog block for the copilot brief — derived, compact, complete for
  * the core set; the 845-tool JellyKit universe is summarized with counts
  * (the model searches it with list_capabilities(query)).

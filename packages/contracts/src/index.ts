@@ -150,7 +150,8 @@ export interface MilestoneStatus {
 }
 
 export interface PlanInput {
-  type: 'number' | 'string' | 'boolean';
+  /** 'array'/'object' = dataset inputs (rows, tables) — declared so bindings resolve; never slider-rendered. */
+  type: 'number' | 'string' | 'boolean' | 'array' | 'object';
   value: unknown;
   min?: number;
   max?: number;
@@ -424,50 +425,64 @@ export function verificationBadge(
 // ─── Lightweight schema validation (no ajv dependency in v1) ────────────────
 
 export function validateAgainstSchema(value: unknown, schema: Record<string, unknown>, validator = 'json-schema'): ValidationResult {
+  const r = validateNode(value, schema, '');
+  return { valid: r.ok, validator, details: r.details };
+}
+
+/**
+ * Recursive, dependency-free JSON-schema subset: type · required · properties
+ * (nested objects/arrays) · items · enum · finite numbers. A NaN/Infinity
+ * "number" is NOT a valid number (audit P0-05 — shallow validation let
+ * non-finite results pass as verified).
+ */
+function validateNode(value: unknown, schema: Record<string, unknown>, path: string): { ok: boolean; details?: string } {
+  const at = (k: string) => (path ? `${path}.${k}` : k);
   const type = schema['type'];
-  let ok = true;
-  let details: string | undefined;
-  if (type === 'object' && (typeof value !== 'object' || value === null || Array.isArray(value))) {
-    ok = false;
-    details = 'expected object';
-  } else if (type === 'array' && !Array.isArray(value)) {
-    ok = false;
-    details = 'expected array';
-  } else if (type === 'string' && typeof value !== 'string') {
-    ok = false;
-    details = 'expected string';
-  } else if (type === 'number' && typeof value !== 'number') {
-    ok = false;
-    details = 'expected number';
-  } else if (type === 'boolean' && typeof value !== 'boolean') {
-    ok = false;
-    details = 'expected boolean';
-  }
-  const required = schema['required'] as string[] | undefined;
-  if (ok && required && typeof value === 'object' && value !== null) {
-    const missing = required.filter((k) => !(k in (value as Record<string, unknown>)));
-    if (missing.length) {
-      ok = false;
-      details = `missing: ${missing.join(', ')}`;
+  if (type) {
+    const types = Array.isArray(type) ? (type as string[]) : [type as string];
+    const matches = (t: string): boolean => {
+      if (t === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value);
+      if (t === 'array') return Array.isArray(value);
+      if (t === 'string') return typeof value === 'string';
+      if (t === 'boolean') return typeof value === 'boolean';
+      if (t === 'number') return typeof value === 'number' && Number.isFinite(value);
+      if (t === 'integer') return typeof value === 'number' && Number.isInteger(value);
+      if (t === 'null') return value === null;
+      return true; // unknown keyword — not enforced
+    };
+    if (!types.some((t) => matches(t))) {
+      return { ok: false, details: `${path || 'value'}: expected ${types.join('|')}` };
     }
   }
-  const props = schema['properties'] as Record<string, Record<string, unknown>> | undefined;
-  if (ok && props && typeof value === 'object' && value !== null) {
-    for (const [k, ps] of Object.entries(props)) {
-      const v = (value as Record<string, unknown>)[k];
-      if (v !== undefined && ps['type'] === 'number' && typeof v !== 'number') {
-        ok = false;
-        details = `${k}: expected number`;
-        break;
-      }
-      if (v !== undefined && ps['type'] === 'string' && typeof v !== 'string') {
-        ok = false;
-        details = `${k}: expected string`;
-        break;
+  const enumValues = schema['enum'] as unknown[] | undefined;
+  if (enumValues && !enumValues.some((e) => e === value)) return { ok: false, details: `${path || 'value'}: must be one of ${enumValues.map(String).join('|')}` };
+  if (type === 'object' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    const required = schema['required'] as string[] | undefined;
+    if (required) {
+      const missing = required.filter((k) => !(k in obj));
+      if (missing.length) return { ok: false, details: `missing: ${missing.join(', ')}` };
+    }
+    const props = schema['properties'] as Record<string, Record<string, unknown>> | undefined;
+    if (props) {
+      for (const [k, ps] of Object.entries(props)) {
+        if (obj[k] === undefined || obj[k] === null) continue;
+        const r = validateNode(obj[k], ps, at(k));
+        if (!r.ok) return r;
       }
     }
   }
-  return { valid: ok, validator, details };
+  if (type === 'array' && Array.isArray(value)) {
+    const items = schema['items'] as Record<string, unknown> | undefined;
+    if (items) {
+      for (let i = 0; i < value.length; i++) {
+        if (value[i] === undefined || value[i] === null) continue;
+        const r = validateNode(value[i], items, `${path || 'value'}[${i}]`);
+        if (!r.ok) return r;
+      }
+    }
+  }
+  return { ok: true };
 }
 
 // ─── DARK EAGLE: typed events, actions, component specs ─────────────────────
@@ -488,6 +503,7 @@ export type EagleEventType =
   | 'ui.selection.changed'
   | 'model.plan.proposed'
   | 'model.plan.rejected'
+  | 'model.skipped'
   | 'tool.started'
   | 'tool.completed'
   | 'tool.failed'
@@ -522,7 +538,17 @@ export type ActionType =
   | 'execute-tool'
   | 'compose-workspace'
   | 'request-approval'
-  | 'create-artifact';
+  | 'create-artifact'
+  // typed workspace patches — routed to the ONE dispatcher (dispatchWorkspaceAction)
+  | 'component.add'
+  | 'component.update'
+  | 'component.remove'
+  | 'binding.update'
+  | 'node.add'
+  | 'node.update'
+  | 'node.remove'
+  | 'constraint.add'
+  | 'dataset.join';
 
 export interface ActionRequest {
   actionId: string;

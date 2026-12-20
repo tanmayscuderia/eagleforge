@@ -51,8 +51,8 @@ export const joinCap: CapabilityManifest = {
     type: 'object',
     required: ['csvA', 'csvB'],
     properties: {
-      csvA: { type: 'array' },
-      csvB: { type: 'array' },
+      csvA: { type: ['array', 'string'], description: 'left rows, or raw CSV text' },
+      csvB: { type: ['array', 'string'], description: 'right rows, or raw CSV text' },
       onA: { type: 'string' },
       onB: { type: 'string' },
       kind: { type: 'string', enum: ['inner', 'left'] },

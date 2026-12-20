@@ -44,10 +44,52 @@
 
 "Files never leave your device" is **scoped**: it is true for ALL ingestion
 (tabular, PDF/DOCX/PPTX/ODT/EPUB/RTF/EML/ICS/VCF/IPYNB/MSG, archives, OCR),
-SQL, compute and image processing. It is NOT true for model inference (text
-context is sent to Fireworks) or Lens voice recognition (may use a
-browser-vendor service depending on browser). Mortar document processing runs
-on our gateway when configured — labeled as remote, never as local.
+SQL, compute and image processing. It is NOT true for model inference (bounded
+text context — schema, aggregates, excerpts — is sent to the connected
+provider) or Lens voice recognition (may use a browser-vendor service
+depending on browser). BYOK keys are transmitted to the hardened proxy for the
+provider calls the user starts and are never persisted server-side. Mortar
+document processing runs on our gateway when configured — labeled as remote,
+never as local. Every UI surface states this accurately (hero copy, hub title,
+key steps).
+
+## Model-authored code — approval IS the boundary (`eagle.code.run.v1`)
+
+- **No autonomous execution.** Model-authored JavaScript never runs on its own
+  on any path — copilot loop, DAG plan node, `execute-tool`, direct invoke.
+  The composer adds the id to the unplannable set, so a plan carrying it is
+  rejected by `validateComposition`.
+- **One-shot, payload-bound approval.** A human approves ONE exact payload
+  (code + input tables). The approval issues a permit keyed by the SHA-256 of
+  that payload; the capability's `execute()` consumes it — once. There is no
+  session-wide "approved" flag; a second proposal needs its own approval, and
+  a different payload cannot reuse a permit. Permits are revoked on every
+  workspace replacement.
+- **A Web Worker is NOT a security sandbox.** Disabled globals
+  (fetch/XHR/WebSocket/importScripts/storage) are an isolation aid, not a
+  boundary against hostile same-origin code. We do not advertise arbitrary
+  JavaScript execution as "securely sandboxed"; the human approval gate is the
+  real boundary today, and a stronger isolated execution context is future work.
+
+## Kernel publish rules (what the model can and cannot do)
+
+- Stage B (model recomposition) is a **candidate**: it executes against
+  run-local staging, is business-checked against its OWN spec, and lands as
+  ONE atomic store update (plan + spec + inputs + snapshot + receipt) only if
+  the workspace is still exactly as it was (input version, build epoch, run
+  identity, no user edit). Otherwise Stage A stands, untouched.
+- **Keyless builds skip Stage B** — no doomed outbound request, no red job.
+  The deployment is probed once per session with a zero-token `GET /models`.
+- Model attribution (receipt `modelCalls`, memory, "recomposed ✓") is recorded
+  only for a composition that actually committed.
+- Availability is **enforced, not prompted**: needs-key, gateway and ui-only
+  capabilities (derived from the registry and the deployment's keys) are
+  rejected by the validator if planned; node caps, dependency declarations and
+  required inputs hold after every repair round.
+- Every workspace mutation (component.* / node.* / binding.update /
+  constraint.add / dataset.join) is validated as a CANDIDATE before it
+  installs, and the agent's `dispatch_action` returns the real outcome — a
+  rejection is never reported as success.
 
 ### Multi-slot key vault (Model Access Hub)
 
