@@ -13,12 +13,12 @@
   "measurements": [
     {
       "op": "homepage-usable",
-      "ms": 575,
+      "ms": 408,
       "budgetMs": 2000
     },
     {
       "op": "slider-delta-live",
-      "ms": 14,
+      "ms": 24,
       "budgetMs": 1000
     }
   ],

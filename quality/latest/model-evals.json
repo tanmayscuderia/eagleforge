@@ -1,116 +1,269 @@
 {
-  "status": "blocked",
+  "status": "measured-partial",
   "harness": "grounded (real validator + executor)",
   "access": "server",
-  "reason": "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed.",
+  "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
   "records": [
     {
       "testId": "MODEL-EVAL-A",
-      "category": "model-eval",
-      "title": "bare model composition",
-      "priority": "P1",
-      "status": "blocked",
-      "commitSha": "69153e40356927afcb65e5ea59e901a83e026a47",
-      "environment": "live-deployment",
-      "model": "deepseek-v4p1-flash-1214",
-      "latencyMs": 0,
-      "usage": null,
-      "servedModel": null,
-      "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
+      "title": "bare model",
+      "status": "failed",
+      "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
       ],
-      "startedAt": "2026-12-20T17:04:48.310Z",
-      "completedAt": "2026-12-20T17:04:48.310Z"
+      "fastModelUsed": true,
+      "modelCalls": 1,
+      "latencyMs": 6311,
+      "inputTokens": 162,
+      "outputTokens": 784,
+      "validFirstAttempt": false,
+      "validAfterRepair": null,
+      "repairRounds": 0,
+      "executableDag": false,
+      "bindingIntegrity": false,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": null,
+        "marginAt18": null,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": false
+      },
+      "businessRule": {
+        "at12": "not-applicable",
+        "at18": "not-applicable"
+      },
+      "errors": [
+        "no parseable composition"
+      ],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:07:22.872Z",
+      "completedAt": "2026-12-20T21:07:29.195Z"
     },
     {
       "testId": "MODEL-EVAL-B",
-      "category": "model-eval",
-      "title": "composition contract",
-      "priority": "P1",
-      "status": "blocked",
-      "commitSha": "69153e40356927afcb65e5ea59e901a83e026a47",
-      "environment": "live-deployment",
-      "model": "deepseek-v4p1-flash-1214",
-      "latencyMs": 0,
-      "usage": null,
-      "servedModel": null,
-      "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
+      "title": "+ composition contract",
+      "status": "failed",
+      "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
       ],
-      "startedAt": "2026-12-20T17:04:48.310Z",
-      "completedAt": "2026-12-20T17:04:48.310Z"
+      "fastModelUsed": true,
+      "modelCalls": 1,
+      "latencyMs": 6738,
+      "inputTokens": 314,
+      "outputTokens": 987,
+      "validFirstAttempt": false,
+      "validAfterRepair": null,
+      "repairRounds": 0,
+      "executableDag": false,
+      "bindingIntegrity": false,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": null,
+        "marginAt18": null,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": false
+      },
+      "businessRule": {
+        "at12": "not-applicable",
+        "at18": "not-applicable"
+      },
+      "errors": [
+        "unknown capability: pricing.discountedRevenue",
+        "unknown capability: pricing.grossProfit",
+        "unknown capability: pricing.grossMargin"
+      ],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:07:29.195Z",
+      "completedAt": "2026-12-20T21:07:35.933Z"
     },
     {
       "testId": "MODEL-EVAL-C",
-      "category": "model-eval",
-      "title": "context retrieval",
-      "priority": "P1",
-      "status": "blocked",
-      "commitSha": "69153e40356927afcb65e5ea59e901a83e026a47",
-      "environment": "live-deployment",
-      "model": "deepseek-v4p1-flash-1214",
-      "latencyMs": 0,
-      "usage": null,
-      "servedModel": null,
-      "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
+      "title": "+ retrieval (bounded inventory + template)",
+      "status": "failed",
+      "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
       ],
-      "startedAt": "2026-12-20T17:04:48.310Z",
-      "completedAt": "2026-12-20T17:04:48.310Z"
+      "fastModelUsed": true,
+      "modelCalls": 1,
+      "latencyMs": 11789,
+      "inputTokens": 453,
+      "outputTokens": 1649,
+      "validFirstAttempt": false,
+      "validAfterRepair": null,
+      "repairRounds": 0,
+      "executableDag": false,
+      "bindingIntegrity": false,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": null,
+        "marginAt18": null,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": false
+      },
+      "businessRule": {
+        "at12": "not-applicable",
+        "at18": "not-applicable"
+      },
+      "errors": [
+        "node discountedRevenue: binding references unknown plan input 'totalListRevenue'",
+        "node discountedRevenue: binding references unknown plan input 'discount'",
+        "node grossProfit: binding references unknown plan input 'totalCost'",
+        "node categoryListRevenue: binding references unknown plan input 'rows'"
+      ],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:07:35.933Z",
+      "completedAt": "2026-12-20T21:07:47.722Z"
     },
     {
       "testId": "MODEL-EVAL-D",
-      "category": "model-eval",
-      "title": "registry + DAG rules",
-      "priority": "P1",
-      "status": "blocked",
-      "commitSha": "69153e40356927afcb65e5ea59e901a83e026a47",
-      "environment": "live-deployment",
-      "model": "deepseek-v4p1-flash-1214",
-      "latencyMs": 0,
-      "usage": null,
-      "servedModel": null,
-      "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
+      "title": "+ DAG rules",
+      "status": "passed",
+      "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
       ],
-      "startedAt": "2026-12-20T17:04:48.310Z",
-      "completedAt": "2026-12-20T17:04:48.310Z"
+      "fastModelUsed": true,
+      "modelCalls": 1,
+      "latencyMs": 14894,
+      "inputTokens": 517,
+      "outputTokens": 2027,
+      "validFirstAttempt": true,
+      "validAfterRepair": null,
+      "repairRounds": 0,
+      "executableDag": true,
+      "bindingIntegrity": true,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": 25.97,
+        "marginAt18": 20.55,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": true
+      },
+      "businessRule": {
+        "at12": "failed",
+        "at18": "failed"
+      },
+      "errors": [],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:07:47.722Z",
+      "completedAt": "2026-12-20T21:08:02.616Z"
     },
     {
       "testId": "MODEL-EVAL-E",
-      "category": "model-eval",
-      "title": "verified + real repair",
-      "priority": "P1",
-      "status": "blocked",
-      "commitSha": "69153e40356927afcb65e5ea59e901a83e026a47",
-      "environment": "live-deployment",
-      "model": "deepseek-v4p1-flash-1214",
-      "latencyMs": 0,
-      "usage": null,
-      "servedModel": null,
-      "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
+      "title": "+ real validator repair",
+      "status": "failed",
+      "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
       ],
-      "startedAt": "2026-12-20T17:04:48.310Z",
-      "completedAt": "2026-12-20T17:04:48.310Z"
+      "fastModelUsed": true,
+      "modelCalls": 2,
+      "latencyMs": 29855,
+      "inputTokens": 1151,
+      "outputTokens": 4391,
+      "validFirstAttempt": false,
+      "validAfterRepair": false,
+      "repairRounds": 1,
+      "executableDag": false,
+      "bindingIntegrity": false,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": null,
+        "marginAt18": null,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": false
+      },
+      "businessRule": {
+        "at12": "not-applicable",
+        "at18": "not-applicable"
+      },
+      "errors": [
+        "node discountedRevenue: binding references unknown plan input 'totalListRevenue'",
+        "node discountedRevenue: binding references unknown plan input 'discount'",
+        "node grossProfit: binding references unknown plan input 'totalCost'",
+        "node categoryListRevenue: binding references unknown plan input 'rows'"
+      ],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:08:02.616Z",
+      "completedAt": "2026-12-20T21:08:32.471Z"
     },
     {
       "testId": "MODEL-EVAL-F",
-      "category": "model-eval",
-      "title": "two-phase routing",
-      "priority": "P1",
-      "status": "blocked",
-      "commitSha": "69153e40356927afcb65e5ea59e901a83e026a47",
-      "environment": "live-deployment",
-      "model": "deepseek-v4p1-flash-1214",
-      "latencyMs": 0,
-      "usage": null,
-      "servedModel": null,
-      "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
+      "title": "+ two-phase routing",
+      "status": "failed",
+      "commitSha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
       ],
-      "startedAt": "2026-12-20T17:04:48.310Z",
-      "completedAt": "2026-12-20T17:04:48.310Z"
+      "fastModelUsed": true,
+      "modelCalls": 3,
+      "latencyMs": 28764,
+      "inputTokens": 1452,
+      "outputTokens": 4032,
+      "validFirstAttempt": false,
+      "validAfterRepair": false,
+      "repairRounds": 1,
+      "executableDag": false,
+      "bindingIntegrity": false,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": null,
+        "marginAt18": null,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": false
+      },
+      "businessRule": {
+        "at12": "not-applicable",
+        "at18": "not-applicable"
+      },
+      "errors": [
+        "node discountedRevenue: binding references unknown plan input 'totalListRevenue'",
+        "node discountedRevenue: binding references unknown plan input 'discount'",
+        "node grossProfit: binding references unknown plan input 'totalCost'",
+        "node categoryListRevenue: binding references unknown plan input 'rows'"
+      ],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:08:32.471Z",
+      "completedAt": "2026-12-20T21:09:01.235Z"
     }
   ]
 }
