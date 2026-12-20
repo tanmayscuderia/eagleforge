@@ -7,9 +7,17 @@ the semantic work; deterministic tools do the executable work.
 
 | Model | Role |
 |---|---|
-| GLM 5.3 Flash (`glm-5p3-flash`) | fast classification, tool selection, progress streaming |
-| DeepSeek V4.1 Flash (`deepseek-v4p1-flash-1214`) | main orchestration, UI composition, SQL, repair |
-| GLM 5.3 (`glm-5p3`) / Nexus `auto` | complex planning + escalated reasoning |
+| GLM 5.3 Flash (`glm-5p3-flash`) | the everyday lane — classification, tool selection, progress streaming **and** composition (GLM-first, the small model) |
+| GLM 5.3 (`glm-5p3`) | escalation only — repair, high-complexity / semantic verification, vision |
+| DeepSeek V4.1 Flash (`deepseek-v4p1-flash-1214`) · Nexus `auto` | allowlisted for user **pins** (Model Access hub) — never a lane |
+
+**GLM-first since 20 Dec 2026** (`.agents/skills/nexus-model-routing`): every
+Fireworks-backed slot routes `fast` + `orchestration` to `glm-5p3-flash` and
+escalates only `verification` to `glm-5p3`. Measured through the grounded
+harness (real `validateComposition` + `PlanExecutor`, ground truth 25.97% @12 /
+20.55% @18): the flash model composed the product path (configs C, E, F) in
+~13 s / ~1.9k output tokens where the full model needed ~25–51 s / ~2.6–3.5k for
+the same result — same ground truth, a third of the latency.
 
 ## The two-phase liquid compose (v2)
 

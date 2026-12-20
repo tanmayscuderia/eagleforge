@@ -84,7 +84,7 @@ test('PDF upload → document studio extracts text locally', async ({ page }) =>
   await page.locator('#file-input').setInputFiles(pdfPath);
   await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText('Extracted text (per page)')).toBeVisible({ timeout: 20_000 }); // the title renders before the extraction commits
-  await expect(page.getByText('Sandbox Providers').first()).toBeVisible();
+  await expect(page.getByText('Sandbox Providers').first()).toBeVisible({ timeout: 20_000 }); // real PDF parsing — document-studio E2E needs ~20 s (AGENTS.md)
 });
 
 test('plain TXT upload → document studio (text is a format now)', async ({ page }) => {
@@ -276,7 +276,7 @@ test('AUDIO-E2E-001: synthetic WAV → audio studio with correct duration', asyn
   await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
   await expect(page.getByText('Audio Studio')).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText('Duration (s)')).toBeVisible();
-  await expect(page.locator('.eagle-mono', { hasText: /^5$/ }).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.eagle-num', { hasText: /^5$/ }).first()).toBeVisible({ timeout: 10_000 });
 });
 
 test('VIDEO-E2E-001: synthetic WebM → video inspector duration + thumbnails', async ({ page }) => {

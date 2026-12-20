@@ -30,9 +30,9 @@ describe('UI primitives (PRIM)', () => {
   });
 
   it('PRIM-02: Badge tones carry fixed semantic colors', () => {
-    expect(html(<Badge tone="ok">V</Badge>)).toContain('text-emerald-600');
-    expect(html(<Badge tone="warn">W</Badge>)).toContain('text-amber-600');
-    expect(html(<Badge tone="danger">F</Badge>)).toContain('text-red-600');
+    expect(html(<Badge tone="ok">V</Badge>)).toContain('text-ok');
+    expect(html(<Badge tone="warn">W</Badge>)).toContain('text-warn');
+    expect(html(<Badge tone="danger">F</Badge>)).toContain('text-danger');
     expect(html(<Badge>N</Badge>)).toContain('text-muted');
   });
 
@@ -59,7 +59,7 @@ describe('UI primitives (PRIM)', () => {
     expect(out).toContain('role="radiogroup"');
     expect(out).toContain('aria-checked="true"');
     expect(out).toContain('bg-[var(--accent)]');
-    expect(out).toContain('text-white');
+    expect(out).toContain('text-[var(--accent-fg)]');
   });
 
   it('PRIM-05: Slider exposes aria-label and a live --fill percentage', () => {

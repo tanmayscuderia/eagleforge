@@ -106,10 +106,10 @@ const Card: React.FC<{
   const [collapsed, setCollapsed] = React.useState(false);
   const hero = prominence === 'hero';
   const compact = prominence === 'compact';
-  const toneCls = tone === 'ok' ? 'border-emerald-500/40 bg-emerald-500/[0.05]' : tone === 'warn' ? 'border-amber-500/40 bg-amber-500/[0.05]' : tone === 'danger' ? 'border-red-500/40 bg-red-500/[0.05]' : '';
+  const toneCls = tone === 'ok' ? 'border-ok/40 bg-ok/5' : tone === 'warn' ? 'border-warn/40 bg-warn/5' : tone === 'danger' ? 'border-danger/40 bg-danger/5' : '';
   const cls = hero ? 'eagle-hero' : `eagle-panel eagle-tint ${toneCls}${compact ? ' eagle-compact' : ''}`;
   return (
-    <div className={`${cls} @container min-w-0 overflow-hidden p-3 sm:p-4`} style={{ '--card-tint': TINT_BY_TYPE[comp?.type ?? 'text'] } as React.CSSProperties}>
+    <div className={`${cls} @container min-w-0 overflow-hidden p-4 sm:p-5`} style={{ '--card-tint': TINT_BY_TYPE[comp?.type ?? 'text'] } as React.CSSProperties}>
       <div className="flex items-center justify-between gap-2">
         <div className="eagle-label min-w-0 truncate">{label}</div>
         <div className="flex items-center gap-1">
@@ -200,13 +200,14 @@ const MetricCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Metric')} prominence={comp.props.prominence as string}>
       <div className="flex items-baseline justify-between gap-2">
-        <div className={`eagle-mono font-semibold tabular-nums tracking-tight text-ink ${hero ? 'text-[clamp(1.75rem,13cqw,3rem)]' : 'text-[clamp(1.25rem,13cqw,1.875rem)]'}`}>{formatValue(value, comp.props.format as string)}</div>
+        <div className={`eagle-num text-ink ${hero ? 'text-[clamp(2.5rem,13cqw,3.75rem)]' : 'text-[clamp(1.75rem,13cqw,2.5rem)]'}`}>{formatValue(value, comp.props.format as string)}</div>
         {d && (
           <span key={`${d.dir}${d.amount}`} className={`eagle-delta ${d.dir === 'up' ? 'eagle-delta-up' : 'eagle-delta-down'}`}>
             {d.dir === 'up' ? '↑' : '↓'} {formatValue(Math.round(d.amount * 100) / 100, comp.props.format as string)}
           </span>
         )}
       </div>
+      {d && <div className="mt-1 text-[11px] text-muted">vs the previous committed snapshot</div>}
     </Card>
   );
 };
@@ -253,8 +254,8 @@ const BarChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
               className={`flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 transition-colors ${selected ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--row-bg)]'}`}
             >
               <div className="w-28 truncate text-xs text-ink-2">{label}</div>
-              <div className="h-3 flex-1 rounded bg-white/5">
-                <div className={`eagle-bar h-3 rounded ${selected ? 'bg-[var(--accent)]' : ''}`} style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms`, ...(selected ? {} : chartColor(comp.props.color) ? { background: chartColor(comp.props.color) } : { background: 'linear-gradient(to right, #0ea5e9, #7dd3fc)' }) }} />
+              <div className="h-3 flex-1 rounded bg-[var(--row-bg)]">
+                <div className={`eagle-bar h-3 rounded ${selected ? 'bg-[var(--accent)]' : ''}`} style={{ width: `${((Number(d[valueKey]) || 0) / max) * 100}%`, animationDelay: `${i * 60}ms`, ...(selected ? {} : chartColor(comp.props.color) ? { background: chartColor(comp.props.color) } : { background: 'var(--chart-primary)' }) }} />
               </div>
               <div className="eagle-mono w-16 text-right text-xs text-ink-2">{(Number(d[valueKey]) || 0).toLocaleString()}</div>
             </div>
@@ -276,7 +277,7 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
     <Card comp={comp} label={String(comp.props.label ?? 'Table') + (filtered ? ' · linked to selection' : '')} prominence={comp.props.prominence as string}>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>)}</tr></thead>
+          <thead><tr className="eagle-label">{cols.map((c) => <th key={c} className="border-b border-[var(--hairline)] px-2 py-1">{c}</th>)}</tr></thead>
           <tbody>
             {viewRows.slice(0, maxRows).map((row, i) => {
               const rowKey = String(row[keyCol] ?? i);
@@ -292,7 +293,7 @@ const DataTable: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
                   {cols.map((c) => {
                     const v = row[c] === null || row[c] === undefined ? '—' : String(row[c]);
                     return (
-                      <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1">
+                      <td key={c} className="eagle-mono border-b border-[var(--hairline)] px-2 py-1">
                         <span className="block max-w-[30ch] truncate" title={v}>{v}</span>
                       </td>
                     );
@@ -317,9 +318,9 @@ const RuleCheck: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
       label={String(comp.props.label ?? 'Rule')}
       prominence={comp.props.prominence as string}
       tone={pass ? 'ok' : 'danger'}
-      actions={<span className={`eagle-mono text-[11px] font-semibold ${pass ? 'text-emerald-600' : 'text-red-600'}`}>{pass ? '✓ PASS' : '⚠ FAIL'}</span>}
+      actions={<span className={`eagle-mono text-[11px] font-semibold ${pass ? 'text-ok' : 'text-danger'}`}>{pass ? '✓ PASS' : '⚠ FAIL'}</span>}
     >
-      <div className={`eagle-mono text-sm font-semibold ${pass ? 'text-emerald-600' : 'text-red-600'}`}>
+      <div className={`eagle-mono text-sm font-semibold ${pass ? 'text-ok' : 'text-danger'}`}>
         {a.toFixed(2)}% <span className="text-muted">vs target {b.toFixed(2)}%</span>
       </div>
     </Card>
@@ -368,7 +369,7 @@ const StatusBadge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
   const value = resolveBinding(ctx, comp.bindings?.value) ?? comp.props.value;
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Status')} prominence={comp.props.prominence as string}
-      actions={<span className="eagle-mono rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs text-sky-700">{String(value ?? '—')}</span>}>
+      actions={<span className="eagle-chip bg-accent/10 text-accent">{String(value ?? '—')}</span>}>
       {/* honest provenance: a bound badge reads the committed snapshot — never a placeholder line */}
       {bound ? <div className="text-xs text-muted">from the committed snapshot</div> : null}
     </Card>
@@ -377,7 +378,7 @@ const StatusBadge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
 
 const DagView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
   const entries = Object.entries(ctx.nodeStatuses);
-  const color = (s: string) => (s === 'succeeded' ? 'text-emerald-600' : s === 'failed' ? 'text-red-600' : s === 'running' ? 'text-sky-600' : 'text-muted');
+  const color = (s: string) => (s === 'succeeded' ? 'text-ok' : s === 'failed' ? 'text-danger' : s === 'running' ? 'text-accent' : 'text-muted');
   return (
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Execution graph')}</div>
@@ -412,7 +413,7 @@ const PieChart: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
   const labelKey = String(comp.props.labelKey ?? 'label');
   const valueKey = String(comp.props.valueKey ?? 'value');
   const total = data.reduce((a, d) => a + (Number(d[valueKey]) || 0), 0) || 1;
-  const colors = chartColors(comp.props.colors, ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#fb923c']);
+  const colors = chartColors(comp.props.colors, ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--danger)', 'var(--chart-secondary)', 'var(--coral)']);
   let acc = 0;
   return (
     <div className="eagle-panel p-4">
@@ -460,7 +461,7 @@ const CardBox: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ c
     <div className="eagle-panel p-4">
       {comp.props.title ? <div className="text-sm font-semibold text-ink">{String(comp.props.title)}</div> : null}
       <div className="mt-1 text-sm text-ink-2">{String(body)}</div>
-      {comp.props.tag ? <div className="mt-2"><span className="eagle-chip bg-sky-500/10 text-sky-300">{String(comp.props.tag)}</span></div> : null}
+      {comp.props.tag ? <div className="mt-2"><span className="eagle-chip bg-accent/10 text-accent">{String(comp.props.tag)}</span></div> : null}
     </div>
   );
 };
@@ -475,7 +476,7 @@ const ListView: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
       <div className="eagle-label">{String(comp.props.label ?? 'List') + (filtered ? ' · linked to selection' : '')}</div>
       <div className="mt-2 space-y-2">
         {viewRows.slice(0, 12).map((row, i) => (
-          <div key={i} className="rounded-lg border border-slate-200/70 bg-[var(--chip)] p-2.5">
+          <div key={i} className="rounded-lg border border-[var(--hairline)] bg-[var(--chip)] p-2.5">
             <div className="text-sm font-medium text-ink-2">{String(row[titleKey] ?? '—')}</div>
             <div className="mt-0.5 text-xs text-muted">{String(row[bodyKey] ?? '')}</div>
           </div>
@@ -505,9 +506,9 @@ const Evidence: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ 
       <div className="eagle-label">{String(comp.props.label ?? 'Evidence')}</div>
       <div className="mt-2 space-y-2">
         {data.slice(0, 8).map((r, i) => (
-          <div key={i} className="rounded-lg border border-slate-200/70 bg-[var(--chip)] p-2.5">
+          <div key={i} className="rounded-lg border border-[var(--hairline)] bg-[var(--chip)] p-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-sky-700">{String(r['source'] ?? r['title'] ?? `result ${i + 1}`)}</span>
+              <span className="text-xs font-semibold text-accent">{String(r['source'] ?? r['title'] ?? `result ${i + 1}`)}</span>
               {r['score'] !== undefined && <span className="eagle-mono text-[11px] text-muted">score {Number(r['score']).toFixed(3)}</span>}
             </div>
             <p className="mt-1 text-xs leading-relaxed text-ink-2">{String(r['snippet'] ?? r['text'] ?? '')}</p>
@@ -571,7 +572,7 @@ const VideoInspector: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }>
       {data.thumbnails?.length ? (
         <>
           <div className="mt-2 flex gap-1 overflow-x-auto">
-            {data.thumbnails.map((t, i) => <img key={i} src={t} className="h-16 rounded border border-slate-200/70" alt={`frame ${i + 1}`} />)}
+            {data.thumbnails.map((t, i) => <img key={i} src={t} className="h-16 rounded border border-[var(--hairline)]" alt={`frame ${i + 1}`} />)}
           </div>
           <div className="eagle-mono mt-2 text-xs text-muted">{data.width}×{data.height} · {data.durationSec}s</div>
         </>
@@ -587,7 +588,7 @@ const ImagePreview: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
     <div className="eagle-panel p-4">
       <div className="eagle-label">{String(comp.props.label ?? 'Preview')}</div>
       {typeof src === 'string' && src
-        ? <img src={src} alt={String(caption ?? 'preview')} className="mt-2 max-h-64 rounded-lg border border-slate-200/70" />
+        ? <img src={src} alt={String(caption ?? 'preview')} className="mt-2 max-h-64 rounded-lg border border-[var(--hairline)]" />
         : <div className="mt-2 text-xs text-muted">no image — run a transform or ingest a file</div>}
     </div>
   );
@@ -604,7 +605,7 @@ const TrustGauge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
     return (
       <div key={label} className="flex flex-col items-center gap-1">
         <svg viewBox="0 0 42 42" className="h-14 w-14 -rotate-90">
-          <circle cx="21" cy="21" r={r} fill="none" stroke="rgba(120,120,128,0.18)" strokeWidth="4" />
+          <circle cx="21" cy="21" r={r} fill="none" stroke="var(--hairline)" strokeWidth="4" />
           {frac !== null && (
             <circle cx="21" cy="21" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${sweep * c} ${c}`} />
           )}
@@ -619,10 +620,10 @@ const TrustGauge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = (
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Trust — verified execution, business rules, validators, cache')} prominence={comp.props.prominence as string}>
       <div className="mt-1 flex items-start justify-around">
-        {ring('Execution', v.execution, '#10b981', 0)}
-        {ring('Business', v.business, '#0ea5e9', 1)}
-        {ring('Validators', v.validators, '#8b5cf6', 2)}
-        {ring('Cache', v.cache, '#f59e0b', 3)}
+        {ring('Execution', v.execution, 'var(--ok)', 0)}
+        {ring('Business', v.business, 'var(--accent)', 1)}
+        {ring('Validators', v.validators, 'var(--chart-secondary)', 2)}
+        {ring('Cache', v.cache, 'var(--warn)', 3)}
       </div>
     </Card>
   );
@@ -715,11 +716,11 @@ const ProgressCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> =
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Progress')} prominence={comp.props.prominence as string}>
       <div className="flex items-baseline justify-between">
-        <div className={`eagle-num text-2xl ${ok ? 'text-emerald-600' : 'text-ink'}`}>{Math.round(pct)}%</div>
+        <div className={`eagle-num text-2xl ${ok ? 'text-ok' : 'text-ink'}`}>{Math.round(pct)}%</div>
         <div className="text-xs text-muted eagle-mono">{formatValue(value, comp.props.format as string)} / {formatValue(target, comp.props.format as string)}</div>
       </div>
       <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[var(--row-bg)]">
-        <div className={`eagle-bar h-full rounded-full ${ok ? 'bg-emerald-500' : 'bg-[var(--accent)]'}`} style={{ width: `${pct}%` }} />
+        <div className={`eagle-bar h-full rounded-full ${ok ? 'bg-ok' : 'bg-[var(--accent)]'}`} style={{ width: `${pct}%` }} />
       </div>
     </Card>
   );
@@ -972,13 +973,13 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
             Perspective needs cross-origin isolation (COOP/COEP) to boot its threads — until then the same rows render compactly here. {failReason || pspBootFail ? `(${(failReason || pspBootFail).slice(0, 60)})` : ''}
           </div>
           <table className="w-full text-left text-xs">
-            <thead><tr className="eagle-label">{data[0] ? Object.keys(data[0]).slice(0, 4).map((c) => <th key={c} className="border-b border-slate-200/70 px-2 py-1">{c}</th>) : null}</tr></thead>
+            <thead><tr className="eagle-label">{data[0] ? Object.keys(data[0]).slice(0, 4).map((c) => <th key={c} className="border-b border-[var(--hairline)] px-2 py-1">{c}</th>) : null}</tr></thead>
             <tbody>
               {data.slice(0, fallbackRows).map((r, i) => (
                 <tr key={i} className="text-ink-2">
                   {Object.keys(data[0] ?? {}).slice(0, 4).map((c) => {
                     const v = r[c] === null || r[c] === undefined ? '—' : String(r[c]);
-                    return <td key={c} className="eagle-mono border-b border-slate-200/50 px-2 py-1"><span className="block max-w-[26ch] truncate" title={v}>{v}</span></td>;
+                    return <td key={c} className="eagle-mono border-b border-[var(--hairline)] px-2 py-1"><span className="block max-w-[26ch] truncate" title={v}>{v}</span></td>;
                   })}
                 </tr>
               ))}
@@ -991,7 +992,7 @@ const PerspectivePivot: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext 
           )}
         </div>
       ) : (
-        <div ref={hostRef} data-testid="pivot-host" className="h-72 w-full overflow-hidden rounded-2xl bg-white/70 [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }}>
+        <div ref={hostRef} data-testid="pivot-host" className="h-72 w-full overflow-hidden rounded-2xl bg-[var(--row-bg)] [data-theme='dark']:bg-black/20" style={{ minHeight: 260 }}>
           <div className="flex h-full items-center justify-center text-[11px] text-muted">booting the local pivot engine…</div>
         </div>
       )}
@@ -1097,7 +1098,7 @@ const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
       ) : null}
       {phase === 'failed' ? (
         <div className="space-y-1" data-testid="kittool-failed">
-          <div className="text-xs text-red-300">{message}</div>
+          <div className="text-xs text-danger">{message}</div>
           <div className="text-[10px] text-muted">headless kit tools still work through run_capability; embed runs need the EagleKit app export deployed beside this build.</div>
         </div>
       ) : null}
@@ -1113,7 +1114,7 @@ const KitToolCard: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = 
                   </a>
                   {ctx.onUseFile ? (
                     sent.has(f.name) ? (
-                      <span className="eagle-chip bg-emerald-500/10 text-emerald-600 px-2 py-0.5 text-[10px]" data-testid={`kit-sent-${f.name}`}>✓ in workspace</span>
+                      <span className="eagle-chip bg-ok/10 text-ok px-2 py-0.5 text-[10px]" data-testid={`kit-sent-${f.name}`}>✓ in workspace</span>
                     ) : (
                       <button
                         title="Route this output through local ingestion — it becomes a workspace file (magic-byte detected, studio-routed)"
@@ -1347,12 +1348,12 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
     return resolved;
   };
   const header = (
-    <div className="mb-4 flex items-center gap-3">
-      <h2 className="text-lg font-semibold">{spec.title}</h2>
-      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : ctx.badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : ctx.badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
+    <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+      <h2 className="font-display text-[32px] leading-[1.1] text-ink">{spec.title}</h2>
+      <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-ok/10 text-ok' : ctx.badge.tone === 'warn' ? 'bg-warn/10 text-warn' : ctx.badge.tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-[var(--chip)] text-muted'}`}>
         {ctx.badge.label}
       </span>
-      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">rev {spec.revision}</span>
+      <span className="eagle-chip eagle-mono">rev {spec.revision}</span>
     </div>
   );
   if (mode === 'workstation') {
@@ -1369,14 +1370,14 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
         <div className="flex items-start gap-3">
           {left.length > 0 && <div data-region="left" className="w-56 shrink-0 space-y-3">{left.map((c) => renderComp(c))}</div>}
           <div data-region="main" className="min-w-0 flex-1">
-            <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3 @container">
+            <div className="eagle-stagger eagle-grid grid grid-flow-row-dense grid-cols-12 @container">
               {main.map((comp) => renderComp(comp, gridCls(comp)))}
             </div>
           </div>
           {right.length > 0 && <div data-region="right" className="w-72 shrink-0 space-y-3">{right.map((c) => renderComp(c))}</div>}
         </div>
         {bottom.length > 0 && (
-          <div data-region="bottom" className="mt-3 grid grid-flow-row-dense grid-cols-12 gap-3 @container">
+          <div data-region="bottom" className="eagle-grid mt-3 grid grid-flow-row-dense grid-cols-12 @container">
             {bottom.map((comp) => renderComp(comp, 'col-span-12'))}
           </div>
         )}
@@ -1393,14 +1394,14 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
             <span className="eagle-label mr-1">Focus</span>
             {spec.components.map((c) => (
               <button key={c.id} onClick={() => setFocusId(c.id)} title={`Focus ${labelOf(c)}`}
-                className={`eagle-chip ${c.id === focused.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>
+                className={`eagle-chip ${c.id === focused.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>
                 {labelOf(c)}
               </button>
             ))}
           </div>
         </>
       ) : (
-        <div className="eagle-stagger grid grid-flow-row-dense grid-cols-12 gap-3 @container">
+        <div className="eagle-stagger eagle-grid grid grid-flow-row-dense grid-cols-12 @container">
           {spec.components.map((comp) => renderComp(comp, gridCls(comp)))}
         </div>
       )}

@@ -26,10 +26,10 @@ hand-lists components.
 
 | Dimension | Where | Effect |
 |---|---|---|
-| `props.region` (`main\|left\|right\|bottom`) | any component | Workstation mode docks the card into that region; Liquid keeps bento flow |
+| `props.region` (`main\|left\|right\|bottom`) | any component | Workstation mode docks the card into that region; Liquid keeps the joined-cell grid flow |
 | `props.linkedTo` `{componentId, keyField}` | table/list/barchart | The card **filters or highlights to the selection** published by that component (chart ↔ table, transcript ↔ rows) |
 | `buttons` `[{label, actionType, arguments}]` | any component | One-click kernel actions rendered on the card — dispatcher-gated |
-| `span` 1–12 | any component | Bento column width |
+| `span` 1–12 | any component | Grid column width (joined hairline cells — one hairline between neighbors) |
 | `prominence` (`hero\|compact`) | metric/stattile | Editorial hierarchy; focus mode picks the hero as primary |
 
 ## 2. Acting: ActionRequest through the ONE dispatcher

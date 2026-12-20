@@ -67,6 +67,7 @@ await page.getByRole('button', { name: 'Build workspace' }).click();
 await page.getByText('VERIFIED').first().waitFor({ timeout: 30_000 });
 const buildMs = Date.now() - t1;
 rec('DEPLOY-SMOKE-002', 'live pricing flow reaches VERIFIED', 'passed', { actual: { ms: buildMs }, durationMs: buildMs });
+await page.getByTestId('agent-trace-toggle').click().catch(() => {}); // diagnostics sit behind the trace toggle (UI-CONTRACT §3.7)
 const markers = await Promise.all([
   visible(page.getByText(/every ring is computed/i)),
   visible(page.locator('.eagle-hero').first()),

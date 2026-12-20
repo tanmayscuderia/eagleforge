@@ -4,6 +4,15 @@ Derived from the user's inspiration board (tests/UI Inspiration — bento OS,
 widget grids, Ryanair flows). Every surface obeys these; agents must not
 regress them. Motion rules live at the bottom (Layer 1 system).
 
+> **Look update — 20 Dec 2026.** The visual world is the Final Pack's
+> *Premium Workspace Studio* ([DESIGN.md](../apps/web/DESIGN.md)): flat
+> hairline panels, radii 10/8/5, Carbon & Copper / Studio Ivory palettes
+> (+4 selectable), serif display numerals, joined-cell studio grids, and a
+> chat-first copilot with the diagnostics behind a `trace` toggle. The rules
+> below still govern hierarchy, placement and motion; where they describe
+> the retired bento/glass styling (large radii, tint-filled tiles,
+> dark-gradient heroes), the tokens in `apps/web/src/styles.css` win.
+
 ## The 12 rules
 
 1. **The grid IS the interface.** Self-contained widget-cards, radius

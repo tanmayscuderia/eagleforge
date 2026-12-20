@@ -21,7 +21,7 @@ const RAW = join(ROOT, 'quality', 'raw');
 mkdirSync(RAW, { recursive: true });
 const tested = (process.env.GITHUB_SHA || execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim()).trim();
 const API = process.env.EVAL_API_URL ?? 'https://srv1300765.hstgr.cloud/eagleforge/api';
-const MODEL = process.env.EVAL_MODEL ?? 'deepseek-v4p1-flash-1214';
+const MODEL = process.env.EVAL_MODEL ?? 'glm-5p3-flash'; // the GLM-first orchestration lane (packages/intelligence-router)
 const TITLES = { A: 'bare model composition', B: 'composition contract', C: 'context retrieval', D: 'registry + DAG rules', E: 'verified + real repair', F: 'two-phase routing' };
 
 let probe;
@@ -48,16 +48,26 @@ function byokKey() {
   }
 }
 const BYOK = byokKey();
-try {
-  const res = await fetch(`${API}/fw/v1/models`, { signal: AbortSignal.timeout(15_000), headers: BYOK ? { authorization: `Bearer ${BYOK}` } : undefined });
-  probe = res.ok ? 'available' : `HTTP ${res.status}`;
-} catch (e) {
-  probe = (e instanceof Error ? e.message : String(e)).slice(0, 120);
+/** Zero-token probe. The SERVER-HELD path answers first — once the container carries
+ *  FIREWORKS_API_KEY nothing local is needed; a BYOK bearer is the fallback only. */
+async function probeModels(bearer) {
+  try {
+    const res = await fetch(`${API}/fw/v1/models`, { signal: AbortSignal.timeout(15_000), headers: bearer ? { authorization: `Bearer ${bearer}` } : undefined });
+    return res.ok ? 'available' : `HTTP ${res.status}`;
+  } catch (e) {
+    return (e instanceof Error ? e.message : String(e)).slice(0, 120);
+  }
+}
+probe = await probeModels(undefined);
+let access = probe === 'available' ? 'server' : null;
+if (!access && BYOK) {
+  probe = await probeModels(BYOK);
+  if (probe === 'available') access = 'byok';
 }
 
-if (probe !== 'available') {
+if (!access) {
   const hint = BYOK
-    ? 'the supplied key was not accepted by the proxy (or the network is unreachable)'
+    ? 'neither the deployment\'s server-held key nor the supplied BYOK key was accepted by the proxy (or the network is unreachable)'
     : 'no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun';
   const reason = `BLOCKED: deployment proxy not serving models (${probe}) — ${hint}. Recorded as blocked, never as passed.`;
   const now = new Date().toISOString();
@@ -67,11 +77,11 @@ if (probe !== 'available') {
   process.exit(0);
 }
 
-console.log(`model evals: ${API} is serving (${BYOK ? 'BYOK bearer' : 'server-held key'}) — running the grounded harness with ${MODEL}…`);
+console.log(`model evals: ${API} is serving (${access === 'server' ? 'server-held key' : 'BYOK bearer'}) — running the grounded harness with ${MODEL}…`);
 const run = spawnSync('pnpm', ['--filter', '@eagle/web', 'exec', 'vitest', 'run', '--config', 'vitest.eval.config.ts', 'eval/'], {
   cwd: ROOT,
   stdio: 'inherit',
-  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? '', EVAL_FIREWORKS_KEY: BYOK ?? '' },
+  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? 'glm-5p3-flash', EVAL_FIREWORKS_KEY: access === 'byok' ? BYOK : '' },
 });
 const code = run.status ?? 1;
 if (code !== 0) {

@@ -35,8 +35,8 @@ import { PRICING_FIXTURE_CSV } from '../src/lib/pricingFixture';
 
 const LIVE = !!process.env.EVAL_LIVE;
 const API = process.env.EVAL_API_URL ?? 'https://srv1300765.hstgr.cloud/eagleforge/api';
-const MODEL = process.env.EVAL_MODEL ?? 'deepseek-v4p1-flash-1214';
-const FAST_MODEL = process.env.EVAL_FAST_MODEL ?? ''; // optional real routing for config F
+const MODEL = process.env.EVAL_MODEL ?? 'glm-5p3-flash'; // the GLM-first orchestration lane
+const FAST_MODEL = process.env.EVAL_FAST_MODEL ?? 'glm-5p3-flash'; // the fast lane — real two-phase routing for config F
 const BYOK = (process.env.EVAL_FIREWORKS_KEY ?? '').trim(); // optional BYOK bearer (scripts/quality/eval-models.mjs) — never printed, never stored
 const RAW = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'quality', 'raw');
 

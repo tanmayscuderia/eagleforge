@@ -34,6 +34,7 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
 | `[data-testid="recipe-launch"]` · `recipe-launch-current` · `recipe-launch-sample` · `recipe-launch-browse` · `recipe-launch-detail` | 6 | the launch sheet — what runs, what is guided, what is blocked |
 | `[data-testid="recipe-banner"]` · `recipe-steps` · `recipe-followups` · `recipe-sample-note` | 7 | the recipe the current workspace runs under |
 | `window.__eagleforge.identity()` | 3 | read-only test affordance: `{workspaceId, sessionId, artifacts, runId, recipeId}` |
+| `[data-testid="agent-trace-toggle"]` · `[data-testid="agent-trace"]` | 2 | copilot diagnostics on demand — the conversation leads; the trace (jobs · events · memory · reasoning · execution) is one toggle away |
 
 ## 2. Text anchors — exact strings
 
@@ -50,7 +51,7 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
   `Average Minimum base pay by Role family` · `NYC` · `Discounted revenue`
 - **Copilot/task texts:** `query the margin table` · `inspect the snapshot`
 - **Home:** copy matching `/get a working app/i`
-- **Agent / recipes:** `＋ New chat` · `Needs a table` · `sample data — synthetic` ·
+- **Agent / recipes:** `＋ New chat` · `trace` / `hide trace` · `Needs a table` · `sample data — synthetic` ·
   `approval rejected — a newer code proposal replaced the one this button was shown for; nothing ran`
 
 ## 3. Behaviors the specs assert
@@ -62,8 +63,9 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
 5. CSV/XLSX → Analytics grouped strings; PDF → Document Studio; honest skip
    for unsupported.
 6. Workstation: regions/modes switchable; collapse affordance present.
-7. Agent: `copilot-thread`, `task-tree`, kittool honest outcomes, event-name
-   texts appear in the activity stream.
+7. Agent: `copilot-thread`, `task-tree`, `flow-checklist` (one status line),
+   kittool honest outcomes; kernel event-name texts appear in the copilot's
+   trace view (open with `agent-trace-toggle`) and the activity stream (UI-03).
 8. Ownership: a workspace switch STOPS the loop; the new chat stays untouched
    and the stopped turn is reported only in its own chat (AGENT-E2E-008).
    Output validation is the truth on every tool path (AGENT-E2E-007); an old

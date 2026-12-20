@@ -18,7 +18,11 @@ describe('decide — Model Access hub overrides', () => {
     const zai = decide(REQ, undefined, 'zai-coding');
     expect(zai.model).toMatch(/^glm-5/);
     expect(decide({ ...REQ, taskType: 'repair' }, undefined, 'zai-coding').model).toBe('glm-5.4');
-    expect(decide(REQ, undefined, 'fireworks').model).toBe('deepseek-v4p1-flash-1214');
+    // GLM-first (20 Dec 2026): the small model composes; only repair / verification escalate to the full GLM 5.3
+    expect(decide(REQ, undefined, 'fireworks').model).toBe('glm-5p3-flash');
+    expect(decide({ ...REQ, taskType: 'repair' }, undefined, 'server').model).toBe('glm-5p3');
+    expect(decide({ ...REQ, complexity: 'low' }, undefined, 'nexus').model).toBe('glm-5p3-flash');
+    expect(decide({ ...REQ, requiresVision: true }, undefined, 'server').model).toBe('glm-5p3');
   });
   it('vision requests escalate to the strongest lane model', () => {
     expect(decide({ ...REQ, requiresVision: true }, undefined, 'zai-coding').model).toBe('glm-5.4');

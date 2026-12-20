@@ -57,6 +57,17 @@ import { useVoiceControl } from './shell/useVoiceControl';
 import { resolveTemplate, TEMPLATES, templateById, SALES_SAMPLE_NAME, SALES_SAMPLE_CSV, type WorkspaceTemplate } from './templates/registry';
 import { BUSINESS_RECIPES, RECIPE_COUNT, RECIPE_FAMILIES, recipeById, rankBusinessRecipes, readinessFor, recipeHint, recipeObjective, isTabularRecipe, type BusinessRecipe, type CapabilityTier } from './templates/businessRecipes';
 
+type Palette = 'auto' | 'carbon' | 'ivory' | 'midnight' | 'racing' | 'slate' | 'archive';
+const DARK_PALETTES = new Set<Palette>(['carbon', 'midnight', 'racing', 'slate']);
+const PALETTE_OPTIONS: Array<{ value: Palette; label: string }> = [
+  { value: 'auto', label: 'Palette · auto' },
+  { value: 'carbon', label: 'Carbon & Copper' },
+  { value: 'ivory', label: 'Studio Ivory' },
+  { value: 'midnight', label: 'Midnight & Champagne' },
+  { value: 'racing', label: 'British Racing' },
+  { value: 'slate', label: 'Nordic Slate' },
+  { value: 'archive', label: 'Museum Archive' },
+];
 const AREAS = [
   { id: 'home', label: 'Home', Icon: IconHome },
   { id: 'canvas', label: 'Canvas', Icon: IconGrid },
@@ -142,7 +153,7 @@ export default function App() {
   const [copilotOpen, setCopilotOpen] = useState(false);
 
   const [shotIdx, setShotIdx] = useState(0);
-  const [traceOpen, setTraceOpen] = useState(true);
+  const [traceOpen, setTraceOpen] = useState(() => { try { return localStorage.getItem('eagleforge.trace') === 'open'; } catch { return false; } }); // diagnostics sit behind the trace toggle — the conversation leads (the preference survives a reload)
   const [vaultTab, setVaultTab] = useState<'artifacts' | 'lab'>('artifacts');
   const [keyHelpOpen, setKeyHelpOpen] = useState(false);
   const [connectCardDismissed, setConnectCardDismissed] = useState(() => localStorage.getItem('eagleforge.hubcard') === '1');
@@ -260,12 +271,13 @@ export default function App() {
           : layoutMode === 'workstation' ? 'translate-x-[110%] max-lg:invisible' : 'translate-x-[110%] max-xl:invisible'
       } ${
         layoutMode === 'workstation'
-          ? 'lg:sticky lg:top-2 lg:inset-y-auto lg:right-auto lg:max-w-none lg:translate-x-0 lg:visible'
-          : 'xl:sticky xl:top-2 xl:inset-y-auto xl:right-auto xl:max-w-none xl:translate-x-0 xl:visible'
+          ? 'lg:sticky lg:top-[4.5rem] lg:inset-y-auto lg:right-auto lg:max-w-none lg:translate-x-0 lg:visible'
+          : 'xl:sticky xl:top-[4.5rem] xl:inset-y-auto xl:right-auto xl:max-w-none xl:translate-x-0 xl:visible'
       }`;
+  // the copilot is a chat: a fixed-height column — header, conversation, composer
   const copilotInnerCls = layoutMode === 'workstation'
-    ? 'eagle-card p-4 max-lg:h-[calc(100%-1rem)] max-lg:flex-col max-lg:overflow-y-auto lg:sticky lg:top-2 lg:block'
-    : 'eagle-card p-4 max-xl:h-[calc(100%-1rem)] max-xl:flex-col max-xl:overflow-y-auto xl:sticky xl:top-2 xl:block';
+    ? 'eagle-card flex h-full flex-col overflow-hidden'
+    : 'eagle-card flex h-full flex-col overflow-hidden';
   const copilotFabCls = layoutMode === 'workstation' ? 'eagle-btn eagle-btn-primary fixed bottom-24 right-4 z-30 shadow-lg lg:hidden' : 'eagle-btn eagle-btn-primary fixed bottom-24 right-4 z-30 shadow-lg xl:hidden';
   const copilotBackdropCls = layoutMode === 'workstation' ? 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] lg:hidden' : 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] xl:hidden';
   const copilotCloseCls = layoutMode === 'workstation' ? 'eagle-chip px-2 lg:hidden' : 'eagle-chip px-2 xl:hidden';
@@ -313,6 +325,13 @@ export default function App() {
   }, []);
   const [modelSettingsUi, setModelSettingsUi] = useState<ModelSettings>(() => loadSettings());
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>(() => (localStorage.getItem('eagleforge.theme') as 'light' | 'dark' | 'auto') || 'auto');
+  /** Palette — the Final Pack's sets. Dark: carbon (default) · midnight · racing · slate. Light: ivory (default) · archive. */
+  const [palette, setPaletteState] = useState<Palette>(() => (localStorage.getItem('eagleforge.palette') as Palette) || 'auto');
+  const setPalette = (p: Palette) => {
+    setPaletteState(p);
+    // a palette that exists in one scheme only pulls the theme along with it
+    if (p !== 'auto') setTheme(DARK_PALETTES.has(p) ? 'dark' : 'light');
+  };
   useEffect(() => {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -324,6 +343,12 @@ export default function App() {
     localStorage.setItem('eagleforge.theme', theme);
     return () => mq.removeEventListener?.('change', apply);
   }, [theme]);
+  useEffect(() => {
+    // auto follows the scheme: dark = Carbon & Copper, light = Studio Ivory (the token defaults)
+    if (palette === 'auto') delete document.documentElement.dataset.palette;
+    else document.documentElement.dataset.palette = palette;
+    try { localStorage.setItem('eagleforge.palette', palette); } catch { }
+  }, [palette, theme]);
   const lastNodeOutputs = useRef(new Map<string, unknown>()); // staging only — renderer reads the snapshot
   const revisionRef = useRef(0);
   /** Live event envelope — reads the kernel store at emit time, never stale. */
@@ -504,11 +529,12 @@ export default function App() {
       schema: 'eagle.workspace.v1', revision: plan.revision, title: 'Image Studio',
       layout: { type: 'grid', columns: 12 },
       components: [
-        { id: 'preview', type: 'image', span: 6, props: { label: `Compressed · ${file.name}` }, bindings: { value: { source: 'node', ref: 'node.compress.output.url' } } },
-        { id: 'origBytes', type: 'metric', span: 3, props: { label: 'Original size (KB)', format: 'default' }, bindings: { value: { source: 'input', ref: 'originalKb' } } },
-        { id: 'newBytes', type: 'metric', span: 3, props: { label: 'Compressed size (bytes)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.compress.output.bytes' } } },
-        { id: 'dims', type: 'badge', span: 6, props: { label: 'Dimensions' }, bindings: { value: { source: 'node', ref: 'node.compress.output.width' } } },
-        { id: 'export', type: 'export', span: 6, props: { label: 'Export result (JSON)' } },
+        // media archetype (Final Pack): the artifact leads full-width, the measures join in one row, export closes
+        { id: 'preview', type: 'image', span: 12, props: { label: `Compressed · ${file.name}` }, bindings: { value: { source: 'node', ref: 'node.compress.output.url' } } },
+        { id: 'origBytes', type: 'metric', span: 4, props: { label: 'Original size (KB)', format: 'default' }, bindings: { value: { source: 'input', ref: 'originalKb' } } },
+        { id: 'newBytes', type: 'metric', span: 4, props: { label: 'Compressed size (bytes)', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.compress.output.bytes' } } },
+        { id: 'dims', type: 'badge', span: 4, props: { label: 'Dimensions' }, bindings: { value: { source: 'node', ref: 'node.compress.output.width' } } },
+        { id: 'export', type: 'export', span: 12, props: { label: 'Export result (JSON)' } },
       ],
     };
     setPlan(plan);
@@ -680,12 +706,13 @@ export default function App() {
       schema: 'eagle.workspace.v1', revision: plan.revision, title: 'Document Studio',
       layout: { type: 'grid', columns: 12 },
       components: [
+        // documents archetype (Final Pack): source -> measures -> passages -> verification -> export
         { id: 'docname', type: 'text', span: 12, props: { label: file.name, text: `${file.name} — extracted locally, nothing uploaded` }, bindings: {} },
-        { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Trust' }, bindings: {} },
         { id: 'pages', type: 'metric', span: 4, props: { label: 'Pages / blocks', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.pages' } } },
         { id: 'words', type: 'metric', span: 4, props: { label: 'Words', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.words' } } },
         { id: 'chars', type: 'metric', span: 4, props: { label: 'Characters', format: 'default' }, bindings: { value: { source: 'node', ref: 'node.extract.output.meta.chars' } } },
         { id: 'pagelist', type: 'table', span: 12, props: { label: 'Extracted text (per page)', maxRows: 12 }, bindings: { value: { source: 'node', ref: 'node.extract.output.pages' } } },
+        { id: 'trust', type: 'trustgauge', span: 12, props: { label: 'Verification' }, bindings: {} },
         { id: 'export', type: 'export', span: 12, props: { label: 'Export extracted text (JSON)' } },
       ],
     };
@@ -2191,7 +2218,7 @@ export default function App() {
   })();
   const currentIsSample = world.artifacts[0]?.name === PRICING_FIXTURE_NAME || world.artifacts[0]?.name === SALES_SAMPLE_NAME;
   const sampleAllowed = !!pendingRecipe && isTabularRecipe(pendingRecipe) && !(recipeContext.hasTable && !currentIsSample); // never over a REAL table
-  const recipeTone = (level: string) => level === 'now' ? 'bg-emerald-500/10 text-emerald-600' : level === 'guided' ? 'bg-sky-500/10 text-sky-600' : level === 'needs-input' ? 'bg-amber-500/10 text-amber-600' : 'bg-[var(--chip)] text-muted';
+  const recipeTone = (level: string) => level === 'now' ? 'bg-ok/10 text-ok' : level === 'guided' ? 'bg-accent/10 text-accent' : level === 'needs-input' ? 'bg-warn/10 text-warn' : 'bg-[var(--chip)] text-muted';
 
   return (
     <div
@@ -2214,20 +2241,20 @@ export default function App() {
         </div>
       )}
 
-      <header className="eagle-shell-pill mx-auto mb-4 mt-4 flex w-[min(72rem,calc(100%-1.5rem))] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <span className="flex shrink-0 items-center gap-2 text-lg font-semibold tracking-tight" style={{ color: 'var(--accent)' }}>
-            <IconBrand size={20} /> <span className="max-sm:hidden sm:inline text-[15px] font-semibold tracking-[0.16em]">EAGLEFORGE</span>
-          </span>
-          <span className="eagle-chip bg-[var(--chip)] text-ink-2 max-sm:hidden">Fireworks buildathon</span>
+      {/* the studio bar — flat, hairlined, full width (Final Pack header) */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex shrink-0 items-center" style={{ color: 'var(--accent)' }} aria-hidden><IconBrand size={22} /></span>
+          <span className="hidden text-[13px] font-semibold tracking-[0.18em] text-ink sm:inline">EAGLEFORGE</span>
+          <span className="eagle-eyebrow hidden md:inline">Fireworks buildathon</span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-emerald-500/10 text-emerald-600' : badge.tone === 'warn' ? 'bg-amber-500/10 text-amber-600' : badge.tone === 'danger' ? 'bg-red-500/10 text-red-600' : 'bg-[var(--chip)] text-muted'}`}>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <span className={`eagle-chip ${badge.tone === 'ok' ? 'bg-ok/10 text-ok' : badge.tone === 'warn' ? 'bg-warn/10 text-warn' : badge.tone === 'danger' ? 'bg-danger/10 text-danger' : 'text-muted'}`}>
             {badge.label}
           </span>
           <label
             title="Add files — routed exactly like a drop, from any view"
-            className="eagle-btn eagle-btn-ghost cursor-pointer px-2.5 py-1 text-xs sm:px-3"
+            className="eagle-btn eagle-btn-ghost px-2.5 py-1 text-xs sm:px-3"
           >
             <span className="sm:hidden">＋</span>
             <span className="hidden sm:inline">＋ Add files</span>
@@ -2246,7 +2273,7 @@ export default function App() {
           <button
             onClick={() => setKeyPanel((v) => !v)}
             title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys are held in this browser and sent only to the hardened proxy for the calls you start — never stored server-side."
-            className={`eagle-chip ${modelStatus === 'available' ? 'bg-emerald-500/10 text-emerald-600' : modelStatus === 'unavailable' ? 'bg-amber-500/10 text-amber-600' : 'bg-[var(--chip)] text-muted hover:text-ink-2'}`}
+            className={`eagle-chip ${modelStatus === 'available' ? 'bg-ok/10 text-ok' : modelStatus === 'unavailable' ? 'bg-warn/10 text-warn' : 'hover:text-ink'}`}
           >
             <span className="sm:hidden">✦ AI</span>
             <span className="hidden sm:inline">✦ AI · {modelStatus === 'available'
@@ -2256,29 +2283,43 @@ export default function App() {
           <button
             onClick={() => setKitPanel((v) => !v)}
             title="Kit Library — browse all 845 EagleKit tools and add any as a live kit card"
-            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2 max-md:hidden"
+            className="eagle-chip max-md:hidden hover:text-ink"
           >
             ◈ <span className="hidden lg:inline">Kit Library</span>
           </button>
+          <select
+            aria-label="Palette"
+            title="Palette — Carbon & Copper (dark) and Studio Ivory (light) are the defaults; the other sets come from the Final Pack"
+            className="eagle-input hidden max-w-[11.5rem] md:inline"
+            value={palette}
+            onChange={(e) => setPalette(e.target.value as Palette)}
+          >
+            {PALETTE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           <button
-            className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2 max-md:hidden"
+            className="eagle-chip max-md:hidden hover:text-ink"
             title="Cycle theme: auto (follows system) → dark → light"
             onClick={() => setTheme((t) => (t === 'auto' ? 'dark' : t === 'dark' ? 'light' : 'auto'))}
           >
             {theme === 'auto' ? 'Theme · auto' : theme === 'dark' ? 'Theme · dark' : 'Theme · light'}
           </button>
           <button
-            className="eagle-chip relative bg-[var(--chip)] text-muted hover:text-ink-2 md:hidden"
-            title="More: theme, Kit Library"
+            className="eagle-chip relative md:hidden"
+            title="More: theme, palette, Kit Library"
             aria-expanded={headerMenu}
             onClick={() => setHeaderMenu((v) => !v)}
           >
             ⋯
             {headerMenu && (
-              <span className="eagle-card absolute right-0 top-9 z-50 flex w-52 flex-col gap-1 p-2 text-left">
+              <span className="eagle-card absolute right-0 top-9 z-50 flex w-60 flex-col gap-1 p-2 text-left">
                 <button className="eagle-row cursor-pointer text-[13px]" onClick={() => setTheme((t) => (t === 'auto' ? 'dark' : t === 'dark' ? 'light' : 'auto'))}>
                   <span aria-hidden>◐</span> Theme · {theme}
                 </button>
+                <label className="eagle-row text-[13px]">Palette
+                  <select aria-label="Palette" className="eagle-input ml-auto" value={palette} onChange={(e) => setPalette(e.target.value as Palette)}>
+                    {PALETTE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </label>
                 <button className="eagle-row cursor-pointer text-[13px]" onClick={() => { setKitPanel(true); setHeaderMenu(false); }}>
                   <span aria-hidden>◈</span> Kit Library
                 </button>
@@ -2309,10 +2350,11 @@ export default function App() {
       )}
 
       <div className="flex flex-1 gap-4 min-h-0">
-        <nav className="eagle-shell-pill sticky top-4 flex h-fit w-14 flex-col items-center gap-1.5 py-3">
+        {/* the rail — flat on the page ground, under the bar */}
+        <nav className="sticky top-14 flex h-fit w-14 shrink-0 flex-col items-center gap-1 py-4" aria-label="Areas">
           {AREAS.map(({ id, label, Icon }) => (
-            <button key={id} onClick={() => setArea(id)} title={label}
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-muted hover:bg-white/60 hover:text-ink-2'}`}>
+            <button key={id} onClick={() => setArea(id)} title={label} aria-label={label} aria-current={area === id ? 'page' : undefined}
+              className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${area === id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-muted hover:bg-[var(--row-bg)] hover:text-ink-2'}`}>
               <Icon size={18} />
             </button>
           ))}
@@ -2324,7 +2366,7 @@ export default function App() {
               <div className="eagle-hero eagle-settle p-8">
                 <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]">
                 <div className="min-w-0">
-                <div className="eagle-label">{greeting} — EagleForge, the model-optional AI workspace</div>
+                <div className="eagle-eyebrow">{greeting} — EagleForge, the model-optional AI workspace</div>
                 <h1 className="font-display mt-3 text-4xl leading-[1.06] text-ink xl:text-5xl">Describe it. Drop your data.<br />Get a working app.</h1>
                 <p className="mt-2 max-w-[62ch] text-sm text-muted">Parsed and executed locally. With a model connected, only a bounded context — schema, aggregates, excerpts — goes to it. Works with or without a model key.</p>
                 <textarea
@@ -2360,9 +2402,9 @@ export default function App() {
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <span className="eagle-chip bg-[var(--chip)] text-ink-2">1 · Plan</span>
-                  <span className="text-slate-300">→</span>
+                  <span className="text-muted">→</span>
                   <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Execute locally</span>
-                  <span className="text-slate-300">→</span>
+                  <span className="text-muted">→</span>
                   <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Verify</span>
                   <span className="ml-auto text-[11px] text-muted">open-weight models · local-first · bounded context</span>
                 </div>
@@ -2377,7 +2419,7 @@ export default function App() {
                   ))}
                 </div>
                 <div className="@container mt-4" data-testid="template-launchers">
-                  <div className="eagle-label mb-2">Business recipes &amp; studio templates — one click, the same kernel</div>
+                  <div className="eagle-eyebrow mb-2">Business recipes &amp; studio templates — one click, the same kernel</div>
                   <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
                     <button data-testid="template-business-recipes" onClick={() => setRecipesOpen(true)} disabled={busy}
                       className="eagle-panel eagle-panel-hover p-3 text-left disabled:cursor-not-allowed disabled:opacity-60 @lg:col-span-2"
@@ -2404,7 +2446,7 @@ export default function App() {
                 </div>
                 </div>
                 <div className="hidden min-w-0 xl:block">
-                  <div className="relative h-60 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                  <div className="relative h-60 overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--well)]">
                     {SHOTS.map((sh, i) => (
                       <img key={sh.src} src={`${import.meta.env.BASE_URL}shots/${sh.src}`} alt={sh.caption}
                         className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${i === shotIdx ? 'opacity-100' : 'opacity-0'}`} />
@@ -2491,9 +2533,9 @@ export default function App() {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                     <span className="eagle-chip bg-[var(--chip)] text-ink-2">1 · Pick a provider — Fireworks · Nexus · Z.ai</span>
-                    <span className="text-slate-300">→</span>
+                    <span className="text-muted">→</span>
                     <span className="eagle-chip bg-[var(--chip)] text-ink-2">2 · Paste your key — held in this browser, used only via the proxy</span>
-                    <span className="text-slate-300">→</span>
+                    <span className="text-muted">→</span>
                     <span className="eagle-chip bg-[var(--chip)] text-ink-2">3 · Pick a model from the live catalog</span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -2548,7 +2590,7 @@ export default function App() {
                       <div key={s.id} className="eagle-panel eagle-panel-hover flex w-44 shrink-0 flex-col justify-between p-3">
                         <button className="text-left" onClick={() => void restoreSession(s.id)}>
                           <div className="flex items-center gap-2 text-sm font-medium text-ink">
-                            {s.businessVerified ? <IconCheck size={13} className="text-emerald-500" /> : <span className="h-3 w-3 rounded-full bg-amber-400" />}
+                            {s.businessVerified ? <IconCheck size={13} className="text-ok" /> : <span className="h-3 w-3 rounded-full bg-warn" />}
                             <span className="truncate">{s.title}</span>
                           </div>
                           <div className="mt-1 text-[11px] text-muted">{new Date(s.savedAt).toLocaleTimeString()}</div>
@@ -2600,7 +2642,7 @@ export default function App() {
                 <div className="eagle-label mt-3">Log</div>
                 <div className="eagle-mono mt-2 space-y-1 text-[11px] text-muted">
                   {log.length === 0 ? (
-                    <div className="flex items-center gap-1.5">drop files or folders anywhere — every step reports here <span className="inline-block h-3 w-1.5 animate-pulse bg-emerald-400/70" /></div>
+                    <div className="flex items-center gap-1.5">drop files or folders anywhere — every step reports here <span className="inline-block h-3 w-1.5 animate-pulse bg-ok" /></div>
                   ) : log.slice(0, 8).map((l, i) => <div key={i}>{l}</div>)}
                 </div>
               </div>
@@ -2634,7 +2676,7 @@ export default function App() {
                         key={m}
                         onClick={() => setLayoutMode(m)}
                         title={`${m} layout — same workspace, state preserved`}
-                        className={`eagle-chip capitalize ${layoutMode === m ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
+                        className={`eagle-chip capitalize ${layoutMode === m ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
                       >{m}</button>
                     ))}
                   </div>
@@ -2653,10 +2695,10 @@ export default function App() {
                         <button
                           key={b.id}
                           onClick={() => { setViewingId(b.id); void restoreSession(b.id); }}
-                          className={`eagle-chip shrink-0 ${viewingId === b.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
+                          className={`eagle-chip shrink-0 ${viewingId === b.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}
                           title={`Restore ${b.title}`}
                         >
-                          <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: b.kind === 'document' ? '#38bdf8' : b.kind === 'table' ? '#a78bfa' : b.kind === 'audio' ? '#34d399' : b.kind === 'video' ? '#f87171' : '#fbbf24' }} />
+                          <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: b.kind === 'document' ? 'var(--accent)' : b.kind === 'table' ? 'var(--chart-secondary)' : b.kind === 'audio' ? 'var(--ok)' : b.kind === 'video' ? 'var(--danger)' : 'var(--warn)' }} />
                           {b.title}
                         </button>
                       ))}
@@ -2804,7 +2846,7 @@ export default function App() {
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {recipeOnSample && (
-                          <span className="eagle-chip bg-amber-500/10 text-amber-600" data-testid="recipe-sample-note" title="This workspace runs over the synthetic sales fixture — not your data. Drop your own table and relaunch the recipe to run it for real.">
+                          <span className="eagle-chip bg-warn/10 text-warn" data-testid="recipe-sample-note" title="This workspace runs over the synthetic sales fixture — not your data. Drop your own table and relaunch the recipe to run it for real.">
                             sample data — synthetic
                           </span>
                         )}
@@ -2848,238 +2890,16 @@ export default function App() {
                 onClick={() => setCopilotOpen(false)}
               />
             )}
-            <aside className={copilotAsideCls}>
-              <div className={copilotInnerCls}>
-                <div className="flex items-center justify-between">
-                  <div className="eagle-label">✦ Agent — copilot</div>
-                  <div className="flex items-center gap-1.5">
-                    <button data-testid="agent-new-chat" title="+ New chat — a fresh conversation in this workspace: history and task tree start over, verified facts and tables stay" className="eagle-chip px-2 text-[10px] text-ink-2 hover:text-ink" onClick={agentNewChat}>＋ New chat</button>
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${agentBusy || agentStream ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} title={agentBusy ? 'working — stoppable' : 'idle'} />
-                    {agentBusy && (
-                      <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn px-2 py-0.5 text-[10px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
-                    )}
-                    <button className="text-[10px] text-muted hover:text-ink-2" onClick={() => setTraceOpen((v) => !v)}>{traceOpen ? 'hide trace' : 'trace'}</button>
-                    <button className={copilotCloseCls} aria-label="Close copilot" onClick={() => setCopilotOpen(false)}>✕</button>
-                  </div>
-                </div>
-                {/* FLOW checklist — driven by real kernel events, never decorative */}
-                <div className="mt-2 space-y-1" data-testid="flow-checklist">
-                  {(() => {
-                    const types = new Set(eventList.map((e) => e.type));
-                    const steps: Array<{ label: string; state: 'done' | 'live' | 'idle' }> = [
-                      { label: 'Sources profiled', state: types.has('file.profiled') || types.has('dataset.loaded') ? 'done' : 'idle' },
-                      { label: 'Studio committed', state: types.has('workspace.committed') ? 'done' : 'idle' },
-                    ];
-                    if (agentStream) steps.push({ label: agentStream.phase === 'repairing' ? 'Repairing plan' : agentStream.phase === 'composing' ? 'Model upgrade' : 'Reasoning', state: 'live' });
-                    return steps.map((s) => (
-                      <div key={s.label} className="flex items-center gap-2 text-[11px]">
-                        <span className={s.state === 'done' ? 'text-emerald-500' : s.state === 'live' ? 'animate-pulse text-amber-500' : 'text-muted'}>{s.state === 'done' ? '✓' : s.state === 'live' ? '⟳' : '○'}</span>
-                        <span className={s.state === 'idle' ? 'text-muted' : 'text-ink-2'}>{s.label}</span>
-                      </div>
-                    ));
-                  })()}
-                </div>
-                {/* L2 task tree — the agent's plan: plan → proceed → backtrack, persisted */}
-                {taskTree.length > 0 && (
-                  <div className="mt-2" data-testid="task-tree">
-                    <div className="eagle-label">Task tree</div>
-                    <div className="mt-1.5 space-y-0.5">
-                      {taskTree.slice(0, 8).map((task) => (
-                        <div key={task.id} className="flex items-center gap-1.5 text-[11px]" title={task.note ? `${task.title} — ${task.note}` : task.title}>
-                          <span className={`shrink-0 ${task.status === 'done' ? 'text-emerald-500' : task.status === 'failed' ? 'text-red-500' : task.status === 'running' ? 'animate-pulse text-amber-500' : task.status === 'blocked' ? 'text-muted' : 'text-sky-500'}`}>
-                            {task.status === 'done' ? '✓' : task.status === 'failed' ? '✗' : task.status === 'running' ? '⟳' : task.status === 'blocked' ? '⊘' : '○'}
-                          </span>
-                          <span className={`min-w-0 flex-1 truncate ${task.status === 'done' ? 'text-muted' : task.status === 'failed' ? 'text-red-500/80 line-through' : 'text-ink-2'}`}>{task.title}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="mt-2 flex flex-wrap gap-1">
-                  <span className="eagle-chip bg-[var(--chip)] text-muted">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? 'model connected' : 'deterministic')}</span>
-                  <span className="eagle-chip bg-[var(--chip)] text-muted">{world.artifacts.length} sources</span>
-                  <span className="eagle-chip shrink-0 whitespace-nowrap bg-[var(--chip)] text-muted eagle-mono" data-testid="agent-owner" title="Who owns this conversation — chat id · workspace id · last published run (a reply or tool only ever lands in the chat + workspace it was asked in)">
-                    chat {world.sessionId.slice(0, 6)} · ws {world.workspaceId.slice(0, 6)}{snapshot ? ` · run ${snapshot.runId.slice(0, 6)}` : ''}
-                  </span>
-                  <span className="eagle-chip bg-[var(--chip)] text-muted" title="Kernel run state — jobs report below">
-                    {jobsList.filter((j) => j.status === 'running').length} running · {jobsList.filter((j) => j.status === 'done').length} done
-                    {jobsList.some((j) => j.status === 'failed') ? ` · ${jobsList.filter((j) => j.status === 'failed').length} failed` : ''}
-                  </span>
-                </div>
-
-                {agentStream ? (
-                  <div className="eagle-settle mt-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-block h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--accent)' }} />
-                      <span className="eagle-label">{agentStream.phase === 'thinking' ? 'thinking…' : agentStream.phase === 'composing' ? 'composing…' : agentStream.phase === 'repairing' ? 'repairing…' : 'recomposed ✓'}</span>
-                      <span className="text-[10px] text-muted">{agentStream.model}</span>
-                    </div>
-                    {agentStream.intent && <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{agentStream.intent}</div>}
-                    {agentStream.dataFit && <div className="mt-1 text-[11px] text-muted">{agentStream.dataFit}</div>}
-                    {agentStream.sketch && <div className="mt-1 text-[11px] text-ink-2">{agentStream.sketch}</div>}
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {agentStream.tools.slice(0, 6).map((t, i) => (
-                        <span key={t} className="eagle-theater-chip eagle-chip text-[9px]" style={{ animationDelay: `${i * 70}ms` }}>{t}</span>
-                      ))}
-                    </div>
-                  </div>
-                ) : lastReasoning ? (
-                  <div className="mt-3 rounded-2xl p-3" style={{ background: 'var(--tint-ai)' }}>
-                    <div className="eagle-label">✦ Reasoning — {lastReasoning.model}</div>
-                    <div className="font-display mt-1.5 text-[13px] leading-snug text-ink">{lastReasoning.intent}</div>
-                    <div className="mt-1 text-[11px] text-muted">{lastReasoning.dataFit}</div>
-                    {lastReasoning.sketch && <div className="mt-1 text-[11px] text-ink-2">{lastReasoning.sketch}</div>}
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {lastReasoning.tools.slice(0, 6).map((t) => (
-                        <span key={t} className="eagle-chip text-[9px]">{t}</span>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="mt-3">
-                  <div className="eagle-label">Jobs</div>
-                  <div className="mt-1.5 space-y-1">
-                    {jobsList.length === 0 ? (
-                      <div className="text-[11px] text-muted">nothing running — every pipeline reports here</div>
-                    ) : jobsList.slice(0, 5).map((j) => (
-                      <div key={j.id} className="eagle-row px-2 py-1">
-                        <span className={`shrink-0 ${j.status === 'done' ? 'text-emerald-500' : j.status === 'failed' ? 'text-red-500' : j.status === 'superseded' || j.status === 'cancelled' ? 'text-muted' : 'animate-pulse text-amber-500'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : j.status === 'superseded' ? '⦸' : j.status === 'cancelled' ? '⊘' : '◉'}</span>
-                        <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}{j.status === 'superseded' ? ' — superseded' : ''}</span>
-                        <span className="shrink-0 text-muted eagle-mono">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : j.status === 'superseded' ? 'superseded' : j.status === 'cancelled' ? 'cancelled' : 'running'}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <div className="eagle-label">Events</div>
-                  <div className="mt-1.5 space-y-1">
-                    {eventList.length === 0 ? (
-                      <div className="text-[11px] text-muted">no events yet — builds and actions report here</div>
-                    ) : eventList.slice(0, 6).map((e) => (
-                      <div key={e.id} className="eagle-row px-2 py-1" title={`${e.type} · corr ${e.correlationId.slice(0, 8)} · inputVersion ${e.inputVersion} · rev ${e.workspaceRevision}`}>
-                        <span className={`shrink-0 ${e.origin === 'user' ? 'text-sky-500' : 'text-emerald-500'}`}>{e.origin === 'user' ? '◇' : '◆'}</span>
-                        <span className="eagle-mono min-w-0 flex-1 truncate text-[11px] text-ink-2">{e.type}</span>
-                        <span className="eagle-mono shrink-0 text-muted">{new Date(e.timestamp).toLocaleTimeString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                  <div data-testid="memory-panel" data-tick={memTick} className="mt-3">
-                  <div className="eagle-label">Memory — this session</div>
-                  <div className="mt-1.5 space-y-1">
-                    {memoryBlock(world.sessionId, 3).length === 0 ? (
-                      <div className="text-[11px] text-muted">nothing yet</div>
-                    ) : memoryBlock(world.sessionId, 3).map((m, i) => (
-                      <div key={i} className="truncate text-[11px] text-ink-2">· {m.text}</div>
-                    ))}
-                  </div>
-                  {(listFacts(world.workspaceId).length > 0 || listPlaybooks().length > 0) && (
-                    <div className="mt-1 text-[10px] text-muted">{listFacts(world.workspaceId).length} durable facts · {listPlaybooks().length} playbooks (survive reloads)</div>
-                  )}
-                  </div>
-
-                {agentMessages.length > 0 && (
-                  <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1" data-testid="copilot-thread" aria-live="polite">
-                    {agentMessages.slice(-24).map((m) => (
-                      m.role === 'tool' ? (
-                        <div key={m.id} className="eagle-mono text-[10px] text-muted">{m.text}</div>
-                      ) : m.role === 'you' ? (
-                        <div key={m.id} className="flex justify-end">
-                          <span className="eagle-chip max-w-[85%] bg-[var(--row-bg)] px-2.5 py-1 text-[11px] text-ink-2">{m.text}</span>
-                        </div>
-                      ) : (
-                        <div key={m.id} className="max-w-[92%] rounded-2xl px-3 py-2 text-[11px] leading-relaxed text-ink" style={{ background: 'var(--tint-data)' }}>{m.text}</div>
-                      )
-                    ))}
-                    <div ref={threadEndRef} />
-                  </div>
-                )}
-                {suggested.length > 0 && (
-                  <div className="mt-3" data-testid="suggested-actions">
-                    <div className="eagle-label">Suggested actions</div>
-                    <div className="mt-1.5 flex flex-col gap-1">
-                      {suggested.map((s) => (
-                        <button key={s.label} onClick={s.run} className="eagle-row w-full px-2 py-1 text-left text-[11px] text-ink-2 hover:text-ink">{s.label}</button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <form
-                  className="mt-2 flex items-end gap-1"
-                  onSubmit={(e) => { e.preventDefault(); const t = agentInput.trim(); if (!t) return; setAgentInput(''); void agentAct(t); }}
-                >
-                  <textarea
-                    value={agentInput}
-                    onChange={(e) => setAgentInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = agentInput.trim(); if (!t) return; setAgentInput(''); void agentAct(t); } }}
-                    rows={2}
-                    placeholder={plan?.workspaceId === 'audio-studio' ? "ask about this audio — 'profile the voice'…"
-                      : plan?.workspaceId === 'video-inspector' ? "ask about this video — 'contact sheet'…"
-                      : plan?.workspaceId === 'document-studio' ? "ask about this document…"
-                      : "Tell the agent — 'make it a pie'…"}
-                    className="eagle-row min-w-0 flex-1 resize-none bg-transparent text-xs text-ink-2 outline-none placeholder:text-muted"
-                  />
-                  <button type="submit" disabled={!agentInput.trim()} title="Send" className="eagle-btn eagle-btn-primary px-2 py-1 text-[10px] disabled:opacity-40">↗</button>
-                </form>
-
-                {traceOpen && (
-                  <div className="mt-3 border-t pt-3" style={{ borderColor: 'var(--hairline)' }}>
-                    <div className="eagle-label">Execution trace</div>
-                    {!snapshot ? (
-                      <div className="mt-2 text-[11px] text-muted">no runs yet — build a workspace from Home</div>
-                    ) : (
-                      <div className="mt-3 space-y-1 overflow-hidden font-mono text-[10px] leading-relaxed">
-                        <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
-                          business constraints: {snapshot.businessVerification.toUpperCase()}
-                        </div>
-                        <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
-                          {/* the matrix is the single source of truth — same label as the header badge, never a parallel "VERIFIED" */}
-                          execution: {badge.label}{snapshot.executionVerified ? '' : ' · nodes incomplete'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
-                        </div>
-                        {receipt && receipt.modelCalls.length > 0 && (
-                          <div className="text-muted">
-                            composed by {shortModel(receipt.modelCalls[0].model)}{receipt.modelCalls[0].latencyMs ? ` · ${receipt.modelCalls[0].latencyMs}ms` : ''}{routerConfig.provider !== 'server' ? ` · via ${routerConfig.provider}` : ''}
-                          </div>
-                        )}
-                        {(plan?.nodes ?? []).map((n) => {
-                          const done = receipt?.nodes.find((x) => x.nodeId === n.id);
-                          const live = nodeStatuses[n.id];
-                          const status = done?.status ?? live ?? 'pending';
-                          const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
-                          const tone = status === 'succeeded' ? 'text-emerald-500' : status === 'running' ? 'animate-pulse text-amber-500' : status === 'failed' ? 'text-red-500' : 'text-slate-400';
-                          return (
-                            <div key={n.id} className="eagle-row min-w-0 px-2 py-1.5">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <span className={`shrink-0 ${tone}`}>{icon}</span>
-                                <span className="truncate text-ink-2">{n.id}</span>
-                                <span className="shrink-0 text-muted">{done ? `${done.durationMs}ms${done.cached ? ' ·c' : ''}` : status === 'running' ? 'running…' : ''}</span>
-                              </div>
-                              {done && done.validation.some((v) => !v.valid) && (
-                                <div className="pl-4 text-red-500">{done.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </aside>
             </div>
           )}
 
           {area === 'lens' && (
             <>
-              <div className={`eagle-card mb-3 flex items-center gap-3 px-4 py-2 ${capturing ? 'border-red-500/60' : ''}`}>
+              <div className={`eagle-card mb-3 flex items-center gap-3 px-4 py-2 ${capturing ? 'border-danger/40' : ''}`}>
                 <button onClick={() => void toggleCapture()} className={`eagle-btn ${capturing ? 'eagle-btn-primary' : 'eagle-btn-ghost'} px-3 py-1 text-xs`}>
                   {capturing ? '⏺ Stop screen capture' : '⏺ Capture screen (consent)'}
                 </button>
-                {capturing && <span className="eagle-chip animate-pulse bg-red-500/15 text-red-500">● screen capture LIVE — visible indicator · no recording · no storage</span>}
+                {capturing && <span className="eagle-chip animate-pulse bg-danger/15 text-danger">● screen capture LIVE — visible indicator · no recording · no storage</span>}
                 {!capturing && <span className="text-[11px] text-muted">consent-based capture — the indicator stays visible for the entire session</span>}
               </div>
               <LensPanel />
@@ -3091,16 +2911,16 @@ export default function App() {
               <div className="font-semibold text-ink">Eagle Control — execution trace</div>
               {!snapshot ? <div className="mt-2 text-xs text-muted">no runs yet — build a workspace from Home</div> : (
                 <div className="mt-3 space-y-1 font-mono text-xs">
-                  <div className={snapshot.businessVerification === 'failed' ? 'text-amber-600' : snapshot.businessVerification === 'passed' ? 'text-emerald-600' : 'text-muted'}>
+                  <div className={snapshot.businessVerification === 'failed' ? 'text-warn' : snapshot.businessVerification === 'passed' ? 'text-ok' : 'text-muted'}>
                     business constraints: {snapshot.businessVerification.toUpperCase()}
                   </div>
-                  <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
+                  <div className={snapshot.executionVerified ? 'text-ok' : 'text-warn'}>
                     {/* matrix label — identical to the header badge (kernel contract #4: one verification vocabulary) */}
                     execution: {badge.label}{snapshot.executionVerified ? '' : ' · nodes incomplete'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
                   </div>
                   {receipt?.nodes.map((n) => (
                     <div key={n.nodeId} className="flex items-center gap-2">
-                      <span className={n.status === 'succeeded' ? 'text-emerald-500' : 'text-amber-500'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
+                      <span className={n.status === 'succeeded' ? 'text-ok' : 'text-warn'}>{n.status === 'succeeded' ? '✓' : '⚠'}</span>
                       <span className="text-ink-2">{n.nodeId}</span>
                       <span className="text-muted">{n.durationMs}ms{n.cached ? ' (cached)' : ''}</span>
                       {n.validation.map((v) => <span key={v.validator} className="text-muted">[{v.validator}: {v.valid ? 'ok' : 'FAIL'}]</span>)}
@@ -3116,8 +2936,8 @@ export default function App() {
               <div className="flex items-center justify-between gap-3">
                 <div className="font-semibold text-ink">Eagle Vault — artifacts & memory</div>
                 <div className="flex gap-1">
-                  <button onClick={() => setVaultTab('artifacts')} className={`eagle-chip ${vaultTab === 'artifacts' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Artifacts</button>
-                  <button onClick={() => setVaultTab('lab')} className={`eagle-chip ${vaultTab === 'lab' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Quality Lab</button>
+                  <button onClick={() => setVaultTab('artifacts')} className={`eagle-chip ${vaultTab === 'artifacts' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Artifacts</button>
+                  <button onClick={() => setVaultTab('lab')} className={`eagle-chip ${vaultTab === 'lab' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2 hover:text-ink'}`}>Quality Lab</button>
                 </div>
               </div>
               {vaultTab === 'lab' ? (
@@ -3141,7 +2961,7 @@ export default function App() {
                       <span className="eagle-row-value eagle-mono">{new Date(m.at).toLocaleTimeString()}</span>
                       <button
                         title="Forget this memory (MEMORY-02 — revocable)"
-                        className="shrink-0 text-[10px] text-muted hover:text-red-400"
+                        className="shrink-0 text-[10px] text-muted hover:text-danger"
                         onClick={() => { forget(world.sessionId, m.at); setMemoryTick((t) => t + 1); }}
                       >✕</button>
                     </div>
@@ -3157,13 +2977,249 @@ export default function App() {
             </div>
           )}
         </main>
+        {area === 'canvas' && (
+              <aside className={copilotAsideCls}>
+                <div className={copilotInnerCls}>
+                  {/* ── header — controls only; diagnostics never lead ── */}
+                  <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-[var(--hairline)] px-3 py-2">
+                    <span className="font-display text-[17px] leading-none text-ink">Copilot</span>
+                    <div className="flex items-center gap-1">
+                      {agentBusy && (
+                        <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn eagle-btn-danger px-2 py-1 text-[11px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
+                      )}
+                      <button data-testid="agent-new-chat" title="+ New chat — a fresh conversation in this workspace: history and task tree start over, verified facts and tables stay" className="eagle-btn eagle-btn-ghost px-2 py-1 text-[11px]" onClick={agentNewChat}>＋ New chat</button>
+                      <button data-testid="agent-trace-toggle" title="Diagnostics — run flow, jobs, kernel events, memory, model reasoning and the execution trace" aria-expanded={traceOpen} className={`eagle-btn eagle-btn-ghost px-2 py-1 text-[11px] ${traceOpen ? 'border-[var(--accent)] text-accent' : ''}`} onClick={() => setTraceOpen((v) => { const next = !v; try { localStorage.setItem('eagleforge.trace', next ? 'open' : 'closed'); } catch { /* preference only */ } return next; })}>{traceOpen ? 'hide trace' : 'trace'}</button>
+                      <button className={copilotCloseCls} aria-label="Close copilot" onClick={() => setCopilotOpen(false)}>✕</button>
+                    </div>
+                  </div>
+                  {/* run flow — real kernel events, one quiet line */}
+                  <div data-testid="flow-checklist" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--hairline)] px-4 py-2 text-[11px]">
+                    {(() => {
+                      const types = new Set(eventList.map((e) => e.type));
+                      const steps: Array<{ label: string; state: 'done' | 'live' | 'idle' }> = [
+                        { label: 'Sources profiled', state: types.has('file.profiled') || types.has('dataset.loaded') ? 'done' : 'idle' },
+                        { label: 'Studio committed', state: types.has('workspace.committed') ? 'done' : 'idle' },
+                      ];
+                      if (agentStream) steps.push({ label: agentStream.phase === 'repairing' ? 'Repairing plan' : agentStream.phase === 'composing' ? 'Model upgrade' : 'Reasoning', state: 'live' });
+                      return steps.map((s) => (
+                        <span key={s.label} className="inline-flex items-center gap-1.5">
+                          <span aria-hidden className={`${s.state === 'done' ? 'text-ok' : s.state === 'live' ? 'animate-pulse text-warn' : 'text-muted'}`}>{s.state === 'done' ? '✓' : s.state === 'live' ? '⟳' : '○'}</span>
+                          <span className={s.state === 'idle' ? 'text-muted' : 'text-ink-2'}>{s.label}</span>
+                        </span>
+                      ));
+                    })()}
+                  </div>
+                  {/* ── the conversation (or, on demand, the trace) ── */}
+                  <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                    {agentMessages.length === 0 ? (
+                      <div className="eagle-settle py-6 text-center">
+                        <div className="font-display text-[22px] leading-tight text-ink">Ask about this workspace</div>
+                        <p className="mx-auto mt-1.5 max-w-[30ch] text-xs leading-relaxed text-muted">Answers come from the committed snapshot and real tools — nothing is invented. These two answer without a model:</p>
+                        <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+                          {['What can you do with this?', 'What did you do'].map((q) => (
+                            <button key={q} className="eagle-chip px-2.5 py-1.5 text-xs text-ink-2 hover:border-[var(--accent)] hover:text-ink" onClick={() => void agentAct(q)}>{q}</button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div data-testid="copilot-thread" className="space-y-2.5" aria-live="polite">
+                        {agentMessages.slice(-40).map((m) => (
+                          m.role === 'you' ? (
+                            <div key={m.id} className="flex justify-end">
+                              <span className="eagle-chip max-w-[85%] whitespace-pre-wrap break-words rounded-lg border-transparent bg-[var(--accent-soft)] px-3 py-2 text-[13px] leading-relaxed text-ink">{m.text}</span>
+                            </div>
+                          ) : m.role === 'tool' ? (
+                            <div key={m.id} className="eagle-mono flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
+                              <span aria-hidden className="shrink-0">›</span>
+                              <span className="min-w-0 break-words">{m.text}</span>
+                            </div>
+                          ) : (
+                            <div key={m.id} className="max-w-[92%] whitespace-pre-wrap break-words rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3.5 py-2.5 text-[13px] leading-relaxed text-ink">{m.text}</div>
+                          )
+                        ))}
+                      </div>
+                    )}
+                    {taskTree.length > 0 && (
+                      <div className="mt-3" data-testid="task-tree">
+                        <div className="eagle-label mb-1.5">Task tree</div>
+                        <div className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+                          {taskTree.slice(0, 8).map((task) => (
+                            <div key={task.id} className="flex items-center gap-2 py-1.5 text-[12px]" title={task.note ? `${task.title} — ${task.note}` : task.title}>
+                              <span aria-hidden className={`shrink-0 ${task.status === 'done' ? 'text-ok' : task.status === 'failed' ? 'text-danger' : task.status === 'running' ? 'animate-pulse text-warn' : task.status === 'blocked' ? 'text-muted' : 'text-accent'}`}>
+                                {task.status === 'done' ? '✓' : task.status === 'failed' ? '✗' : task.status === 'running' ? '⟳' : task.status === 'blocked' ? '⊘' : '○'}
+                              </span>
+                              <span className={`min-w-0 flex-1 truncate ${task.status === 'done' ? 'text-muted' : task.status === 'failed' ? 'text-danger/80 line-through' : 'text-ink-2'}`}>{task.title}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {agentStream && (
+                      <div className="eagle-settle mt-3 rounded-lg border border-[var(--hairline)] px-3 py-2" style={{ background: 'var(--tint-ai)' }}>
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span aria-hidden className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
+                          <span className="eagle-label">{agentStream.phase === 'thinking' ? 'thinking…' : agentStream.phase === 'composing' ? 'composing…' : agentStream.phase === 'repairing' ? 'repairing…' : 'recomposed ✓'}</span>
+                          <span className="eagle-mono truncate text-muted">{agentStream.model}</span>
+                        </div>
+                        {agentStream.intent && <div className="font-display mt-1 text-[14px] leading-snug text-ink">{agentStream.intent}</div>}
+                        {agentStream.sketch && <div className="mt-1 text-[11px] leading-relaxed text-ink-2">{agentStream.sketch}</div>}
+                      </div>
+                    )}
+                    {agentBusy && (
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2" role="status" aria-label="The agent is working">
+                        <span className="eagle-typing" aria-hidden><span /><span /><span /></span>
+                      </div>
+                    )}
+                    <div ref={threadEndRef} />
+                    {traceOpen && (
+                      <div data-testid="agent-trace" className="mt-4 space-y-4 border-t border-[var(--hairline)] pt-3">
+                        <section>
+                          <div className="eagle-label mb-1.5">Jobs</div>
+                          <div className="space-y-1">
+                            {jobsList.length === 0 ? (
+                              <div className="text-[11px] text-muted">nothing running — every pipeline reports here</div>
+                            ) : jobsList.slice(0, 5).map((j) => (
+                              <div key={j.id} className="eagle-row px-2 py-1">
+                                <span aria-hidden className={`shrink-0 ${j.status === 'done' ? 'text-ok' : j.status === 'failed' ? 'text-danger' : j.status === 'superseded' || j.status === 'cancelled' ? 'text-muted' : 'animate-pulse text-warn'}`}>{j.status === 'done' ? '✓' : j.status === 'failed' ? '✗' : j.status === 'superseded' ? '⦸' : j.status === 'cancelled' ? '⊘' : '◉'}</span>
+                                <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">{j.label}{j.status === 'superseded' ? ' — superseded' : ''}</span>
+                                <span className="eagle-mono shrink-0 text-muted">{j.ms != null ? `${j.ms}ms` : j.status === 'failed' ? 'failed' : j.status === 'superseded' ? 'superseded' : j.status === 'cancelled' ? 'cancelled' : 'running'}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                        <section>
+                          <div className="eagle-label mb-1.5">Events</div>
+                          <div className="space-y-1">
+                            {eventList.length === 0 ? (
+                              <div className="text-[11px] text-muted">no events yet — builds and actions report here</div>
+                            ) : eventList.slice(0, 8).map((e) => (
+                              <div key={e.id} className="eagle-row px-2 py-1" title={`${e.type} · corr ${e.correlationId.slice(0, 8)} · inputVersion ${e.inputVersion} · rev ${e.workspaceRevision}`}>
+                                <span aria-hidden className={`shrink-0 ${e.origin === 'user' ? 'text-accent' : 'text-ok'}`}>{e.origin === 'user' ? '◇' : '◆'}</span>
+                                <span className="eagle-mono min-w-0 flex-1 truncate text-[11px] text-ink-2">{e.type}</span>
+                                <span className="eagle-mono shrink-0 text-muted">{new Date(e.timestamp).toLocaleTimeString()}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                        <section data-testid="memory-panel" data-tick={memTick}>
+                          <div className="eagle-label mb-1.5">Memory — this session</div>
+                          {memoryBlock(world.sessionId, 3).length === 0 ? (
+                            <div className="text-[11px] text-muted">nothing yet</div>
+                          ) : memoryBlock(world.sessionId, 3).map((m, i) => (
+                            <div key={i} className="truncate text-[11px] text-ink-2">· {m.text}</div>
+                          ))}
+                          {(listFacts(world.workspaceId).length > 0 || listPlaybooks().length > 0) && (
+                            <div className="mt-1 text-[10px] text-muted">{listFacts(world.workspaceId).length} durable facts · {listPlaybooks().length} playbooks (survive reloads)</div>
+                          )}
+                        </section>
+                        <section>
+                          <div className="eagle-label mb-1.5">Model reasoning</div>
+                          {agentStream || lastReasoning ? (
+                            <div className="rounded-lg border border-[var(--hairline)] p-3" style={{ background: 'var(--tint-ai)' }}>
+                              <div className="eagle-label">✦ {agentStream ? `${agentStream.phase} — ` : 'Reasoning — '}{(agentStream ?? lastReasoning)?.model}</div>
+                              <div className="font-display mt-1 text-[14px] leading-snug text-ink">{(agentStream ?? lastReasoning)?.intent}</div>
+                              <div className="mt-1 text-[11px] text-muted">{(agentStream ?? lastReasoning)?.dataFit}</div>
+                              {(agentStream ?? lastReasoning)?.sketch && <div className="mt-1 text-[11px] text-ink-2">{(agentStream ?? lastReasoning)?.sketch}</div>}
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {((agentStream ?? lastReasoning)?.tools ?? []).slice(0, 6).map((t, i) => (
+                                  <span key={t} className={`eagle-chip text-[10px] ${agentStream ? 'eagle-theater-chip' : ''}`} style={agentStream ? { animationDelay: `${i * 70}ms` } : undefined}>{t}</span>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-muted">no model reasoning yet — Stage B runs when a model is reachable</div>
+                          )}
+                        </section>
+                        <section>
+                          <div className="eagle-label mb-1.5">Execution trace</div>
+                          {!snapshot ? (
+                            <div className="text-[11px] text-muted">no runs yet — build a workspace from Home</div>
+                          ) : (
+                            <div className="space-y-1 font-mono text-[10px] leading-relaxed">
+                              <div className={snapshot.businessVerification === 'failed' ? 'text-warn' : snapshot.businessVerification === 'passed' ? 'text-ok' : 'text-muted'}>
+                                business constraints: {snapshot.businessVerification.toUpperCase()}
+                              </div>
+                              <div className={snapshot.executionVerified ? 'text-ok' : 'text-warn'}>
+                                {/* the matrix is the single source of truth — same label as the header badge, never a parallel "VERIFIED" */}
+                                execution: {badge.label}{snapshot.executionVerified ? '' : ' · nodes incomplete'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                              </div>
+                              {receipt && receipt.modelCalls.length > 0 && (
+                                <div className="text-muted">
+                                  composed by {shortModel(receipt.modelCalls[0].model)}{receipt.modelCalls[0].latencyMs ? ` · ${receipt.modelCalls[0].latencyMs}ms` : ''}{routerConfig.provider !== 'server' ? ` · via ${routerConfig.provider}` : ''}
+                                </div>
+                              )}
+                              {(plan?.nodes ?? []).map((n) => {
+                                const done = receipt?.nodes.find((x) => x.nodeId === n.id);
+                                const live = nodeStatuses[n.id];
+                                const status = done?.status ?? live ?? 'pending';
+                                const icon = status === 'succeeded' ? '✓' : status === 'running' ? '◉' : status === 'failed' ? '✗' : '○';
+                                const tone = status === 'succeeded' ? 'text-ok' : status === 'running' ? 'animate-pulse text-warn' : status === 'failed' ? 'text-danger' : 'text-muted';
+                                return (
+                                  <div key={n.id} className="eagle-row min-w-0 px-2 py-1.5">
+                                    <div className="flex min-w-0 items-center gap-1.5">
+                                      <span aria-hidden className={`shrink-0 ${tone}`}>{icon}</span>
+                                      <span className="truncate text-ink-2">{n.id}</span>
+                                      <span className="shrink-0 text-muted">{done ? `${done.durationMs}ms${done.cached ? ' ·c' : ''}` : status === 'running' ? 'running…' : ''}</span>
+                                    </div>
+                                    {done && done.validation.some((v) => !v.valid) && (
+                                      <div className="pl-4 text-danger">{done.validation.filter((v) => !v.valid).map((v) => `${v.validator}: FAIL`).join(' · ')}</div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </section>
+                        <div className="flex flex-wrap gap-1">
+                          <span className="eagle-chip">{world.artifacts.length} sources</span>
+                          <span className="eagle-chip" title="Kernel run state — jobs report above">
+                            {jobsList.filter((j) => j.status === 'running').length} running · {jobsList.filter((j) => j.status === 'done').length} done{jobsList.some((j) => j.status === 'failed') ? ` · ${jobsList.filter((j) => j.status === 'failed').length} failed` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {suggested.length > 0 && (
+                    <div data-testid="suggested-actions" className="flex max-h-28 shrink-0 flex-wrap gap-1.5 overflow-y-auto border-t border-[var(--hairline)] px-4 py-2.5">
+                      {suggested.map((s) => (
+                        <button key={s.label} onClick={s.run} title={s.label} className="eagle-chip max-w-full truncate px-2 py-1 text-left text-[11px] text-ink-2 hover:border-[var(--accent)] hover:text-ink">{s.label}</button>
+                      ))}
+                    </div>
+                  )}
+                  <form
+                    className="eagle-composer mx-3 mb-2 mt-2 flex shrink-0 items-end gap-2 pl-3.5 pr-1.5"
+                    onSubmit={(e) => { e.preventDefault(); const t = agentInput.trim(); if (!t) return; setAgentInput(''); void agentAct(t); }}
+                  >
+                    <textarea
+                      value={agentInput}
+                      onChange={(e) => setAgentInput(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = agentInput.trim(); if (!t) return; setAgentInput(''); void agentAct(t); } }}
+                      rows={1}
+                      aria-label="Message the copilot"
+                      placeholder={plan?.workspaceId === 'audio-studio' ? "ask about this audio — 'profile the voice'…"
+                        : plan?.workspaceId === 'video-inspector' ? "ask about this video — 'contact sheet'…"
+                        : plan?.workspaceId === 'document-studio' ? "ask about this document…"
+                        : "Tell the agent — 'make it a pie'…"}
+                      className="max-h-36 min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-[13px] leading-relaxed text-ink outline-none placeholder:text-muted"
+                    />
+                    <button type="submit" disabled={!agentInput.trim() || agentBusy} title={agentBusy ? 'The agent is working — ■ stop above to interrupt' : 'Send'} className="eagle-btn eagle-btn-primary mb-1.5 h-8 w-8 shrink-0 rounded-md p-0 text-[13px] disabled:opacity-40">↗</button>
+                  </form>
+                  <div className="flex shrink-0 items-center gap-2 px-4 pb-2.5 text-[10px] text-muted">
+                    <span className="eagle-mono min-w-0 truncate">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? `model connected · ${routerConfig.provider === 'server' ? 'deployment key' : routerConfig.provider}` : 'deterministic — no model')}</span>
+                    <span className="eagle-mono ml-auto shrink-0 truncate" data-testid="agent-owner" title="Who owns this conversation — chat id · workspace id · last published run (a reply or tool only ever lands in the chat + workspace it was asked in)">
+                      chat {world.sessionId.slice(0, 6)} · ws {world.workspaceId.slice(0, 6)}{snapshot ? ` · run ${snapshot.runId.slice(0, 6)}` : ''}
+                    </span>
+                  </div>
+                </div>
+              </aside>
+        )}
       </div>
 
       <footer className={`eagle-dock mx-auto mb-4 mt-3 flex w-[min(56rem,calc(100%-2rem))] items-center gap-3 px-4 py-2.5 ${area === 'home' ? 'hidden' : ''}`}>
         <button
           onClick={() => (listening ? stopVoice() : startVoice())}
           title={listening ? 'Stop listening' : 'Talk — speak your objective'}
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${listening ? 'animate-pulse bg-red-500/15 text-red-500' : 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)]/20'}`}>
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${listening ? 'animate-pulse bg-danger/15 text-danger' : 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)]/20'}`}>
           <IconMic size={16} />
         </button>
         <input
