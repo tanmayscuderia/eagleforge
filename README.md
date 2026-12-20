@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | Automated tests | **206 unit · 85 browser** (fail: 0) |
-| Tested commit | 2dede45 · deployed 2dede45 ✅ |
+| Tested commit | 67bed06 · deployed 67bed06 ✅ |
 | Gates executed | local (equivalent CI commands) |
 | Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **verified** → submission **ready-with-limitations** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
@@ -15,7 +15,7 @@
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no provider access) — not verified |
-| Generated | 2026-12-20T16:49:59.770Z |
+| Generated | 2026-12-20T16:52:55.226Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
