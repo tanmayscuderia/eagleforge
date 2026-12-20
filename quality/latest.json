@@ -1,29 +1,29 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "0a699ed28fb21c066d85f7ae02a377feb5dd4fd9",
+  "testedCommit": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
   "deploymentCommit": "0a699ed28fb21c066d85f7ae02a377feb5dd4fd9",
-  "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-20T21:34:21.558Z",
+  "deploymentMatchesTested": false,
+  "generatedAt": "2026-12-20T21:40:35.062Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
     "modelEnabledExecution": "partial",
-    "deploymentIdentity": "verified",
+    "deploymentIdentity": "mismatch",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "ready-with-limitations",
+    "submissionReadiness": "not-ready",
     "notes": [
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "0a699ed28fb21c066d85f7ae02a377feb5dd4fd9",
+    "tested": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
     "deployed": "0a699ed28fb21c066d85f7ae02a377feb5dd4fd9",
-    "match": true,
+    "match": false,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "644a9f92213e0b67"
+    "evidenceKey": "d1d60d24542b9908"
   },
   "suites": {
     "unit": {
@@ -31,9 +31,9 @@
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "644a9f92213e0b67",
-        "sha": "010292b3569a096af40d365a807b6216dbd04a21",
-        "stampedAt": "2026-12-20T21:27:21.427Z",
+        "key": "d1d60d24542b9908",
+        "sha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
+        "stampedAt": "2026-12-20T21:37:01.258Z",
         "source": "local",
         "matchesTree": true
       }
@@ -48,9 +48,9 @@
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "644a9f92213e0b67",
-        "sha": "010292b3569a096af40d365a807b6216dbd04a21",
-        "stampedAt": "2026-12-20T21:30:15.504Z",
+        "key": "d1d60d24542b9908",
+        "sha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
+        "stampedAt": "2026-12-20T21:39:22.749Z",
         "source": "local",
         "matchesTree": true
       }
@@ -61,8 +61,8 @@
       "skipped": 0
     },
     "modelEvaluations": {
-      "passed": 1,
-      "failed": 5,
+      "passed": 2,
+      "failed": 4,
       "skipped": 0
     }
   },
