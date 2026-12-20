@@ -1,40 +1,40 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196",
-  "deploymentCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196",
-  "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-20T12:12:45.294Z",
+  "testedCommit": "92010a401341841a5ebf6c87f310b4e30315defb",
+  "deploymentCommit": "23553db5e6750663cf8c6a5c75a7d116de99b226",
+  "deploymentMatchesTested": false,
+  "generatedAt": "2026-12-20T16:45:18.054Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
     "modelEnabledExecution": "blocked",
-    "deploymentIdentity": "verified",
+    "deploymentIdentity": "mismatch",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "ready-with-limitations",
+    "submissionReadiness": "not-ready",
     "notes": [
       "Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.",
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196",
-    "deployed": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196",
-    "match": true,
+    "tested": "92010a401341841a5ebf6c87f310b4e30315defb",
+    "deployed": "23553db5e6750663cf8c6a5c75a7d116de99b226",
+    "match": false,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "fb4eca9f88f7ba37"
+    "evidenceKey": "5aa6df1e69e8e5ac"
   },
   "suites": {
     "unit": {
-      "passed": 190,
+      "passed": 206,
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "fb4eca9f88f7ba37",
-        "sha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
-        "stampedAt": "2026-12-20T12:08:38.864Z",
+        "key": "5aa6df1e69e8e5ac",
+        "sha": "92010a401341841a5ebf6c87f310b4e30315defb",
+        "stampedAt": "2026-12-20T16:45:17.726Z",
         "source": "local",
         "matchesTree": true
       }
@@ -45,13 +45,13 @@
       "skipped": 0
     },
     "browser": {
-      "passed": 78,
+      "passed": 85,
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "fb4eca9f88f7ba37",
-        "sha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
-        "stampedAt": "2026-12-20T12:10:36.007Z",
+        "key": "5aa6df1e69e8e5ac",
+        "sha": "92010a401341841a5ebf6c87f310b4e30315defb",
+        "stampedAt": "2026-12-20T16:45:17.758Z",
         "source": "local",
         "matchesTree": true
       }
@@ -75,6 +75,8 @@
     "Multi-dataset JOINs not exposed in the planner",
     "Computer-use runtime not implemented",
     "Template gallery not built",
+    "Business recipes are guided launches, not 60 verified workflows",
+    "No browsable chat-history list",
     "Voice uses the browser Speech API",
     "Export JSON carries inputs + verification, not full outputs"
   ],

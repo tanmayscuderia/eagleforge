@@ -1,7 +1,8 @@
 {
   "status": "blocked",
   "harness": "grounded (real validator + executor)",
-  "reason": "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed.",
+  "access": "server",
+  "reason": "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed.",
   "records": [
     {
       "testId": "MODEL-EVAL-A",
@@ -9,17 +10,17 @@
       "title": "bare model composition",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+      "commitSha": "23553db5e6750663cf8c6a5c75a7d116de99b226",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
       "usage": null,
       "servedModel": null,
       "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
+        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T12:08:35.385Z",
-      "completedAt": "2026-12-20T12:08:35.385Z"
+      "startedAt": "2026-12-20T16:20:46.812Z",
+      "completedAt": "2026-12-20T16:20:46.812Z"
     },
     {
       "testId": "MODEL-EVAL-B",
@@ -27,17 +28,17 @@
       "title": "composition contract",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+      "commitSha": "23553db5e6750663cf8c6a5c75a7d116de99b226",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
       "usage": null,
       "servedModel": null,
       "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
+        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T12:08:35.385Z",
-      "completedAt": "2026-12-20T12:08:35.385Z"
+      "startedAt": "2026-12-20T16:20:46.812Z",
+      "completedAt": "2026-12-20T16:20:46.812Z"
     },
     {
       "testId": "MODEL-EVAL-C",
@@ -45,17 +46,17 @@
       "title": "context retrieval",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+      "commitSha": "23553db5e6750663cf8c6a5c75a7d116de99b226",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
       "usage": null,
       "servedModel": null,
       "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
+        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T12:08:35.385Z",
-      "completedAt": "2026-12-20T12:08:35.385Z"
+      "startedAt": "2026-12-20T16:20:46.812Z",
+      "completedAt": "2026-12-20T16:20:46.812Z"
     },
     {
       "testId": "MODEL-EVAL-D",
@@ -63,17 +64,17 @@
       "title": "registry + DAG rules",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+      "commitSha": "23553db5e6750663cf8c6a5c75a7d116de99b226",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
       "usage": null,
       "servedModel": null,
       "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
+        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T12:08:35.385Z",
-      "completedAt": "2026-12-20T12:08:35.385Z"
+      "startedAt": "2026-12-20T16:20:46.812Z",
+      "completedAt": "2026-12-20T16:20:46.812Z"
     },
     {
       "testId": "MODEL-EVAL-E",
@@ -81,17 +82,17 @@
       "title": "verified + real repair",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+      "commitSha": "23553db5e6750663cf8c6a5c75a7d116de99b226",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
       "usage": null,
       "servedModel": null,
       "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
+        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T12:08:35.385Z",
-      "completedAt": "2026-12-20T12:08:35.385Z"
+      "startedAt": "2026-12-20T16:20:46.812Z",
+      "completedAt": "2026-12-20T16:20:46.812Z"
     },
     {
       "testId": "MODEL-EVAL-F",
@@ -99,17 +100,17 @@
       "title": "two-phase routing",
       "priority": "P1",
       "status": "blocked",
-      "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+      "commitSha": "23553db5e6750663cf8c6a5c75a7d116de99b226",
       "environment": "live-deployment",
       "model": "deepseek-v4p1-flash-1214",
       "latencyMs": 0,
       "usage": null,
       "servedModel": null,
       "errors": [
-        "BLOCKED: deployment proxy not serving models (HTTP 503) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed."
+        "BLOCKED: deployment proxy not serving models (HTTP 503) — no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun. Recorded as blocked, never as passed."
       ],
-      "startedAt": "2026-12-20T12:08:35.385Z",
-      "completedAt": "2026-12-20T12:08:35.385Z"
+      "startedAt": "2026-12-20T16:20:46.812Z",
+      "completedAt": "2026-12-20T16:20:46.812Z"
     }
   ]
 }

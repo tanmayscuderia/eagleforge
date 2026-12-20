@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** 5a898115bbb6fc66cec7da8e1b0fe9bc11df8196
-- **Deployed commit:** 5a898115bbb6fc66cec7da8e1b0fe9bc11df8196
-- **Generated:** 2026-12-20T12:12:45.294Z
+- **Tested commit:** 92010a401341841a5ebf6c87f310b4e30315defb
+- **Deployed commit:** 23553db5e6750663cf8c6a5c75a7d116de99b226 ⚠️ MISMATCH
+- **Generated:** 2026-12-20T16:45:18.054Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -12,9 +12,9 @@
 |---|---|
 | Deterministic execution | verified |
 | Model-enabled execution | blocked |
-| Deployment identity | verified |
+| Deployment identity | mismatch |
 | Evidence matches tested tree | yes |
-| Submission readiness | **ready-with-limitations** |
+| Submission readiness | **not-ready** |
 
 - ℹ Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.
 - ℹ Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).
@@ -23,9 +23,9 @@
 
 | Suite | Passed | Failed | Skipped/Blocked |
 |---|---|---|---|
-| unit | 190 | 0 | 0 |
+| unit | 206 | 0 | 0 |
 | integration | 0 | 0 | 0 |
-| browser | 78 | 0 | 6 |
+| browser | 85 | 0 | 6 |
 | smoke | 9 | 0 | 0 |
 | modelEvaluations | 0 | 0 | 6 |
 
@@ -37,5 +37,7 @@
 - Multi-dataset JOINs not exposed in the planner — Datasets coexist as data_<hash> tables (isolation verified) but the deterministic planner composes one dataset at a time.
 - Computer-use runtime not implemented — EagleForge has no computer-use capability yet — coverage matrix records it as not-implemented.
 - Template gallery not built — Planned per ROADMAP; starter tiles on Home cover the interim.
+- Business recipes are guided launches, not 60 verified workflows — 60 declarative recipes (12 families) open a native studio with the objective set and the steps guided: 7 base, 51 conditional on inputs/tools, 2 preview-only. The gallery derives readiness from the real inputs + the registry and never overstates what runs.
+- No browsable chat-history list — Each saved session carries its own chat; + New chat starts a fresh one in the same workspace. A list of past chats per workspace is not built — a past chat returns through its session restore.
 - Voice uses the browser Speech API — Chrome/Edge only; intent parsing is deterministic keyword/number based, Hinglish phrasings supported.
 - Export JSON carries inputs + verification, not full outputs — The verified scenario export is v1; full output export tracked on the roadmap.
