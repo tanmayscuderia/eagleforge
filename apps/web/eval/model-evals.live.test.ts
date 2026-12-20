@@ -37,6 +37,7 @@ const LIVE = !!process.env.EVAL_LIVE;
 const API = process.env.EVAL_API_URL ?? 'https://srv1300765.hstgr.cloud/eagleforge/api';
 const MODEL = process.env.EVAL_MODEL ?? 'glm-5p3-flash'; // the GLM-first orchestration lane
 const FAST_MODEL = process.env.EVAL_FAST_MODEL ?? 'glm-5p3-flash'; // the fast lane — real two-phase routing for config F
+const REPAIR_MODEL = process.env.EVAL_REPAIR_MODEL ?? 'glm-5p3'; // the verification lane repairs — exactly like the product's bounded repair
 const BYOK = (process.env.EVAL_FIREWORKS_KEY ?? '').trim(); // optional BYOK bearer (scripts/quality/eval-models.mjs) — never printed, never stored
 const RAW = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'quality', 'raw');
 
@@ -88,7 +89,7 @@ describe.skipIf(!LIVE)('MODEL-EVAL — grounded compositions through the real ke
     const profile = `Dataset (pricing.csv, ${rows.length} rows): columns list_price_inr, unit_cost_inr, monthly_units, category. Derived totals: totalListRevenue=${derived.totalListRevenue}, totalCost=${derived.totalCost}, rows=the dataset. Plan inputs you may bind: discount (number), marginTarget (number), totalListRevenue (number), totalCost (number), rows (array).`;
     const inventoryLine = inventory.map((id) => `${id} [inputs: ${Object.keys((registry.get(id)!.inputSchema['properties'] ?? {}) as Record<string, unknown>).join(', ')}]`).join('; ');
     const LAYER = {
-      B: ' Emit ONLY JSON: {"intent":{"goal":string},"plan":{"planId","workspaceId","revision","inputs","nodes"},"workspace":{"schema":"eagle.workspace.v1","revision","title","layout":{"type":"grid","columns":12},"components"}}. plan.nodes: [{id, capabilityId, input:{field:{source:"input"|"node"|"literal", ref?, value?}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. Node binding refs look like "node.<nodeId>.output.<field>". workspace.components: [{id, type, span(1-12), props, bindings}] — component types: stattile, metric, slider, rulecheck, barchart, table, export.',
+      B: ' Emit ONLY JSON: {"intent":{"goal":string},"plan":{"planId","workspaceId","revision","inputs","nodes"},"workspace":{"schema":"eagle.workspace.v1","revision","title","layout":{"type":"grid","columns":12},"components"}}. plan.nodes: [{id, capabilityId, input:{field:{source:"input"|"node"|"literal", ref?, value?}}, dependencies, validators, timeoutMs, retryLimit, cachePolicy, approvalRequired}]. Node binding refs look like "node.<nodeId>.output.<field>". workspace.components: [{id, type, span(1-12), props, bindings}] — component types: stattile, metric, slider, rulecheck, barchart, table, export. plan.inputs: declare EVERY value a node binds with source "input" as {"<name>": {"type":"number"|"array","value":<default>}}; a binding whose ref is not a declared plan input is rejected.',
       C: ` Capability inventory (use exact ids — the vocabulary is CLOSED): ${inventoryLine}. eagle.data.compute.v1 ops: mul|add|sub|div|pct|discMul (discMul = a × (1 − b/100), pct = a / b × 100). Template match: ${template.template.id} — ${template.template.compositionHint}`,
       D: ` DAG rules: every node binding that reads another node must list that node in dependencies; no cycles; at most ${COMPOSITION_NODE_CAP} nodes; only the inventory ids are plannable (anything else belongs in plan.deferred with a reason); every component binding must reference a plan node output or a plan input; exactly one hero.`,
       E: ' If your composition fails validation you get ONE repair round with the exact errors — return the FULL corrected JSON.',
@@ -135,7 +136,8 @@ describe.skipIf(!LIVE)('MODEL-EVAL — grounded compositions through the real ke
         bindings = v.ok;
         if (!v.ok && id >= 'E' && comp) {
           repairs = 1;
-          const repaired = await call([{ role: 'system', content: sys }, { role: 'user', content: `${OBJECTIVE}\n\n${profile}\n\nREPAIR — your previous attempt failed validation with these exact errors:\n- ${v.errors.slice(0, 4).join('\n- ')}\nReturn the FULL corrected JSON.` }]);
+          // the repair round escalates to the router's verification lane (REPAIR_MODEL) — the product's bounded repair does the same
+          const repaired = await call([{ role: 'system', content: sys }, { role: 'user', content: `${OBJECTIVE}\n\n${profile}\n\nREPAIR — your previous attempt failed validation with these exact errors:\n- ${v.errors.slice(0, 4).join('\n- ')}\nReturn the FULL corrected JSON.` }], REPAIR_MODEL || undefined);
           if (repaired.data?.plan && repaired.data?.workspace) {
             comp = repaired.data;
             v = validateComposition(comp, registry, { unavailableCapabilities: unplannable });
@@ -181,6 +183,7 @@ describe.skipIf(!LIVE)('MODEL-EVAL — grounded compositions through the real ke
         limitations: [
           'Single objective (pricing) — a corpus, not a benchmark',
           id === 'F' && !FAST_MODEL ? 'F used the SAME model for both phases (set EVAL_FAST_MODEL for true model routing)' : '',
+          repairs && REPAIR_MODEL && REPAIR_MODEL !== MODEL ? `the repair round escalated to ${REPAIR_MODEL} (the router's verification lane)` : '',
           'Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check',
         ].filter(Boolean),
         startedAt: new Date(t0).toISOString(), completedAt: new Date().toISOString(),
