@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+  "testedCommit": "010292b3569a096af40d365a807b6216dbd04a21",
   "deploymentCommit": "3b2e6758d35ac25acb9fa27215a3b7b934df2ed0",
   "deploymentMatchesTested": false,
-  "generatedAt": "2026-12-20T21:09:49.612Z",
+  "generatedAt": "2026-12-20T21:31:40.563Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
@@ -18,12 +18,12 @@
     ]
   },
   "commit": {
-    "tested": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+    "tested": "010292b3569a096af40d365a807b6216dbd04a21",
     "deployed": "3b2e6758d35ac25acb9fa27215a3b7b934df2ed0",
     "match": false,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "80c40fd68dece821"
+    "evidenceKey": "644a9f92213e0b67"
   },
   "suites": {
     "unit": {
@@ -31,9 +31,9 @@
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "80c40fd68dece821",
-        "sha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
-        "stampedAt": "2026-12-20T21:03:17.335Z",
+        "key": "644a9f92213e0b67",
+        "sha": "010292b3569a096af40d365a807b6216dbd04a21",
+        "stampedAt": "2026-12-20T21:27:21.427Z",
         "source": "local",
         "matchesTree": true
       }
@@ -48,9 +48,9 @@
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "80c40fd68dece821",
-        "sha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
-        "stampedAt": "2026-12-20T21:07:19.300Z",
+        "key": "644a9f92213e0b67",
+        "sha": "010292b3569a096af40d365a807b6216dbd04a21",
+        "stampedAt": "2026-12-20T21:30:15.504Z",
         "source": "local",
         "matchesTree": true
       }
@@ -77,7 +77,7 @@
     "No browsable chat-history list",
     "Voice uses the browser Speech API",
     "Export JSON carries inputs + verification, not full outputs",
-    "Model eval: 3 of 6 grounded harness layers pass — the product path passes"
+    "Model eval: 2–4 of 6 grounded harness layers pass per run — the product path (F) passes with glm-5p3-flash"
   ],
   "reports": {
     "summary": "quality/latest/SUMMARY.md",
