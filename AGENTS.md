@@ -28,13 +28,16 @@ are dead config there). Every scripted dep in this repo has an explicit
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 170 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 189 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
-pnpm test:e2e                              # 81 browser tests (75 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
+pnpm test:e2e                              # 84 browser tests (78 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
+pnpm eval:models                           # GROUNDED model eval (real router → validator → executor); BLOCKED honestly without provider access
+pnpm quality:stamp <raw…>                  # bind raw evidence to the tree key (ledger refuses stale attribution)
 pnpm quality:live-audit                     # standing audit vs the live deploy
-pnpm deploy:live                            # build → ship → SHA gate → live audit
+pnpm deploy:live                            # build → ship (prev release preserved) → SHA gate → live audit → auto-rollback on failure
+pnpm deploy:rollback                        # manual restore of the preserved release
 pnpm quality:verify-deployment             # live version.json vs tested commit
-pnpm quality:report                        # assemble quality/ from raw records
+pnpm quality:report                        # assemble quality/ (qualifications: deterministic · model-enabled · deployment · readiness)
 ```
 
 CI (`.github/workflows/ci.yml`) runs typecheck → unit → build → **browser E2E
@@ -99,6 +102,33 @@ LIVE deployment and commits the ledger with `[skip ci]`.
    `pnpm quality:verify-deployment` (tested vs deployed SHA must match).
 7. **Archive safety**: ZIP/GZ are unpacked and re-routed with hard caps
    (≤50 MB, ≤200 entries, depth ≤2). Nothing inside an archive auto-executes.
+8. **Candidate Stage B** (audit P0-01): the model's composition is a CANDIDATE —
+   executed against run-local staging, business-checked against its own spec,
+   and committed as ONE atomic store update (`commitCandidateWorkspace`) only if
+   the workspace is still exactly as it was (inputVersion · build epoch · run
+   identity · no user edit). Keyless → Stage B is skipped (zero-token `/models`
+   probe decides). Attribution is recorded only for a committed composition.
+9. **Stale-run guards**: every workspace replacement (build, media, document,
+   combined, restore) advances the build epoch, clears the user-edit latch and
+   revokes code permits; late media/model callbacks compare against it. Run
+   order is tracked in the store — an older announced run can never publish
+   over a newer one. Studio builders use run-local staging maps, never a shared
+   one, and a superseded run writes neither receipt nor status.
+10. **Enforced, not prompted**: `validateComposition` enforces availability
+   (needs-key/gateway/ui-only derived from the registry + keys; model-authored
+   code is never plannable), the node cap after every repair, declared
+   dependencies, required inputs and binding integrity. Every workspace
+   mutation is validated as a candidate BEFORE it installs; `dispatch_action`
+   returns the real outcome.
+11. **Templates are declarative** (`apps/web/src/templates/registry.ts`): a
+   template is a manifest over an EXISTING builder — no execution logic. The
+   resolver ranks by intent + ingested kinds + shape. Layout is semantic
+   (`COMPONENT_PLACEMENT`): width floors by component TYPE, never by array
+   position; stage surfaces never dock into narrow side columns.
+12. **Evidence provenance**: raw runner output is stamped with the tree key
+   (`pnpm quality:stamp`); the ledger carries separate qualifications
+   (deterministic · model-enabled · deployment identity · readiness) and names
+   its evidence source (hosted CI vs local equivalent commands).
 
 ## Adding things
 

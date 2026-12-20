@@ -10,6 +10,15 @@ import { fileURLToPath } from 'node:url';
 
 const FIX = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 
+/**
+ * Model access for mocked-model tests (audit P0-03): a keyless build now SKIPS
+ * stage B honestly instead of firing a doomed request. These tests model an
+ * "authorized server inference" deployment — the zero-token /models probe
+ * answers "serving" — so stage B runs legitimately against the chat mock.
+ */
+const enableServerModel = (page: Page) =>
+  page.route('**/fw/v1/models*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'accounts/fireworks/models/glm-mock' }] }) }));
+
 /** Build the deterministic pricing studio (stage A — no model needed). */
 async function buildPricing(page: Page): Promise<void> {
   await page.goto('./');
@@ -68,6 +77,7 @@ test('UI-04: slider action emits ui.action.invoked through the one dispatcher', 
 });
 
 test('DAG-03: late model recompose is superseded by a user edit (epoch guard)', async ({ page }) => {
+  await enableServerModel(page);
   // Registry-true stand-in composition, delivered LATE on purpose: the reason
   // lane (fast model) answers promptly, the compose lane (orchestrator) waits
   // 4s — long enough for the user to touch the workspace first.
@@ -283,6 +293,7 @@ test('DATA-02: artifact v2 — committed outputs ride in the export', async ({ p
 });
 
 test('LLM-01: bounded repair — persistently invalid plans fall back honestly', async ({ page }) => {
+  await enableServerModel(page);
   await page.route('**/chat/completions*', async (route) => {
     const body = route.request().postData() ?? '';
     const content = body.includes('Reason about this composition request')
@@ -297,6 +308,7 @@ test('LLM-01: bounded repair — persistently invalid plans fall back honestly',
 });
 
 test('LLM-02: served-model telemetry — proposal event + honest recompose swap', async ({ page }) => {
+  await enableServerModel(page);
   await page.route('**/chat/completions*', async (route) => {
     const body = route.request().postData() ?? '';
     const content = body.includes('Reason about this composition request')
@@ -338,6 +350,7 @@ test('LLM-02: served-model telemetry — proposal event + honest recompose swap'
 });
 
 test('SEC-01: failed model compose never presents as model success', async ({ page }) => {
+  await enableServerModel(page);
   await page.route('**/chat/completions*', (route) =>
     route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"message":"upstream down"}}' }));
   await buildPricing(page);
@@ -855,6 +868,68 @@ test('UI-08: workstation goes full-bleed with auto-regions + applied objective',
   await expect(page.locator('div[data-region="bottom"]').getByText(/Read/).first()).toBeVisible();
   // long text truncates with a tooltip instead of wrapping per character
   await expect(page.locator('.eagle-panel table td span[title]').first()).toBeVisible();
+});
+
+// ─── Audit P0-01 / P0-02 / Phase 4 — candidate lifecycle, race journeys, templates ───
+
+test('DAG-04: keyless build SKIPS stage B — no outbound model request, no red job, deterministic studio stands', async ({ page }) => {
+  let modelRequests = 0;
+  await page.route('**/chat/completions*', (route) => { modelRequests += 1; return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"message":"should never be called"}}' }); });
+  await page.route('**/fw/v1/models*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })); // deployment serves nothing
+  await buildPricing(page);
+  await expect(page.getByText(/stage B skipped — no model access/).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  expect(modelRequests, 'a keyless build must not fire a doomed compose request').toBe(0);
+  await expect(page.getByText('recomposed ✓')).toHaveCount(0);
+  await expect(page.getByText('model.plan.proposed')).toHaveCount(0);
+  await expect(page.getByText('rev 1', { exact: true })).toBeVisible(); // stage A is the product
+});
+
+test('DAG-05: a media drop during a pending recompose wins — the late plan never replaces the audio studio (audit race journey)', async ({ page }) => {
+  await enableServerModel(page);
+  const composition = {
+    plan: {
+      planId: 'late-plan', workspaceId: 'pricing-studio', revision: 99,
+      inputs: { discount: { type: 'number', value: 12 }, totalListRevenue: { type: 'number', value: 0 }, totalCost: { type: 'number', value: 0 } },
+      nodes: [{ id: 'discountedRevenue', capabilityId: 'eagle.data.compute.v1', dependencies: [], validators: [], input: { a: { source: 'input', ref: 'totalListRevenue' }, b: { source: 'input', ref: 'discount' }, op: { source: 'literal', value: 'discMul' } }, timeoutMs: 2000, retryLimit: 1, cachePolicy: 'content-addressed', approvalRequired: false }],
+      createdAt: new Date().toISOString(),
+    },
+    workspace: { schema: 'eagle.workspace.v1', revision: 99, title: 'Late Pricing Recompose', layout: { type: 'grid', columns: 12 }, components: [{ id: 'm1', type: 'stattile', span: 7, props: { label: 'Discounted revenue' }, bindings: { value: { source: 'node', ref: 'node.discountedRevenue.output.value' } } }] },
+  };
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    const isReason = body.includes('Reason about this composition request');
+    await new Promise((r) => setTimeout(r, isReason ? 0 : 5000)); // compose lands AFTER the user moved on
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: JSON.stringify(isReason ? { intent: 'x', dataFit: 'y', tools: [], sketch: 'z' } : composition) } }] }) });
+  });
+  const composeDone = page.waitForResponse((r) => r.url().includes('chat/completions') && (r.request().postData() ?? '').includes('deepseek'));
+  await buildPricing(page);
+  // the user goes Home and drops an audio file BEFORE the model's plan arrives
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  const wav = fs.readFileSync(FIX('generated/tone-5s.wav'));
+  await page.locator('#file-input').setInputFiles([{ name: 'tone-5s.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) }]);
+  await expect(page.getByText('Audio Studio').first()).toBeVisible({ timeout: 45_000 });
+  await composeDone;
+  await page.waitForTimeout(1500); // let the supersede guard run
+  // the audio studio is intact — the late pricing plan never replaced it
+  await expect(page.getByText('Audio Studio').first()).toBeVisible();
+  await expect(page.getByText('Late Pricing Recompose')).toHaveCount(0);
+  await expect(page.getByText('recomposed ✓')).toHaveCount(0);
+  await expect(page.getByText(/superseded/i).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test('TPL-01: Home template launchers build Decision Studio and Data Intelligence through the SAME kernel', async ({ page }) => {
+  await page.route('**/fw/v1/models*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  await page.goto('./');
+  await expect(page.getByTestId('template-launchers')).toBeVisible();
+  await page.getByTestId('template-data-intelligence').click();
+  await expect(page.getByText('Analytics Studio').first()).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('EXECUTED').first()).toBeVisible({ timeout: 30_000 }); // committed through the kernel, not a mock
+  await expect(page.getByText('Grouped by').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByTestId('template-decision-studio').click();
+  await expect(page.getByText('Enterprise Pricing Studio').first()).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('VERIFIED').first()).toBeVisible({ timeout: 30_000 });
 });
 
 

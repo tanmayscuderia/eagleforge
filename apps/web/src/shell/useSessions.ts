@@ -9,9 +9,11 @@ import { saveSession, listSessions, getSession, deleteSession, type StoredSessio
 import { speak } from '../lib/tts';
 import type { ExecutionReceipt, ExecutionSnapshot, WorkspaceSpec } from '@eagle/contracts';
 
-export function useSessions({ lastNodeOutputs, addLog }: {
+export function useSessions({ lastNodeOutputs, addLog, onWorkspaceReplaced }: {
   lastNodeOutputs: RefObject<Map<string, unknown>>;
   addLog: (l: string) => void;
+  /** A restore IS a workspace replacement (audit P0-02) — pending recomposes and late media ops are dropped. */
+  onWorkspaceReplaced?: () => number;
 }) {
   const { setPlan, setWorkspaceSpec, setInputs, setWorld, setArea, setReceipt, commitSnapshot } = useEagle();
   const [sessions, setSessions] = useState<StoredSession[]>([]);
@@ -47,14 +49,19 @@ export function useSessions({ lastNodeOutputs, addLog }: {
   const restoreSession = useCallback(async (id: string) => {
     const s = await getSession(id);
     if (!s) return;
+    onWorkspaceReplaced?.();
     if (s.plan) setPlan(s.plan);
     setWorkspaceSpec(s.workspaceSpec);
     setInputs(s.inputs);
     setWorld(s.world);
     setArea('canvas');
     if (s.snapshot) {
-      // audit P0: restore the committed snapshot atomically — no model, no recompute
-      const published = commitSnapshot(s.snapshot, { inputVersion: s.snapshot.inputVersion, revision: s.snapshot.revision, runId: s.snapshot.runId });
+      // audit P0: restore the committed snapshot atomically — no model, no recompute.
+      // The stored snapshot is REBASED onto the restore's own input version: the
+      // user asked for exactly this state, so it is authoritative the moment it
+      // lands (previously the stale inputVersion made most restores unpublishable).
+      const rebased: ExecutionSnapshot = { ...s.snapshot, inputVersion: useEagle.getState().inputVersion };
+      const published = commitSnapshot(rebased);
       lastNodeOutputs.current = new Map(s.snapshot.outputs ? Object.entries(s.snapshot.outputs) : []);
       setReceipt(s.receipt);
       addLog(`session restored — ${s.title} (${s.snapshot.status}${s.businessVerified ? ', verified' : ''})`);
@@ -64,7 +71,7 @@ export function useSessions({ lastNodeOutputs, addLog }: {
       setReceipt(s.receipt);
       addLog(`⚠ ${s.title} has no stored snapshot — change an input to recompute`);
     }
-  }, [addLog, setArea, setPlan, setReceipt, setInputs, setWorkspaceSpec, setWorld, commitSnapshot, lastNodeOutputs]);
+  }, [addLog, setArea, setPlan, setReceipt, setInputs, setWorkspaceSpec, setWorld, commitSnapshot, lastNodeOutputs, onWorkspaceReplaced]);
 
   // runs-per-day heatmap for the Home card (deterministic, from saved sessions)
   const heatmap = (() => {

@@ -21,7 +21,7 @@
 7. Repeat with a different dataset → a different app, same runtime.
 8. Drop a ZIP of mixed files → every inner format routes to its own studio.
 9. Drop a scanned PDF → local OCR (labeled `[ocr]`) makes it searchable via SQL.
-10. Open the Model Access hub (the `✦ AI ·` pill): add a Z.ai Coding Plan or Fireworks key — it stays in this browser — pin a model from the live catalog, rebuild, and the pill + receipt name the model that composed it.
+10. Open the Model Access hub (the `✦ AI ·` pill): add a Z.ai Coding Plan or Fireworks key — it is held in this browser and sent only to the hardened proxy for the calls you start — pin a model from the live catalog, rebuild, and the pill + receipt name the model that composed it.
 11. Open Vault → Quality Lab — the quality ledger: unit/browser/smoke evidence, coverage matrix, tested-vs-deployed SHA badge. Measured, never claimed; the same audit runs nightly against this deployment.
 
 ## Honesty ledger (also SECURITY.md)

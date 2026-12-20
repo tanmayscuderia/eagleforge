@@ -14,8 +14,10 @@ pnpm install
 pnpm --filter @eagle/api dev                      # :8787 (deterministic w/o key)
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev                      # :5173 (proxies /eagleforge/api)
-pnpm --filter @eagle/web test                     # 170 unit tests
-pnpm test:e2e                                     # 81 browser tests (75 + 6 llm-tier) · nightly live audit via quality-report
+pnpm --filter @eagle/web test                     # 189 unit tests
+pnpm test:e2e                                     # 84 browser tests (78 + 6 llm-tier) · nightly live audit via quality-report
+pnpm quality:stamp quality/raw/unit-results.json quality/raw/browser-results.json   # bind evidence to the tree key
+pnpm eval:models                                    # grounded model eval (blocked honestly without provider access)
 ```
 
 ## CI
@@ -37,9 +39,12 @@ pnpm sync:kit -- --app    # + rebuild the EagleKit static export into
                           #   apps/web/public/jellykit/app/ (gitignored; same
                           #   origin — required for kit embed runs, else they
                           #   fail honestly with E_KIT_ABSENT)
-pnpm deploy:live          # build → rsync web+api → restart container →
+pnpm deploy:live          # build → preserve the live release as *.prev →
+                          #   rsync web+api → restart container →
                           #   gate 1: version.json SHA === HEAD
-                          #   gate 2: live smoke audit (exit non-zero on failure)
+                          #   gate 2: live smoke audit
+                          #   A failed gate ROLLS BACK to *.prev automatically.
+pnpm deploy:rollback      # manual: restore the preserved *.prev release
 pnpm quality:live-audit   # the audit alone, any time
 ```
 
@@ -86,6 +91,14 @@ labs, slider latency) — drift gets caught within a day, not by accident.
 
 File parsing (tabular, documents, archives, OCR), SQL, compute and image
 processing are fully browser-local — bytes never leave the device. Model
-inference sends bounded text context to Fireworks. Lens voice recognition may
-use a browser-vendor service depending on browser. Mortar/gateway capabilities
-remain env-gated and labeled remote. The UI labels each surface accurately.
+inference sends **bounded** context to the connected provider: schema and
+aggregate statistics (never sample values — k-anonymity ≥5 rows), and for
+document understanding / vision a bounded excerpt or a downscaled image. BYOK
+keys travel to the hardened proxy for the calls you start and are never
+persisted server-side. Lens voice recognition may use a browser-vendor service
+depending on browser. Mortar/gateway capabilities remain env-gated and labeled
+remote. The UI labels each surface accurately.
+
+Stage B (model recomposition) runs only with model access (a BYOK key or the
+deployment's server-held key, decided by a zero-token `/models` probe); a
+keyless build skips it honestly instead of firing a doomed request.

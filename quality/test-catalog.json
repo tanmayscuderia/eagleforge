@@ -226,6 +226,35 @@
       }
     },
     {
+      "id": "DAG-04",
+      "title": "DAG-04: keyless build SKIPS stage B — no outbound model request, no red job, deterministic studio stands",
+      "priority": "P0",
+      "expected": {
+        "modelRequests": 0,
+        "stageBSkipped": true,
+        "stageAStands": true
+      }
+    },
+    {
+      "id": "DAG-05",
+      "title": "DAG-05: a media drop during a pending recompose wins — the late plan never replaces the audio studio (audit race journey)",
+      "priority": "P0",
+      "expected": {
+        "newerWorkspaceIntact": true,
+        "latePlanDropped": true,
+        "superseded": true
+      }
+    },
+    {
+      "id": "TPL-01",
+      "title": "TPL-01: Home template launchers build Decision Studio and Data Intelligence through the SAME kernel",
+      "priority": "P1",
+      "expected": {
+        "dataIntelligenceExecuted": true,
+        "decisionStudioVerified": true
+      }
+    },
+    {
       "id": "UI-05",
       "title": "UI-05: cross-component selection — table rows and chart bars publish one selection",
       "priority": "P1",

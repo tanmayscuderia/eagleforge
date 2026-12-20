@@ -47,6 +47,9 @@ export default defineConfig({
     proxy: { '/eagleforge/api': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/eagleforge\/api/, '') } },
   },
   test: {
+    // unit suite = src/** only. eval/** is the LIVE model-eval harness (real
+    // router + validator + executor) and runs only via `pnpm eval:models`.
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
   },
 });

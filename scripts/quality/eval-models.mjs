@@ -1,55 +1,65 @@
 /**
- * Fireworks model-eval harness (A–F configurations). Runs only when the
- * deployment proxy has a server-side key; otherwise records BLOCKED honestly.
- * Measures latency + token usage per config and validates composition JSON.
+ * Fireworks model-eval harness entry (audit Phase 7 — GROUNDED edition).
+ *
+ * 1. Probes the deployment proxy (zero tokens): no server-side key → records
+ *    BLOCKED honestly and exits 0 (blocked ≠ failed, and never "passed").
+ * 2. With access, spawns apps/web/eval/model-evals.live.test.ts — the REAL
+ *    product path (intelligence-router → validateComposition → repair →
+ *    PlanExecutor) against the configured model, with ground-truth numbers
+ *    (25.97% @12%, 20.55% @18%) and token/latency/served-model attribution.
+ *
+ * Nothing here checks "JSON has a plan key" — the old superficial pass
+ * condition is gone. Evidence lands in quality/raw/model-evals.json.
  */
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 
-const RAW = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'quality', 'raw');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const RAW = join(ROOT, 'quality', 'raw');
 mkdirSync(RAW, { recursive: true });
-const tested = (process.env.GITHUB_SHA || execSync('git rev-parse HEAD').toString().trim()).trim();
+const tested = (process.env.GITHUB_SHA || execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim()).trim();
 const API = process.env.EVAL_API_URL ?? 'https://srv1300765.hstgr.cloud/eagleforge/api';
 const MODEL = process.env.EVAL_MODEL ?? 'deepseek-v4p1-flash-1214';
+const TITLES = { A: 'bare model composition', B: 'composition contract', C: 'context retrieval', D: 'registry + DAG rules', E: 'verified + real repair', F: 'two-phase routing' };
 
-const TASK = 'Create a pricing workspace: discounted revenue, gross profit, gross margin, a discount slider and a rule check enforcing a 25% minimum margin. Use capability eagle.data.compute.v1.';
-const CONFIGS = {
-  A: { label: 'bare model', context: '' },
-  B: { label: 'structured schemas', context: 'Return ONLY JSON {"plan":{"nodes":[{"id","capabilityId","input"}]},"workspace":{"components":[{"id","type","span","props","bindings"}]}}. Component types: metric, slider, table, barchart, rulecheck.' },
-  C: { label: 'context retrieval', context: 'Dataset profile: 4 products (Alpha/Beta/Gamma/Delta) with units, price, unit_cost. Business policy: minimum gross margin 25%.' },
-  D: { label: 'registry+DAG', context: 'Capability eagle.data.compute.v1 inputs: {a,b,op} with op in mul|add|sub|div|pct|discMul. Compose a DAG: discountedRevenue → grossProfit → grossMargin.' },
-  E: { label: 'verified+repair', context: 'Every component binding must reference a plan node output or input. Invalid compositions are rejected — repair and resubmit once.' },
-  F: { label: 'adaptive routing', context: 'You may request a faster model for the JSON plan and a stronger one for validation. Record served model.' },
-};
-
-const records = [];
-for (const [id, cfg] of Object.entries(CONFIGS)) {
-  const t0 = Date.now();
-  let status = 'failed', usage = null, served = null, error = null;
-  try {
-    const res = await fetch(`${API}/fw/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, messages: [
-        { role: 'system', content: 'You emit ONLY valid JSON with plan and workspace keys. ' + cfg.context },
-        { role: 'user', content: TASK },
-      ] }),
-    });
-    if (!res.ok) throw new Error('BLOCKED: deployment proxy returned HTTP ' + res.status + ' — server-side Fireworks key missing or model unavailable');
-    const json = await res.json();
-    usage = json.usage ?? null;
-    served = json.model ?? MODEL;
-    const content = json.choices?.[0]?.message?.content ?? '';
-    const parsed = JSON.parse(content);
-    status = parsed?.plan?.nodes?.length ? 'passed' : 'failed';
-  } catch (e) {
-    error = String(e).slice(0, 200);
-    if (error.includes('BLOCKED')) status = 'blocked';
-  }
-  records.push({ testId: 'MODEL-EVAL-' + id, category: 'model-eval', title: cfg.label, priority: 'P1', status, commitSha: tested, environment: 'live-deployment', latencyMs: Date.now() - t0, usage, servedModel: served, errors: error ? [error] : [], startedAt: new Date(t0).toISOString(), completedAt: new Date().toISOString() });
-  console.log(id, cfg.label, '→', status);
+let probe;
+try {
+  const res = await fetch(`${API}/fw/v1/models`, { signal: AbortSignal.timeout(15_000) });
+  probe = res.ok ? 'available' : `HTTP ${res.status}`;
+} catch (e) {
+  probe = (e instanceof Error ? e.message : String(e)).slice(0, 120);
 }
-writeFileSync(join(RAW, 'model-evals.json'), JSON.stringify({ status: records.some((r) => r.status === 'blocked') && !records.some((r) => r.status === 'passed') ? 'blocked' : 'measured', reason: records[0]?.errors?.[0] ?? null, records }, null, 2));
-console.log('model evals written');
+
+if (probe !== 'available') {
+  const reason = `BLOCKED: deployment proxy not serving models (${probe}) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed.`;
+  const now = new Date().toISOString();
+  const records = Object.keys(TITLES).map((id) => ({ testId: 'MODEL-EVAL-' + id, category: 'model-eval', title: TITLES[id], priority: 'P1', status: 'blocked', commitSha: tested, environment: 'live-deployment', model, latencyMs: 0, usage: null, servedModel: null, errors: [reason], startedAt: now, completedAt: now }));
+  writeFileSync(join(RAW, 'model-evals.json'), JSON.stringify({ status: 'blocked', harness: 'grounded (real validator + executor)', reason, records }, null, 2));
+  console.log(reason);
+  process.exit(0);
+}
+
+console.log(`model evals: ${API} is serving — running the grounded harness with ${MODEL}…`);
+const run = spawnSync('pnpm', ['--filter', '@eagle/web', 'exec', 'vitest', 'run', '--config', 'vitest.eval.config.ts', 'eval/'], {
+  cwd: ROOT,
+  stdio: 'inherit',
+  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? '' },
+});
+const code = run.status ?? 1;
+if (code !== 0) {
+  // the harness itself failed (nothing validated, or an exception) — never paper over it
+  const file = join(RAW, 'model-evals.json');
+  try {
+    if (existsSync(file)) {
+      const prev = JSON.parse(readFileSync(file, 'utf8'));
+      if (prev.commitSha === tested && prev.status !== 'measured') {
+        writeFileSync(file, JSON.stringify({ ...prev, status: 'measured-failed' }, null, 2));
+      }
+    }
+  } catch { /* no partial output — leave whatever exists untouched */ }
+  console.error(`model evals: harness exited ${code} — see the vitest output above`);
+}
+process.exit(code);
+
