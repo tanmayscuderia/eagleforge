@@ -46,8 +46,8 @@
       "severity": "low"
     },
     {
-      "summary": "Model eval: 3 of 6 grounded harness layers pass — the product path passes",
-      "detail": "Grounded harness (real validateComposition + PlanExecutor; ground truth 25.97% @12 / 20.55% @18) through the deployment key with glm-5p3-flash (GLM-first lanes): C (+retrieval), E (+real repair) and F (two-phase routing — the product path) pass with exact ground truth in ~13 s; A (bare model) and B (contract only) yield no executable composition for either GLM model; D (+DAG rules) composes a valid plan whose DAG does not verify. glm-5p3 shows the same shape at 2–4x the latency.",
+      "summary": "Model eval: 2–4 of 6 grounded harness layers pass per run — the product path (F) passes with glm-5p3-flash",
+      "detail": "Grounded harness (real validateComposition + PlanExecutor; ground truth 25.97% @12 / 20.55% @18) through the deployment key. Across 7 glm-5p3-flash and 6 glm-5p3 runs the dominant failure was nodes binding to undeclared plan inputs — fixed by stating the rule in the compose contract; after the fix (2 runs each) flash composed the product path (F) 2/2 — valid on the first attempt, exact ground truth, ~14–16 s — while glm-5p3 produced valid plans 2/2 but executed to ground truth 0/2 (~34 s). A (bare model) and B (contract only) yield no executable composition for either model; D (+DAG rules) is streaky. Lanes: flash for fast + orchestration, glm-5p3 for repair / verification / vision.",
       "severity": "medium"
     }
   ]

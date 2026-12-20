@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** a47267adc4a59e3101c4c5dc767105dfafd23a9b
+- **Tested commit:** 010292b3569a096af40d365a807b6216dbd04a21
 - **Deployed commit:** 3b2e6758d35ac25acb9fa27215a3b7b934df2ed0 ⚠️ MISMATCH
-- **Generated:** 2026-12-20T21:09:49.612Z
+- **Generated:** 2026-12-20T21:31:40.563Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -39,4 +39,4 @@
 - No browsable chat-history list — Each saved session carries its own chat; + New chat starts a fresh one in the same workspace. A list of past chats per workspace is not built — a past chat returns through its session restore.
 - Voice uses the browser Speech API — Chrome/Edge only; intent parsing is deterministic keyword/number based, Hinglish phrasings supported.
 - Export JSON carries inputs + verification, not full outputs — The verified scenario export is v1; full output export tracked on the roadmap.
-- Model eval: 3 of 6 grounded harness layers pass — the product path passes — Grounded harness (real validateComposition + PlanExecutor; ground truth 25.97% @12 / 20.55% @18) through the deployment key with glm-5p3-flash (GLM-first lanes): C (+retrieval), E (+real repair) and F (two-phase routing — the product path) pass with exact ground truth in ~13 s; A (bare model) and B (contract only) yield no executable composition for either GLM model; D (+DAG rules) composes a valid plan whose DAG does not verify. glm-5p3 shows the same shape at 2–4x the latency.
+- Model eval: 2–4 of 6 grounded harness layers pass per run — the product path (F) passes with glm-5p3-flash — Grounded harness (real validateComposition + PlanExecutor; ground truth 25.97% @12 / 20.55% @18) through the deployment key. Across 7 glm-5p3-flash and 6 glm-5p3 runs the dominant failure was nodes binding to undeclared plan inputs — fixed by stating the rule in the compose contract; after the fix (2 runs each) flash composed the product path (F) 2/2 — valid on the first attempt, exact ground truth, ~14–16 s — while glm-5p3 produced valid plans 2/2 but executed to ground truth 0/2 (~34 s). A (bare model) and B (contract only) yield no executable composition for either model; D (+DAG rules) is streaky. Lanes: flash for fast + orchestration, glm-5p3 for repair / verification / vision.
