@@ -14,7 +14,7 @@ pnpm install
 pnpm --filter @eagle/api dev                      # :8787 (deterministic w/o key)
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev                      # :5173 (proxies /eagleforge/api)
-pnpm --filter @eagle/web test                     # 189 unit tests
+pnpm --filter @eagle/web test                     # 190 unit tests
 pnpm test:e2e                                     # 84 browser tests (78 + 6 llm-tier) · nightly live audit via quality-report
 pnpm quality:stamp quality/raw/unit-results.json quality/raw/browser-results.json   # bind evidence to the tree key
 pnpm eval:models                                    # grounded model eval (blocked honestly without provider access)

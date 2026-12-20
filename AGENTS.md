@@ -28,7 +28,7 @@ are dead config there). Every scripted dep in this repo has an explicit
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 189 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 190 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
 pnpm test:e2e                              # 84 browser tests (78 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL → local preview)
 pnpm eval:models                           # GROUNDED model eval (real router → validator → executor); BLOCKED honestly without provider access

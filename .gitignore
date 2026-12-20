@@ -23,4 +23,4 @@ apps/web/public/jellykit/app/
 # Demo reel — ~111 MB of video captures; kept out of git (attach to releases instead)
 reel/
 psp-probe.mjs
-repomix-output.xml
+*repomix-output.xml
