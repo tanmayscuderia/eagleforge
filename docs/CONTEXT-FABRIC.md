@@ -34,6 +34,12 @@ interface WorldState {
 Every mutation bumps `revision` — stale results are detected by revision, so a
 late model response can never overwrite newer user work.
 
+`sessionId` is the **chat** and `workspaceId` the **workspace**; both are
+persisted, so transcripts are chat-scoped and facts / DuckDB tables
+workspace-scoped across reloads. **+ New chat** rotates only the chat id (the
+workspace's verified facts remain); a new dataset or studio rotates both —
+another workspace recalls nothing (IDENT-UNIT-01/02, AGENT-E2E-005).
+
 ## Context source hierarchy
 
 | Source | Information | Processing |
@@ -84,9 +90,13 @@ schema and the constraint.
 - **L1 session** — observations + execution receipts in memory; auto-saved
   sessions in IndexedDB with full restore (Recent sessions on Home).
 - **L2 artifacts** — metadata today; OPFS file storage is the next tier.
-- **L3–L6** — structured knowledge, semantic retrieval, procedural recipes
-  (saved validated plans), evaluation memory: designed, not yet built (see
-  [ROADMAP.md](ROADMAP.md) Stage 3).
+- **L2 semantic / L3 procedural** — built for the agent: verified facts per
+  workspace (`facts.<workspaceId>`), playbooks, per-chat transcripts and task
+  trees, persisted in the IndexedDB `agent` store with an in-page fallback
+  ([AGENT-MEMORY.md](AGENT-MEMORY.md)). Model-stated facts stay drafts until
+  the kernel verifies them.
+- **Checkpoints · revision history · evaluation memory** — designed, not yet
+  built (see [ROADMAP.md](ROADMAP.md) Stage 3).
 
 Model-generated statements are always attributed to the model — they are
 never promoted to verified facts without a validator.

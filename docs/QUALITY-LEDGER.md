@@ -16,7 +16,7 @@ quality/
 │   ├── browser-results.json  playwright, per-test records
 │   ├── smoke-results.json    live-deployment checks
 │   ├── performance.json      measured timings vs budgets
-│   ├── model-evals.json      A–F configs (blocked without a server key)
+│   ├── model-evals.json      A–F configs (blocked without a server or BYOK key — EVALS.md)
 │   ├── security-results.json enforcement status
 │   └── environment.json      node/platform/target/generatedAt
 ├── history/<tested-sha>/     immutable manifest + summary per run

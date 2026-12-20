@@ -16,7 +16,7 @@ Plus: max-discount solver at 25% margin ≈ 13.13% · concurrent-runs race
 regression · unknown-capability refusal · **golden cross-format equivalence**
 (the Eagle Industries dataset in 9 tabular formats yields identical
 totals) · voice-intent fixtures (incl. Hinglish) · malformed-input refusals ·
-WAV trim math. **190 unit tests + 84 browser E2E (78 + 6 llm-tier; local preview or live) + nightly live audit against the deploy —
+WAV trim math. **206 unit tests + 91 browser E2E (85 + 6 llm-tier; local preview or live) + nightly live audit against the deploy —
 see the [Quality Ledger](QUALITY-LEDGER.md).**
 
 ## The question Eagle Lab answers
@@ -56,6 +56,16 @@ Runs are recorded in the Quality Ledger — **blocked (no provider access) is a
 legitimate status, never faked**, and the ledger's `modelEnabledExecution`
 qualification says `blocked` / `partial` / `verified` separately from the
 deterministic gates.
+
+Running it keyed needs no secret of your own on the box: `pnpm eval:models`
+uses the deployment's server-side `FIREWORKS_API_KEY` when the container holds
+one ([DEPLOYMENT.md](DEPLOYMENT.md)), or a **BYOK** key — `EVAL_FIREWORKS_KEY` /
+`FIREWORKS_API_KEY` in the environment, or `FIREWORKS_API_KEY=` in the gitignored
+`apps/api/.env.local`. The key is sent only as a bearer to the probe and to the
+harness — never printed, never written to any record. A keyed run produces six
+grounded records (A–F); stamp them (`pnpm quality:stamp
+quality/raw/model-evals.json`) and re-run `pnpm quality:report` to move the
+qualification off `blocked`.
 
 ## Dataset plan (60 cases)
 

@@ -22,5 +22,8 @@ measure is whether Ultra-fast's speed budget allows *more verified repair
 attempts* per task — not just a faster single call. Cold and warm runs are
 recorded separately. Token/spend budgets are explicit before each run.
 
-Executed via `pnpm eval:models` (needs the server-side Fireworks key).
+Executed via `pnpm eval:models` (needs a key: the deployment's server-side
+`FIREWORKS_API_KEY`, or a BYOK key — `EVAL_FIREWORKS_KEY` / `FIREWORKS_API_KEY`
+in the environment, or the gitignored `apps/api/.env.local`; see
+[EVALS.md](EVALS.md)).
 Without a key the ledger records **blocked** — never fabricated numbers.
