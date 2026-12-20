@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-20T12:10:36.249Z",
-  "commitSha": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721",
+  "generatedAt": "2026-12-20T12:12:45.299Z",
+  "commitSha": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196",
   "capabilities": [
     {
       "capabilityId": "eagle.data.import.v1",
@@ -13,7 +13,7 @@
       "securityTested": "pass",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.data.import_table.v1",
@@ -26,7 +26,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.document.extract.v1",
@@ -42,7 +42,7 @@
         "OCR English-only, <=10 pages",
         "EML base64 bodies skipped"
       ],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.data.sql.v1",
@@ -55,7 +55,7 @@
       "securityTested": "pass",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.data.compute.v1",
@@ -68,7 +68,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.data.aggregate.v1",
@@ -81,7 +81,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.data.table.create.v1",
@@ -94,7 +94,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.data.tables.list.v1",
@@ -107,7 +107,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "jellykit.audio.trim.v1",
@@ -120,7 +120,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "jellykit.audio.analyze.v1",
@@ -133,7 +133,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.media.video.inspect.v1",
@@ -146,7 +146,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "jellykit.image.compress.v1",
@@ -173,7 +173,7 @@
       "securityTested": "not-run",
       "performanceTested": "not-run",
       "knownLimitations": [],
-      "latestSuccessfulCommit": "7ece73a4abf91b9448705d7a6ffb4ed4f8776721"
+      "latestSuccessfulCommit": "5a898115bbb6fc66cec7da8e1b0fe9bc11df8196"
     },
     {
       "capabilityId": "eagle.search.query.v1",
