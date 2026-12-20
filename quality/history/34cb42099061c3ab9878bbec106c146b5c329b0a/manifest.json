@@ -1,0 +1,47 @@
+{
+  "testedCommit": "34cb42099061c3ab9878bbec106c146b5c329b0a",
+  "generatedAt": "2026-12-20T21:43:19.370Z",
+  "overallStatus": "pass",
+  "suites": {
+    "unit": {
+      "passed": 206,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": {
+        "key": "d1d60d24542b9908",
+        "sha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
+        "stampedAt": "2026-12-20T21:37:01.258Z",
+        "source": "local",
+        "matchesTree": true
+      }
+    },
+    "integration": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "passed": 85,
+      "failed": 0,
+      "skipped": 6,
+      "evidence": {
+        "key": "d1d60d24542b9908",
+        "sha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
+        "stampedAt": "2026-12-20T21:39:22.749Z",
+        "source": "local",
+        "matchesTree": true
+      }
+    },
+    "smoke": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "modelEvaluations": {
+      "passed": 2,
+      "failed": 4,
+      "skipped": 0
+    }
+  },
+  "deploymentCommit": "34cb42099061c3ab9878bbec106c146b5c329b0a"
+}

@@ -1,26 +1,26 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
-  "deploymentCommit": "0a699ed28fb21c066d85f7ae02a377feb5dd4fd9",
-  "deploymentMatchesTested": false,
-  "generatedAt": "2026-12-20T21:40:35.062Z",
+  "testedCommit": "34cb42099061c3ab9878bbec106c146b5c329b0a",
+  "deploymentCommit": "34cb42099061c3ab9878bbec106c146b5c329b0a",
+  "deploymentMatchesTested": true,
+  "generatedAt": "2026-12-20T21:43:19.370Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
     "modelEnabledExecution": "partial",
-    "deploymentIdentity": "mismatch",
+    "deploymentIdentity": "verified",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "not-ready",
+    "submissionReadiness": "ready-with-limitations",
     "notes": [
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
-    "deployed": "0a699ed28fb21c066d85f7ae02a377feb5dd4fd9",
-    "match": false,
+    "tested": "34cb42099061c3ab9878bbec106c146b5c329b0a",
+    "deployed": "34cb42099061c3ab9878bbec106c146b5c329b0a",
+    "match": true,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
     "evidenceKey": "d1d60d24542b9908"
