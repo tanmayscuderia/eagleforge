@@ -6,16 +6,16 @@
 | | |
 |---|---|
 | Automated tests | **206 unit · 85 browser** (fail: 0) |
-| Tested commit | 010292b · deployed 3b2e675 ⚠️ |
+| Tested commit | 0a699ed · deployed 0a699ed ✅ |
 | Gates executed | local (equivalent CI commands) |
-| Qualifications | deterministic **verified** · model-enabled **partial** · deployment identity **mismatch** → submission **not-ready** |
+| Qualifications | deterministic **verified** · model-enabled **partial** · deployment identity **verified** → submission **ready-with-limitations** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ✅ 1/6 grounded (real validator + executor) |
-| Generated | 2026-12-20T21:31:40.563Z |
+| Generated | 2026-12-20T21:34:21.558Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->

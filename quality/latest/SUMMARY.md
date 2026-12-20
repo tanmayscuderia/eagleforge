@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** 010292b3569a096af40d365a807b6216dbd04a21
-- **Deployed commit:** 3b2e6758d35ac25acb9fa27215a3b7b934df2ed0 ⚠️ MISMATCH
-- **Generated:** 2026-12-20T21:31:40.563Z
+- **Tested commit:** 0a699ed28fb21c066d85f7ae02a377feb5dd4fd9
+- **Deployed commit:** 0a699ed28fb21c066d85f7ae02a377feb5dd4fd9
+- **Generated:** 2026-12-20T21:34:21.558Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -12,9 +12,9 @@
 |---|---|
 | Deterministic execution | verified |
 | Model-enabled execution | partial |
-| Deployment identity | mismatch |
+| Deployment identity | verified |
 | Evidence matches tested tree | yes |
-| Submission readiness | **not-ready** |
+| Submission readiness | **ready-with-limitations** |
 
 - ℹ Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).
 
