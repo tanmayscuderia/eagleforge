@@ -68,9 +68,9 @@ export function Chip({ className, children, ...rest }: HTMLAttributes<HTMLSpanEl
 export type BadgeTone = 'ok' | 'warn' | 'danger' | 'neutral';
 
 const BADGE_TONE: Record<BadgeTone, string> = {
-  ok: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  warn: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  danger: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  ok: 'bg-ok/10 text-ok',
+  warn: 'bg-warn/10 text-warn',
+  danger: 'bg-danger/10 text-danger',
   neutral: 'bg-[var(--chip)] text-muted',
 };
 
@@ -267,7 +267,7 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(o.value)}
           className={cx(
             'eagle-chip capitalize cursor-pointer',
-            o.value === value ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2 hover:text-ink',
+            o.value === value ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2 hover:text-ink',
           )}
         >
           {o.label}

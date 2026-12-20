@@ -12,6 +12,7 @@ async function buildPricing(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Try sample data' }).click();
   await page.getByRole('button', { name: 'Build workspace' }).click();
   await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('agent-trace-toggle').click(); // diagnostics (event names, cache markers, jobs) sit behind the trace toggle - UI-CONTRACT 3.7
 }
 
 async function ask(page: Page, text: string): Promise<void> {

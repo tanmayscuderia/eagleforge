@@ -88,10 +88,12 @@ slot / pinned model / deterministic fallback`.
 ## Status
 
 - 16 manifest capabilities + the 845-tool EagleKit JIT vocabulary (headless executes; ui-only fails honestly)
-- 30 workspace components · warm-editorial design system
-  ([DESIGN.md](apps/web/DESIGN.md)) · dense bento layouts with tile-fluid
-  numerals · responsive shell — copilot slide-over per layout mode, 0px
-  horizontal overflow at 390/768 ([UI contract](docs/UI-CONTRACT.md))
+- 30 workspace components · **Premium Workspace Studio** design system — the
+  Final Pack look ([DESIGN.md](apps/web/DESIGN.md)): flat hairline panels,
+  Carbon & Copper / Studio Ivory (+4 selectable palettes), serif numerals,
+  joined-cell studio grids · responsive shell — the copilot is a chat with
+  diagnostics behind a trace toggle, 0px horizontal overflow at 390/768
+  ([UI contract](docs/UI-CONTRACT.md))
 - 217 unit tests (206 web · 8 api · 3 mcp) + 91 browser E2E (85 + 6 llm-tier, local preview or live) · nightly live audit vs the deploy · sessions persist locally. **Note:** hosted GitHub Actions is quota-blocked for this account — every gate below was executed locally with the exact CI commands (see the ledger's `evidenceSource`; no hosted CI run is claimed).
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next

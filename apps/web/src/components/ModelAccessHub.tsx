@@ -10,7 +10,7 @@ import { loadProviderKeys, saveProviderKey, clearProviderKey } from '../lib/secu
 interface SlotState { status: 'empty' | 'live' | 'rejected' | 'unreachable'; models: string[]; masked: string }
 
 const DOT: Record<SlotState['status'], string> = {
-  live: 'bg-emerald-500', rejected: 'bg-red-500', unreachable: 'bg-amber-500', empty: 'bg-slate-300',
+  live: 'bg-ok', rejected: 'bg-danger', unreachable: 'bg-warn', empty: 'bg-[var(--hairline)]',
 };
 
 export const ModelAccessHub: React.FC<{
@@ -142,17 +142,17 @@ export const ModelAccessHub: React.FC<{
                 )}
               </div>
               {st?.status === 'live' && settings.activeSlot === p.slot && (
-                <div className="mt-1 text-[11px] text-emerald-600">● active — models loaded: {st.models.length}</div>
+                <div className="mt-1 text-[11px] text-ok">● active — models loaded: {st.models.length}</div>
               )}
-              {st?.status === 'rejected' && <div className="mt-1 text-[11px] text-red-600">key rejected by the provider</div>}
-              {st?.status === 'unreachable' && <div className="mt-1 text-[11px] text-amber-600">endpoint unreachable</div>}
+              {st?.status === 'rejected' && <div className="mt-1 text-[11px] text-danger">key rejected by the provider</div>}
+              {st?.status === 'unreachable' && <div className="mt-1 text-[11px] text-warn">endpoint unreachable</div>}
             </div>
           );
         })}
         <div className="eagle-panel p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-block h-2 w-2 rounded-full bg-slate-300" />
+              <span className="inline-block h-2 w-2 rounded-full bg-[var(--hairline)]" />
               <div>
                 <div className="text-sm font-medium text-ink-2">Server fallback</div>
                 <div className="text-[10px] uppercase tracking-wider text-muted">FIREWORKS_API_KEY env</div>
@@ -163,7 +163,7 @@ export const ModelAccessHub: React.FC<{
         </div>
       </div>
 
-      <div className="mt-3 border-t border-slate-200/70 pt-3">
+      <div className="mt-3 border-t border-[var(--hairline)] pt-3">
         <div className="eagle-label">Add a key</div>
         <select id="hub-provider" value={addSlot} onChange={(e) => setAddSlot(e.target.value as ProviderSlot)}
           className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-sm text-ink outline-none">
@@ -191,7 +191,7 @@ export const ModelAccessHub: React.FC<{
       </div>
 
       {catalog.length > 0 && (
-        <div className="mt-3 border-t border-slate-200/70 pt-3">
+        <div className="mt-3 border-t border-[var(--hairline)] pt-3">
           <div className="flex items-center justify-between">
             <div className="eagle-label">Models ({catalog.length}) — click to pin</div>
             <button className="eagle-collapse" onClick={() => setShowCatalog((v) => !v)}>{showCatalog ? 'hide' : 'show'}</button>
@@ -214,7 +214,7 @@ export const ModelAccessHub: React.FC<{
                     onClick={() => pinModel(settings.activeSlot, m)}
                   >
                     <span className="eagle-mono truncate text-ink-2" title={m}>{shortModel(m)}</span>
-                    {settings.mode === 'pinned' && settings.pinnedModel === m && <span className="eagle-chip bg-emerald-500/10 text-emerald-600">pinned</span>}
+                    {settings.mode === 'pinned' && settings.pinnedModel === m && <span className="eagle-chip bg-ok/10 text-ok">pinned</span>}
                   </button>
                 ))}
                 {!filtered.length && <div className="text-xs text-muted">no models match</div>}
@@ -224,16 +224,16 @@ export const ModelAccessHub: React.FC<{
         </div>
       )}
 
-      <div className="mt-3 border-t border-slate-200/70 pt-3">
+      <div className="mt-3 border-t border-[var(--hairline)] pt-3">
         <div className="eagle-label">Routing</div>
         <div className="mt-1.5 flex gap-2">
           <button
-            className={`eagle-chip ${settings.mode === 'auto' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2'}`}
+            className={`eagle-chip ${settings.mode === 'auto' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2'}`}
             onClick={() => setMode('auto')}
             title="Deterministic lanes: model chosen per task type"
           >Auto routing</button>
           <button
-            className={`eagle-chip ${settings.mode === 'pinned' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--chip)] text-ink-2'}`}
+            className={`eagle-chip ${settings.mode === 'pinned' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--chip)] text-ink-2'}`}
             onClick={() => setMode('pinned')}
             title="Pin the model from the catalog above"
           >Pin model</button>

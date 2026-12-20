@@ -34,10 +34,10 @@ export const QualityLab: React.FC<{ buildSha: string }> = ({ buildSha }) => {
     <div className="glass mt-4 p-6">
       <div className="flex items-center justify-between">
         <div className="font-semibold text-ink">Eagle Lab — quality ledger</div>
-        {latest && chip(latest.overallStatus, latest.overallStatus === 'pass' ? 'bg-emerald-500/10 text-emerald-600' : latest.overallStatus === 'fail' ? 'bg-red-500/10 text-red-600' : 'bg-amber-500/10 text-amber-600')}
+        {latest && chip(latest.overallStatus, latest.overallStatus === 'pass' ? 'bg-ok/10 text-ok' : latest.overallStatus === 'fail' ? 'bg-danger/10 text-danger' : 'bg-warn/10 text-warn')}
       </div>
 
-      {error && <p className="mt-3 text-xs text-red-600">ledger unavailable: {error}</p>}
+      {error && <p className="mt-3 text-xs text-danger">ledger unavailable: {error}</p>}
       {!latest && !error && <p className="mt-3 text-xs text-muted">fetching the quality ledger…</p>}
 
       {latest && (
@@ -47,8 +47,8 @@ export const QualityLab: React.FC<{ buildSha: string }> = ({ buildSha }) => {
               <div key={name} className="eagle-panel flex items-center justify-between p-3">
                 <span className="text-sm capitalize text-ink-2">{name.replace(/([A-Z])/g, ' $1').trim()}</span>
                 <span className="eagle-mono text-xs">
-                  <span className="text-emerald-600">{s.passed}✓</span>{' '}
-                  <span className={s.failed ? 'text-red-600' : 'text-muted'}>{s.failed}✗</span>{' '}
+                  <span className="text-ok">{s.passed}✓</span>{' '}
+                  <span className={s.failed ? 'text-danger' : 'text-muted'}>{s.failed}✗</span>{' '}
                   <span className="text-muted">{s.skipped}⊘</span>
                 </span>
               </div>
@@ -59,16 +59,16 @@ export const QualityLab: React.FC<{ buildSha: string }> = ({ buildSha }) => {
             <span className="eagle-chip bg-[var(--chip)] text-muted">tested {latest.testedCommit.slice(0, 7)}</span>
             {latest.deploymentCommit && chip(
               latest.deploymentCommit.slice(0, 7) === buildSha.slice(0, 7) ? 'deploy matches build ✅' : `deploy ${latest.deploymentCommit.slice(0, 7)} ≠ build ${buildSha.slice(0, 7)}`,
-              latest.deploymentCommit.slice(0, 7) === buildSha.slice(0, 7) ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600',
+              latest.deploymentCommit.slice(0, 7) === buildSha.slice(0, 7) ? 'bg-ok/10 text-ok' : 'bg-warn/10 text-warn',
             )}
             <span className="eagle-chip bg-[var(--chip)] text-muted">generated {new Date(latest.generatedAt).toLocaleString()}</span>
-            <a className="eagle-chip bg-[var(--chip)] text-muted hover:text-slate-700" href="https://github.com/tanmayscuderia/eagleforge/blob/main/quality/coverage-matrix.json" target="_blank" rel="noreferrer">coverage matrix ↗</a>
-            <a className="eagle-chip bg-[var(--chip)] text-muted hover:text-slate-700" href="https://github.com/tanmayscuderia/eagleforge/tree/main/quality/latest" target="_blank" rel="noreferrer">full evidence ↗</a>
+            <a className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2" href="https://github.com/tanmayscuderia/eagleforge/blob/main/quality/coverage-matrix.json" target="_blank" rel="noreferrer">coverage matrix ↗</a>
+            <a className="eagle-chip bg-[var(--chip)] text-muted hover:text-ink-2" href="https://github.com/tanmayscuderia/eagleforge/tree/main/quality/latest" target="_blank" rel="noreferrer">full evidence ↗</a>
           </div>
 
           {latest.criticalFailures.length > 0 && (
             <div className="eagle-panel mt-3 p-3">
-              <div className="text-xs font-semibold text-red-600">Critical (P0) failures</div>
+              <div className="text-xs font-semibold text-danger">Critical (P0) failures</div>
               {latest.criticalFailures.map((f) => (
                 <div key={f.testId} className="mt-1 text-xs text-ink-2">{f.testId} — {f.title}</div>
               ))}

@@ -98,22 +98,22 @@ const VoiceContext: React.FC = () => {
     <div className="eagle-panel p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'animate-pulse bg-red-500' : 'bg-slate-600'}`} />
-          <span className="text-sm font-semibold text-slate-200">Voice context</span>
+          <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'animate-pulse bg-danger' : 'bg-[var(--muted)]'}`} />
+          <span className="text-sm font-semibold text-ink-2">Voice context</span>
         </div>
         {listening ? (
-          <button onClick={stop} className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs text-red-300 hover:bg-red-500/20">■ Stop listening</button>
+          <button onClick={stop} className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-1 text-xs text-danger hover:bg-danger/20">■ Stop listening</button>
         ) : (
-          <button onClick={start} disabled={!supported} className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs text-sky-300 hover:bg-sky-500/20 disabled:opacity-40" title={supported ? '' : 'This browser has no Web Speech API (try Chrome/Edge)'}>● Start listening</button>
+          <button onClick={start} disabled={!supported} className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent hover:bg-accent/20 disabled:opacity-40" title={supported ? '' : 'This browser has no Web Speech API (try Chrome/Edge)'}>● Start listening</button>
         )}
       </div>
-      {!supported && <p className="mt-2 text-xs text-amber-400">Voice recognition is unavailable in this browser — Chrome or Edge support the Web Speech API.</p>}
-      <p className="mt-2 text-xs text-slate-500">Recognition runs in this browser. Final segments become session observations for Eagle's context.</p>
-      {interim && <div className="mt-2 text-xs italic text-slate-500">…{interim}</div>}
+      {!supported && <p className="mt-2 text-xs text-warn">Voice recognition is unavailable in this browser — Chrome or Edge support the Web Speech API.</p>}
+      <p className="mt-2 text-xs text-muted">Recognition runs in this browser. Final segments become session observations for Eagle's context.</p>
+      {interim && <div className="mt-2 text-xs italic text-muted">…{interim}</div>}
       {segments.length > 0 && (
         <div className="mt-2 space-y-1">
           {segments.map((s, i) => (
-            <div key={i} className="rounded bg-white/5 px-2 py-1 text-xs text-slate-300">🎙 {s}</div>
+            <div key={i} className="rounded bg-[var(--row-bg)] px-2 py-1 text-xs text-muted">🎙 {s}</div>
           ))}
         </div>
       )}
@@ -189,20 +189,20 @@ const ScreenContext: React.FC = () => {
     <div className="eagle-panel p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className={`h-2.5 w-2.5 rounded-full ${sharing ? 'animate-pulse bg-red-500' : 'bg-slate-600'}`} />
-          <span className="text-sm font-semibold text-slate-200">Screen context</span>
+          <span className={`h-2.5 w-2.5 rounded-full ${sharing ? 'animate-pulse bg-danger' : 'bg-[var(--muted)]'}`} />
+          <span className="text-sm font-semibold text-ink-2">Screen context</span>
         </div>
         {sharing ? (
-          <button onClick={stop} className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs text-red-300 hover:bg-red-500/20">■ Stop sharing</button>
+          <button onClick={stop} className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-1 text-xs text-danger hover:bg-danger/20">■ Stop sharing</button>
         ) : (
-          <button onClick={start} className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs text-sky-300 hover:bg-sky-500/20">● Share a window</button>
+          <button onClick={start} className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent hover:bg-accent/20">● Share a window</button>
         )}
       </div>
-      <p className="mt-2 text-xs text-slate-500">You pick the window. Frames are sampled ~1/second in this browser, downscaled to 160px, and only change-events stay in your session — nothing is uploaded.</p>
+      <p className="mt-2 text-xs text-muted">You pick the window. Frames are sampled ~1/second in this browser, downscaled to 160px, and only change-events stay in your session — nothing is uploaded.</p>
       {sharing && thumb && (
         <div className="mt-3 flex gap-3">
           <img src={thumb} alt="last sampled frame" className="h-20 rounded border border-white/10" />
-          <div className="flex-1 space-y-1 font-mono text-[11px] text-slate-400">
+          <div className="flex-1 space-y-1 font-mono text-[11px] text-muted">
             {changes.length === 0 ? <div>watching for meaningful changes…</div> : changes.slice(0, 4).map((c, i) => <div key={i}>{c}</div>)}
           </div>
         </div>
@@ -241,12 +241,12 @@ const SuggestionCard: React.FC = () => {
     setNote(`applied discount = ${max}% — margin target now satisfied`);
   };
   return (
-    <div className="eagle-panel border-amber-500/40 p-4">
-      <div className="flex items-center gap-2 text-amber-300"><IconWarn size={14} /><span className="text-sm font-semibold">Margin constraint violated by the live context</span></div>
-      <p className="mt-1 text-xs text-slate-400">Maximum compliant discount for the current target: <span className="eagle-mono text-amber-300">{max}%</span></p>
+    <div className="eagle-panel border-warn/40 p-4">
+      <div className="flex items-center gap-2 text-warn"><IconWarn size={14} /><span className="text-sm font-semibold">Margin constraint violated by the live context</span></div>
+      <p className="mt-1 text-xs text-muted">Maximum compliant discount for the current target: <span className="eagle-mono text-warn">{max}%</span></p>
       <div className="mt-2 flex items-center gap-2">
         <button className="eagle-btn eagle-btn-primary" onClick={apply}>Apply {max}% discount</button>
-        {note && <span className="text-xs text-emerald-300">{note}</span>}
+        {note && <span className="text-xs text-ok">{note}</span>}
       </div>
     </div>
   );
@@ -259,7 +259,7 @@ const EagleLens: React.FC = () => {
     <div className="mx-auto mt-6 max-w-4xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Eagle Lens</h1>
-        <p className="mt-1 text-sm text-slate-400">Authorized live context. Capture is always visible here — it starts only when you click, and stops the moment you press stop. Observations stay in this session and feed Eagle's world state.</p>
+        <p className="mt-1 text-sm text-muted">Authorized live context. Capture is always visible here — it starts only when you click, and stops the moment you press stop. Observations stay in this session and feed Eagle's world state.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <VoiceContext />
@@ -268,13 +268,13 @@ const EagleLens: React.FC = () => {
       <SuggestionCard />
       <div className="eagle-panel p-4">
         <div className="eagle-label">Latest observations (world state)</div>
-        {recent.length === 0 ? <div className="mt-2 text-xs text-slate-500">no live observations yet</div> : (
+        {recent.length === 0 ? <div className="mt-2 text-xs text-muted">no live observations yet</div> : (
           <div className="mt-2 space-y-1 text-xs">
             {recent.map((o) => (
               <div key={o.id} className="flex gap-2">
-                <span className="text-slate-500">{new Date(o.at).toLocaleTimeString()}</span>
-                <span className={o.kind === 'voice' ? 'text-sky-300' : 'text-fuchsia-300'}>{o.kind}</span>
-                <span className="flex-1 text-slate-300">{o.summary}</span>
+                <span className="text-muted">{new Date(o.at).toLocaleTimeString()}</span>
+                <span className={o.kind === 'voice' ? 'text-accent' : 'text-fuchsia-300'}>{o.kind}</span>
+                <span className="flex-1 text-muted">{o.summary}</span>
               </div>
             ))}
           </div>

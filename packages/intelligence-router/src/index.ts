@@ -25,14 +25,26 @@ export interface RouterConfig {
 }
 
 /** Route policies per spec §11 — deterministic, cheap, explainable. */
+/**
+ * GLM-first on every Fireworks-backed slot: the SMALL model does the everyday
+ * work — classification, tool selection AND composition — and only repair,
+ * high-complexity / semantic verification and vision escalate to the full GLM 5.3.
+ * Measured 20 Dec 2026 through the grounded harness (real validateComposition +
+ * PlanExecutor, ground truth 25.97% @12 / 20.55% @18): glm-5p3-flash composed the
+ * product path (configs C, E, F) in ~13 s and ~1.9k output tokens; glm-5p3 needed
+ * ~25–51 s and ~2.6–3.5k for the same result. `auto` (Nexus Auto) stays available
+ * as a user PIN in the Model Access hub — never a lane.
+ */
+const GLM_FIRST = { fast: 'glm-5p3-flash', orchestration: 'glm-5p3-flash', verification: 'glm-5p3' } as const;
+
 /** Lane model ids per provider slot — auto routing respects where the call goes. */
 const LANES: Record<string, { fast: string; orchestration: string; verification: string }> = {
   // Open-weight competition configuration: NO 'auto' alias on the Fireworks-backed
   // slots — the verification/vision lane is an explicit allowlisted open-weight
   // model (audit §9: auto could otherwise route to a closed model).
-  fireworks: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'glm-5p3' },
-  nexus: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'glm-5p3' },
-  server: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'glm-5p3' },
+  fireworks: GLM_FIRST,
+  nexus: GLM_FIRST,
+  server: GLM_FIRST,
   'zai-coding': { fast: 'glm-5.3-flash', orchestration: 'glm-5.3', verification: 'glm-5.4' },
   'zai-api': { fast: 'glm-5.3-flash', orchestration: 'glm-5.3', verification: 'glm-5.4' },
 };

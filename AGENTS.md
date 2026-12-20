@@ -56,7 +56,7 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   staging, mutex-serialized SQL alias (see lib/duckdb.ts)
 - `packages/context-fabric` — world state + bounded context compiler
 - `packages/intelligence-router` — lanes + Fireworks client (open-weight only)
-- `apps/web` — Liquid Glass UI (30-component renderer incl. the `kittool` embed card + bento Card shell),
+- `apps/web` — Premium Workspace Studio UI (30-component renderer incl. the `kittool` embed card + the hairline Card shell; Carbon & Copper / Studio Ivory + 4 selectable pack palettes; the copilot is a chat with diagnostics behind a trace toggle),
   kernel (`state/store.ts`), DuckDB layer (`lib/duckdb.ts`), universal
   ingestion (`lib/detect.ts` → `lib/tabular.ts` / `lib/docformats.ts` /
   `lib/archives.ts`), local OCR (`lib/ocr.ts`), voice intents
@@ -179,11 +179,14 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   browser title is `<ID>: <name>` AND has a catalog entry.
 - Document-studio E2E (real PDF parsing + OCR assets) needs ~20 s timeouts;
   don't "fix" flakiness by shortening them.
-- **Brand rule**: the Final Pack's `premium-theme.css` (Carbon/Copper + Ivory)
-  was evaluated and intentionally NOT adopted — the product keeps its current
-  palette and `data-theme`; only the serif-E mark was taken, redrawn in the
-  app's own colors. Don't re-theme from the pack (local-only, gitignored,
-  under `tests/Template Inspiration/`).
+- **Brand rule (revised 20 Dec 2026 — the owner's call)**: the product wears
+  the Final Pack's look — the *Premium Workspace Studio*: flat hairline panels
+  (no glass, blur or tint-fill; radii 10/8/5), **Carbon & Copper** for dark and
+  **Studio Ivory** for light as the defaults, four more pack palettes selectable
+  (`data-palette`: midnight · racing · slate · archive), Georgia display
+  numerals/titles, copper accent. The bento/glass look is retired; the serif-E
+  mark stays. The tokens in `apps/web/src/styles.css` are the source of truth —
+  never re-theme from prose (pack under gitignored `tests/Template Inspiration/`).
 - **The server key lives in `/opt/ats/eagleforge/api.env`** (the API
   container's `env_file`). After editing it, RE-CREATE the container —
   `docker compose -f docker-compose.eagleforge.yml up -d api` — because

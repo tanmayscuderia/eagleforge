@@ -25,6 +25,7 @@ async function buildPricing(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Try sample data' }).click();
   await page.getByRole('button', { name: 'Build workspace' }).click();
   await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('agent-trace-toggle').click(); // diagnostics (event names, cache markers, jobs) sit behind the trace toggle - UI-CONTRACT 3.7
 }
 
 const switchTo = (page: Page, mode: 'liquid' | 'workstation' | 'focus') =>
@@ -173,7 +174,7 @@ test('DAG-03: late model recompose is superseded by a user edit (epoch guard)', 
       body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: JSON.stringify(content) } }] }),
     });
   });
-  const composeDone = page.waitForResponse((r) => r.url().includes('chat/completions') && (r.request().postData() ?? '').includes('deepseek'));
+  const composeDone = page.waitForResponse((r) => r.url().includes('chat/completions') && (r.request().postData() ?? '').includes('workspace') && !(r.request().postData() ?? '').includes('Reason about this composition request'));
   await buildPricing(page);
   await page.locator('input[type=range]').first().fill('17'); // the user moves first
   await composeDone;
@@ -902,7 +903,7 @@ test('DAG-05: a media drop during a pending recompose wins — the late plan nev
     await new Promise((r) => setTimeout(r, isReason ? 0 : 5000)); // compose lands AFTER the user moved on
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-mock', choices: [{ message: { content: JSON.stringify(isReason ? { intent: 'x', dataFit: 'y', tools: [], sketch: 'z' } : composition) } }] }) });
   });
-  const composeDone = page.waitForResponse((r) => r.url().includes('chat/completions') && (r.request().postData() ?? '').includes('deepseek'));
+  const composeDone = page.waitForResponse((r) => r.url().includes('chat/completions') && (r.request().postData() ?? '').includes('workspace') && !(r.request().postData() ?? '').includes('Reason about this composition request'));
   await buildPricing(page);
   // the user goes Home and drops an audio file BEFORE the model's plan arrives
   await page.getByRole('button', { name: 'Home', exact: true }).click();
