@@ -158,12 +158,13 @@ export interface RecipeReadiness {
 
 function needsLabel(kinds: FileKind[]): string {
   const parts = [
-    kinds.some(isTableKind) && 'a table (CSV / Excel / JSON…)',
-    kinds.some(isDocumentKind) && 'a document (PDF / DOCX / PPTX…)',
-    kinds.some((k) => k === 'audio' || k === 'video') && 'audio or video',
+    kinds.some(isTableKind) && 'a table',
+    kinds.some(isDocumentKind) && 'a document',
+    kinds.some((k) => k === 'audio' || k === 'video') && 'audio/video',
     kinds.includes('image') && 'an image',
   ].filter(Boolean) as string[];
-  return parts.length ? parts.join(' or ') : 'input';
+  // a chip, not a sentence — two kind families read at a glance, more become "input"
+  return parts.length === 0 ? 'input' : parts.length > 2 ? 'input' : parts.join(' or ');
 }
 
 /**
@@ -199,7 +200,11 @@ export function readinessFor(recipe: BusinessRecipe, ctx: RecipeContext): Recipe
     return { level: 'needs-input', label: 'Needs a table', detail: ['Bring a CSV / Excel / JSON table — the same studio builds over it. Nothing is loaded over your data.'], missingColumns: [] };
   }
   if (!tabular && !kindOk) {
-    return { level: 'needs-input', label: `Needs ${needsLabel(recipe.kinds)}`, detail: [`Bring ${needsLabel(recipe.kinds)} — the ${base.title} builds over it.`], missingColumns: [] };
+    const what = needsLabel(recipe.kinds);
+    const detail = what === 'input'
+      ? `Bring the sources this recipe lists (${recipe.inputRequirements}) — the ${base.title} builds over them.`
+      : `Bring ${what} (${recipe.kinds.slice(0, 4).join(', ')}…) — the ${base.title} builds over it.`;
+    return { level: 'needs-input', label: `Needs ${what}`, detail: [detail], missingColumns: [] };
   }
   const missing = tabular && ctx.hasTable ? missingColumns(recipe, ctx.columns) : [];
   if (missing.length) {

@@ -2899,8 +2899,8 @@ export default function App() {
                 <div className="mt-2 flex flex-wrap gap-1">
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{agentStream?.model ?? lastReasoning?.model ?? (modelStatus === 'available' ? 'model connected' : 'deterministic')}</span>
                   <span className="eagle-chip bg-[var(--chip)] text-muted">{world.artifacts.length} sources</span>
-                  <span className="eagle-chip bg-[var(--chip)] text-muted eagle-mono" data-testid="agent-owner" title="Who owns this conversation — chat id · workspace id · last published run (a reply or tool only ever lands in the chat + workspace it was asked in)">
-                    chat {world.sessionId.slice(0, 8)} · ws {world.workspaceId.slice(0, 8)}{snapshot ? ` · run ${snapshot.runId.slice(0, 8)}` : ''}
+                  <span className="eagle-chip shrink-0 whitespace-nowrap bg-[var(--chip)] text-muted eagle-mono" data-testid="agent-owner" title="Who owns this conversation — chat id · workspace id · last published run (a reply or tool only ever lands in the chat + workspace it was asked in)">
+                    chat {world.sessionId.slice(0, 6)} · ws {world.workspaceId.slice(0, 6)}{snapshot ? ` · run ${snapshot.runId.slice(0, 6)}` : ''}
                   </span>
                   <span className="eagle-chip bg-[var(--chip)] text-muted" title="Kernel run state — jobs report below">
                     {jobsList.filter((j) => j.status === 'running').length} running · {jobsList.filter((j) => j.status === 'done').length} done
