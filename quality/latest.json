@@ -1,27 +1,27 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "92010a401341841a5ebf6c87f310b4e30315defb",
-  "deploymentCommit": "23553db5e6750663cf8c6a5c75a7d116de99b226",
-  "deploymentMatchesTested": false,
-  "generatedAt": "2026-12-20T16:45:18.054Z",
+  "testedCommit": "2dede45dbbe92c14ef898042a515ac982a938016",
+  "deploymentCommit": "2dede45dbbe92c14ef898042a515ac982a938016",
+  "deploymentMatchesTested": true,
+  "generatedAt": "2026-12-20T16:49:59.770Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
     "modelEnabledExecution": "blocked",
-    "deploymentIdentity": "mismatch",
+    "deploymentIdentity": "verified",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "not-ready",
+    "submissionReadiness": "ready-with-limitations",
     "notes": [
       "Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.",
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "92010a401341841a5ebf6c87f310b4e30315defb",
-    "deployed": "23553db5e6750663cf8c6a5c75a7d116de99b226",
-    "match": false,
+    "tested": "2dede45dbbe92c14ef898042a515ac982a938016",
+    "deployed": "2dede45dbbe92c14ef898042a515ac982a938016",
+    "match": true,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
     "evidenceKey": "5aa6df1e69e8e5ac"
