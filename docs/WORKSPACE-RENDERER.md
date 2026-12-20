@@ -37,9 +37,14 @@ Every data card renders through one shell (docs/UI-DYNAMIC-DESIGN.md):
 - **containment**: `min-w-0` + `overflow-hidden` on the shell; labels
   truncate; content can never push the grid wider than the viewport
   (0px horizontal overflow at 390/768, measured).
-- **responsive spans**: 12-col grid; spans 1–6 render half-width at sm
-  (2-up tablet bento), exact `md:col-span-N` from 768px up;
-  `grid-flow-row-dense` backfills holes — a 7+3+5 spec packs without gaps.
+- **responsive spans**: 12-col grid inside a `@container`; every card is
+  full-width on a narrow canvas, fractional widths apply only when the canvas
+  is wide enough (`@md` 448px for 7+ span cards, `@lg` 512px for 4–6,
+  `@xl` 576px for 3). Width floors by component TYPE
+  (`COMPONENT_PLACEMENT` + `semanticLayout`) — never by array position;
+  stage surfaces (tables, pivots, media) never dock into the narrow side
+  columns. `grid-flow-row-dense` backfills holes — a 7+3+5 spec packs
+  without gaps.
 - **collapse chevron**: hides the body, keeps the header — a manual override
   (progressive disclosure), session-scoped.
 - **tone**: state-tinted panels (rulecheck ok/danger) — never decorative color.

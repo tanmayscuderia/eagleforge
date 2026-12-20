@@ -84,8 +84,13 @@ The design system now enforces itself — violations fail the build
   Kit Library move into the `⋯` menu below md; dev chrome
   (`Connected · …`, build id) is gone.
 - **Bento packing**: `grid-flow-row-dense` on the liquid, workstation-main and
-  bottom grids backfills holes; spans 1–6 render half-width at sm (2-up
-  tablet bento), exact `md:col-span-N` from 768px up.
+  bottom grids backfills holes. Spans are **container-query** based (the
+  canvas is a `@container`): every card is full-width on a narrow canvas
+  (copilot docked on a tablet, split screen), fractional widths apply only
+  when the canvas itself is wide enough (`@md` 448px for 7+ span cards,
+  `@lg` 512px for 4–6, `@xl` 576px for 3). Width floors come from the
+  component TYPE (`COMPONENT_PLACEMENT` — a table is never narrow), never
+  from array position.
 - **Tile-fluid numerals**: the shared Card shell is a CSS container
   (`@container`); metric/stattile values use `cqw` clamps — type scales with
   the tile, never clipping (measured at 390 and 768: 0px horizontal

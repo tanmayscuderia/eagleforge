@@ -53,7 +53,7 @@ honest verdict: ✅ works today · 🟡 partial · 🟠 gateway-gated.
 
 | id | does |
 |---|---|
-| `eagle.code.run.v1` | sandboxed JS function over committed tables — no network/DOM, capped, **approval-gated**, result saveable as a table |
+| `eagle.code.run.v1` | JS function over committed tables (worker-isolated, capped — NOT a security sandbox) — **one-shot approval of the exact code + tables payload per run**, result saveable as a table |
 
 Also local (ingestion layer, not capability ids): **ZIP/GZ archives** unpacked and
 re-routed to studios (≤50 MB, ≤200 entries, depth ≤2); magic-byte format
