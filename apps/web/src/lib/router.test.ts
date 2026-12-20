@@ -23,4 +23,15 @@ describe('decide — Model Access hub overrides', () => {
   it('vision requests escalate to the strongest lane model', () => {
     expect(decide({ ...REQ, requiresVision: true }, undefined, 'zai-coding').model).toBe('glm-5.4');
   });
+  it('ROUTER-05: open-weight only — no Fireworks "auto" alias on any lane; every lane model is in the proxy allowlist', () => {
+    // mirrors ALLOWED_MODELS in apps/api/src/server.js — the competition's open-weight set
+    const OPEN_WEIGHT = new Set(['deepseek-v4p1-flash-1214', 'glm-5p3-flash', 'glm-5p3', 'glm-latest']);
+    for (const provider of ['fireworks', 'nexus', 'server'] as const) {
+      for (const req of [REQ, { ...REQ, requiresVision: true }, { ...REQ, complexity: 'high' as const, taskType: 'repair' as const }, { ...REQ, complexity: 'low' as const }]) {
+        const d = decide(req, undefined, provider);
+        expect(d.model, `${provider}/${d.lane}`).not.toBe('auto');
+        expect(OPEN_WEIGHT.has(d.model), `${provider}/${d.lane} → ${d.model}`).toBe(true);
+      }
+    }
+  });
 });

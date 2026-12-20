@@ -27,9 +27,12 @@ export interface RouterConfig {
 /** Route policies per spec §11 — deterministic, cheap, explainable. */
 /** Lane model ids per provider slot — auto routing respects where the call goes. */
 const LANES: Record<string, { fast: string; orchestration: string; verification: string }> = {
-  fireworks: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'auto' },
-  nexus: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'auto' },
-  server: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'auto' },
+  // Open-weight competition configuration: NO 'auto' alias on the Fireworks-backed
+  // slots — the verification/vision lane is an explicit allowlisted open-weight
+  // model (audit §9: auto could otherwise route to a closed model).
+  fireworks: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'glm-5p3' },
+  nexus: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'glm-5p3' },
+  server: { fast: 'glm-5p3-flash', orchestration: 'deepseek-v4p1-flash-1214', verification: 'glm-5p3' },
   'zai-coding': { fast: 'glm-5.3-flash', orchestration: 'glm-5.3', verification: 'glm-5.4' },
   'zai-api': { fast: 'glm-5.3-flash', orchestration: 'glm-5.3', verification: 'glm-5.4' },
 };
