@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "2dede45dbbe92c14ef898042a515ac982a938016",
-  "deploymentCommit": "2dede45dbbe92c14ef898042a515ac982a938016",
+  "testedCommit": "67bed06f80c5d6be1f40a22ae46428fc5cfcbe15",
+  "deploymentCommit": "67bed06f80c5d6be1f40a22ae46428fc5cfcbe15",
   "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-20T16:49:59.770Z",
+  "generatedAt": "2026-12-20T16:52:55.226Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
@@ -19,8 +19,8 @@
     ]
   },
   "commit": {
-    "tested": "2dede45dbbe92c14ef898042a515ac982a938016",
-    "deployed": "2dede45dbbe92c14ef898042a515ac982a938016",
+    "tested": "67bed06f80c5d6be1f40a22ae46428fc5cfcbe15",
+    "deployed": "67bed06f80c5d6be1f40a22ae46428fc5cfcbe15",
     "match": true,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
@@ -74,7 +74,6 @@
     "EML base64 bodies are skipped",
     "Multi-dataset JOINs not exposed in the planner",
     "Computer-use runtime not implemented",
-    "Template gallery not built",
     "Business recipes are guided launches, not 60 verified workflows",
     "No browsable chat-history list",
     "Voice uses the browser Speech API",

@@ -5,7 +5,6 @@
     { "summary": "EML base64 bodies are skipped", "detail": "Header + first text/plain part extracted; base64 HTML bodies noted, not decoded.", "severity": "low" },
     { "summary": "Multi-dataset JOINs not exposed in the planner", "detail": "Datasets coexist as data_<hash> tables (isolation verified) but the deterministic planner composes one dataset at a time.", "severity": "medium" },
     { "summary": "Computer-use runtime not implemented", "detail": "EagleForge has no computer-use capability yet — coverage matrix records it as not-implemented.", "severity": "info" },
-    { "summary": "Template gallery not built", "detail": "Planned per ROADMAP; starter tiles on Home cover the interim.", "severity": "info" },
     { "summary": "Business recipes are guided launches, not 60 verified workflows", "detail": "60 declarative recipes (12 families) open a native studio with the objective set and the steps guided: 7 base, 51 conditional on inputs/tools, 2 preview-only. The gallery derives readiness from the real inputs + the registry and never overstates what runs.", "severity": "info" },
     { "summary": "No browsable chat-history list", "detail": "Each saved session carries its own chat; + New chat starts a fresh one in the same workspace. A list of past chats per workspace is not built — a past chat returns through its session restore.", "severity": "low" },
     { "summary": "Voice uses the browser Speech API", "detail": "Chrome/Edge only; intent parsing is deterministic keyword/number based, Hinglish phrasings supported.", "severity": "low" },
