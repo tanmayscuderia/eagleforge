@@ -1,30 +1,29 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "c22f6bd66cabe293b126715f29eeb07ce92947b9",
-  "deploymentCommit": "c22f6bd66cabe293b126715f29eeb07ce92947b9",
-  "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-20T17:07:49.101Z",
+  "testedCommit": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+  "deploymentCommit": "3b2e6758d35ac25acb9fa27215a3b7b934df2ed0",
+  "deploymentMatchesTested": false,
+  "generatedAt": "2026-12-20T21:09:49.612Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
-    "modelEnabledExecution": "blocked",
-    "deploymentIdentity": "verified",
+    "modelEnabledExecution": "partial",
+    "deploymentIdentity": "mismatch",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "ready-with-limitations",
+    "submissionReadiness": "not-ready",
     "notes": [
-      "Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.",
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "c22f6bd66cabe293b126715f29eeb07ce92947b9",
-    "deployed": "c22f6bd66cabe293b126715f29eeb07ce92947b9",
-    "match": true,
+    "tested": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+    "deployed": "3b2e6758d35ac25acb9fa27215a3b7b934df2ed0",
+    "match": false,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "b32a543b1b31cbb9"
+    "evidenceKey": "80c40fd68dece821"
   },
   "suites": {
     "unit": {
@@ -32,9 +31,9 @@
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "b32a543b1b31cbb9",
-        "sha": "69153e40356927afcb65e5ea59e901a83e026a47",
-        "stampedAt": "2026-12-20T17:05:24.743Z",
+        "key": "80c40fd68dece821",
+        "sha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+        "stampedAt": "2026-12-20T21:03:17.335Z",
         "source": "local",
         "matchesTree": true
       }
@@ -49,9 +48,9 @@
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "b32a543b1b31cbb9",
-        "sha": "69153e40356927afcb65e5ea59e901a83e026a47",
-        "stampedAt": "2026-12-20T17:05:24.744Z",
+        "key": "80c40fd68dece821",
+        "sha": "a47267adc4a59e3101c4c5dc767105dfafd23a9b",
+        "stampedAt": "2026-12-20T21:07:19.300Z",
         "source": "local",
         "matchesTree": true
       }
@@ -62,9 +61,9 @@
       "skipped": 0
     },
     "modelEvaluations": {
-      "passed": 0,
-      "failed": 0,
-      "skipped": 6
+      "passed": 1,
+      "failed": 5,
+      "skipped": 0
     }
   },
   "criticalFailures": [],
@@ -77,7 +76,8 @@
     "Business recipes are guided launches, not 60 verified workflows",
     "No browsable chat-history list",
     "Voice uses the browser Speech API",
-    "Export JSON carries inputs + verification, not full outputs"
+    "Export JSON carries inputs + verification, not full outputs",
+    "Model eval: 3 of 6 grounded harness layers pass — the product path passes"
   ],
   "reports": {
     "summary": "quality/latest/SUMMARY.md",

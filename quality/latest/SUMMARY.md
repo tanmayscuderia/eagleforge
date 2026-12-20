@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** c22f6bd66cabe293b126715f29eeb07ce92947b9
-- **Deployed commit:** c22f6bd66cabe293b126715f29eeb07ce92947b9
-- **Generated:** 2026-12-20T17:07:49.101Z
+- **Tested commit:** a47267adc4a59e3101c4c5dc767105dfafd23a9b
+- **Deployed commit:** 3b2e6758d35ac25acb9fa27215a3b7b934df2ed0 ⚠️ MISMATCH
+- **Generated:** 2026-12-20T21:09:49.612Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -11,12 +11,11 @@
 | Qualification | Status |
 |---|---|
 | Deterministic execution | verified |
-| Model-enabled execution | blocked |
-| Deployment identity | verified |
+| Model-enabled execution | partial |
+| Deployment identity | mismatch |
 | Evidence matches tested tree | yes |
-| Submission readiness | **ready-with-limitations** |
+| Submission readiness | **not-ready** |
 
-- ℹ Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.
 - ℹ Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).
 
 ## Suites
@@ -27,7 +26,7 @@
 | integration | 0 | 0 | 0 |
 | browser | 85 | 0 | 6 |
 | smoke | 9 | 0 | 0 |
-| modelEvaluations | 0 | 0 | 6 |
+| modelEvaluations | 1 | 5 | 0 |
 
 ## Known limitations
 
@@ -40,3 +39,4 @@
 - No browsable chat-history list — Each saved session carries its own chat; + New chat starts a fresh one in the same workspace. A list of past chats per workspace is not built — a past chat returns through its session restore.
 - Voice uses the browser Speech API — Chrome/Edge only; intent parsing is deterministic keyword/number based, Hinglish phrasings supported.
 - Export JSON carries inputs + verification, not full outputs — The verified scenario export is v1; full output export tracked on the roadmap.
+- Model eval: 3 of 6 grounded harness layers pass — the product path passes — Grounded harness (real validateComposition + PlanExecutor; ground truth 25.97% @12 / 20.55% @18) through the deployment key with glm-5p3-flash (GLM-first lanes): C (+retrieval), E (+real repair) and F (two-phase routing — the product path) pass with exact ground truth in ~13 s; A (bare model) and B (contract only) yield no executable composition for either GLM model; D (+DAG rules) composes a valid plan whose DAG does not verify. glm-5p3 shows the same shape at 2–4x the latency.
