@@ -15,9 +15,16 @@ the semantic work; deterministic tools do the executable work.
 Fireworks-backed slot routes `fast` + `orchestration` to `glm-5p3-flash` and
 escalates only `verification` to `glm-5p3`. Measured through the grounded
 harness (real `validateComposition` + `PlanExecutor`, ground truth 25.97% @12 /
-20.55% @18): the flash model composed the product path (configs C, E, F) in
-~13 s / ~1.9k output tokens where the full model needed ~25–51 s / ~2.6–3.5k for
-the same result — same ground truth, a third of the latency.
+20.55% @18; 7 runs with `glm-5p3-flash`, 6 with `glm-5p3`). The dominant failure
+for **both** models was nodes binding to undeclared `plan.inputs` — the contract
+listed the fields but not the rule; it is stated now (product prompt + harness).
+After that (2 runs each): `glm-5p3-flash` composed the product path (config F,
+two-phase routing) **2/2, valid on the first attempt, exact ground truth**, in
+~14–16 s; `glm-5p3` produced structurally valid plans 2/2 but **0/2 executed to
+ground truth** (a node fails at runtime), in ~34 s. Small model first, full model
+only as the escalation — the measured choice, not a guess. The harness's repair
+round escalates to the verification lane exactly like the product
+(`EVAL_REPAIR_MODEL`).
 
 ## The two-phase liquid compose (v2)
 

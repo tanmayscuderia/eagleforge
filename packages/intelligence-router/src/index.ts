@@ -29,11 +29,14 @@ export interface RouterConfig {
  * GLM-first on every Fireworks-backed slot: the SMALL model does the everyday
  * work — classification, tool selection AND composition — and only repair,
  * high-complexity / semantic verification and vision escalate to the full GLM 5.3.
- * Measured 20 Dec 2026 through the grounded harness (real validateComposition +
- * PlanExecutor, ground truth 25.97% @12 / 20.55% @18): glm-5p3-flash composed the
- * product path (configs C, E, F) in ~13 s and ~1.9k output tokens; glm-5p3 needed
- * ~25–51 s and ~2.6–3.5k for the same result. `auto` (Nexus Auto) stays available
- * as a user PIN in the Model Access hub — never a lane.
+ * Measured 20–21 Dec 2026 through the grounded harness (real validateComposition +
+ * PlanExecutor, ground truth 25.97% @12 / 20.55% @18; 7 flash runs, 6 glm-5p3 runs).
+ * The dominant failure for BOTH models was nodes binding to undeclared plan inputs —
+ * fixed by stating the rule in the compose contract. After that (2 runs each):
+ * glm-5p3-flash composed the product path (F: two-phase routing) 2/2, valid on the
+ * first attempt with exact ground truth, in ~14–16 s; glm-5p3 produced valid plans
+ * 2/2 but 0/2 executed to ground truth (a node fails at runtime), in ~34 s.
+ * `auto` (Nexus Auto) stays available as a user PIN in the Model Access hub — never a lane.
  */
 const GLM_FIRST = { fast: 'glm-5p3-flash', orchestration: 'glm-5p3-flash', verification: 'glm-5p3' } as const;
 
