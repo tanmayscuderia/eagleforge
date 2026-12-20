@@ -35,7 +35,7 @@ try {
 if (probe !== 'available') {
   const reason = `BLOCKED: deployment proxy not serving models (${probe}) — server-side Fireworks key missing or network unreachable. Recorded as blocked, never as passed.`;
   const now = new Date().toISOString();
-  const records = Object.keys(TITLES).map((id) => ({ testId: 'MODEL-EVAL-' + id, category: 'model-eval', title: TITLES[id], priority: 'P1', status: 'blocked', commitSha: tested, environment: 'live-deployment', model, latencyMs: 0, usage: null, servedModel: null, errors: [reason], startedAt: now, completedAt: now }));
+  const records = Object.keys(TITLES).map((id) => ({ testId: 'MODEL-EVAL-' + id, category: 'model-eval', title: TITLES[id], priority: 'P1', status: 'blocked', commitSha: tested, environment: 'live-deployment', model: MODEL, latencyMs: 0, usage: null, servedModel: null, errors: [reason], startedAt: now, completedAt: now }));
   writeFileSync(join(RAW, 'model-evals.json'), JSON.stringify({ status: 'blocked', harness: 'grounded (real validator + executor)', reason, records }, null, 2));
   console.log(reason);
   process.exit(0);
