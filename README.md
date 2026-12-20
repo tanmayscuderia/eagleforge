@@ -5,15 +5,17 @@
 
 | | |
 |---|---|
-| Automated tests | **170 unit · 75 browser** (fail: 0) |
-| Tested commit | e92eaaa · deployed e92eaaa ✅ |
+| Automated tests | **190 unit · 78 browser** (fail: 0) |
+| Tested commit | aad3109 · deployed d1782b4 ⚠️ |
+| Gates executed | local (equivalent CI commands) |
+| Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **mismatch** → submission **not-ready** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
-| Model evaluations | ⛔ blocked (no key) |
-| Generated | 2026-12-19T13:08:52.313Z |
+| Model evaluations | ⛔ blocked (no provider access) — not verified |
+| Generated | 2026-12-20T11:17:48.307Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
@@ -68,8 +70,10 @@ app, same runtime.
 The **Model Access hub** (header chip) is the BYOK control room: four provider
 slots — Fireworks platform, Nexus account, Z.ai **Coding Plan**, Z.ai **API
 Plan** — each with a live model catalog fetched through the hardened proxy,
-pin-one-model or deterministic-lane routing, and keys that never leave this
-browser (session memory, or AES-GCM device-key encryption when remembered).
+pin-one-model or deterministic-lane routing, and keys that are held in this
+browser (session memory, or AES-GCM device-key encryption when remembered) and
+sent only to the hardened proxy for the provider calls you start — the proxy
+never persists them.
 Chat-only plans (Z.ai Coding Plan) have no catalog endpoint — the proxy
 verifies the key with a 1-token test call and serves the known GLM set.
 The header pill shows the honest state at a glance: `✦ AI · off / auto ·
@@ -82,7 +86,7 @@ slot / pinned model / deterministic fallback`.
   ([DESIGN.md](apps/web/DESIGN.md)) · dense bento layouts with tile-fluid
   numerals · responsive shell — copilot slide-over per layout mode, 0px
   horizontal overflow at 390/768 ([UI contract](docs/UI-CONTRACT.md))
-- 181 unit tests (170 web · 8 api · 3 mcp) + 81 browser E2E (75 + 6 llm-tier, CI vs preview) · nightly live audit vs the deploy · CI green · sessions persist locally
+- 200 unit tests (189 web · 8 api · 3 mcp) + 84 browser E2E (78 + 6 llm-tier, local preview or live) · nightly live audit vs the deploy · sessions persist locally. **Note:** hosted GitHub Actions is quota-blocked for this account — every gate below was executed locally with the exact CI commands (see the ledger's `evidenceSource`; no hosted CI run is claimed).
 - Quality Ledger: [quality/latest.json](quality/latest.json) — tested commit = deployed commit
 - See the [v2 tracker](docs/ROADMAP.md) for what ships next
 
@@ -108,8 +112,10 @@ pnpm install
 pnpm --filter @eagle/api dev              # :8787 — deterministic mode w/o key
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev              # :5173
-pnpm --filter @eagle/web test             # 170 unit tests (parsers, kernel, goldens, action-space invariants)
-pnpm test:e2e                             # 81 browser tests (75 + 6 llm-tier; E2E_LOCAL=1 → preview; default → live deploy)
+pnpm --filter @eagle/web test             # 189 unit tests (parsers, kernel, goldens, action-space invariants, composition validation, layout, templates)
+pnpm test:e2e                             # 84 browser tests (78 + 6 llm-tier; E2E_LOCAL=1 → preview; default → live deploy)
+pnpm eval:models                            # grounded model eval (real router → validator → executor); BLOCKED honestly without provider access
+pnpm quality:stamp quality/raw/*.json       # bind evidence to the tree key before quality:report
 pnpm test:visual                          # visual goldens vs design-baseline (local; --update re-baselines)
 pnpm quality:report                       # assemble the quality ledger
 ```

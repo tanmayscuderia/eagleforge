@@ -1,15 +1,31 @@
 # Quality Summary
 
-- **Tested commit:** e92eaaa725125a0bea37e481349cffebfa38dd7a
-- **Deployed commit:** e92eaaa725125a0bea37e481349cffebfa38dd7a
-- **Generated:** 2026-12-19T13:08:52.313Z
-- **Overall:** ✅ pass
+- **Tested commit:** aad3109b923780ce3e23b4b751ebcafd3121e5e6
+- **Deployed commit:** d1782b4e04a3ae9acdcc967e6889ed80dd74d8b5 ⚠️ MISMATCH
+- **Generated:** 2026-12-20T11:17:48.307Z
+- **Evidence source:** local (equivalent CI commands)
+- **Overall (deterministic gates):** ✅ pass
+
+## Qualifications
+
+| Qualification | Status |
+|---|---|
+| Deterministic execution | verified |
+| Model-enabled execution | blocked |
+| Deployment identity | mismatch |
+| Evidence matches tested tree | yes |
+| Submission readiness | **not-ready** |
+
+- ℹ Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.
+- ℹ Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).
+
+## Suites
 
 | Suite | Passed | Failed | Skipped/Blocked |
 |---|---|---|---|
-| unit | 170 | 0 | 0 |
+| unit | 190 | 0 | 0 |
 | integration | 0 | 0 | 0 |
-| browser | 75 | 0 | 6 |
+| browser | 78 | 0 | 6 |
 | smoke | 9 | 0 | 0 |
 | modelEvaluations | 0 | 0 | 6 |
 
