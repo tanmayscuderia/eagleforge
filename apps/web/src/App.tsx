@@ -2079,10 +2079,10 @@ export default function App() {
                 </div>
                 <div className="mt-4" data-testid="template-launchers">
                   <div className="eagle-label mb-2">Studio templates — one click, the same kernel</div>
-                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2">
                     {(Object.values(TEMPLATES) as WorkspaceTemplate[]).filter((t) => t.id !== 'combined-workstation').map((t) => (
                       <button key={t.id} data-testid={`template-${t.id}`} onClick={() => void launchTemplate(t.id)} disabled={busy}
-                        className="eagle-card p-3 text-left transition hover:border-[var(--accent)] disabled:opacity-60"
+                        className="eagle-panel eagle-panel-hover p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
                         title={`${t.tagline} ${t.limitations.join(' ')}`}>
                         <div className="text-sm font-semibold text-ink">{t.title}</div>
                         <div className="mt-1 line-clamp-2 text-xs text-muted">{t.tagline}</div>

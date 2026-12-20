@@ -120,6 +120,11 @@
 @layer base {
   html { scrollbar-color: rgba(124, 131, 152, 0.4) transparent; }
 
+  /* Tailwind v4 preflight leaves buttons on the default arrow — an enabled
+     control names its action with a pointer. Base layer, so any explicit
+     cursor in components/utilities (not-allowed, move, …) still wins. */
+  button:not(:disabled), [role='button']:not([aria-disabled='true']) { cursor: pointer; }
+
 body {
   background: var(--bg-stage);
   background-attachment: fixed;
@@ -399,6 +404,9 @@ input[type='range'].eagle-range::-webkit-slider-thumb:hover { transform: scale(1
   .eagle-hero .eagle-collapse { color: rgba(255, 255, 255, 0.56); }
   .eagle-hero .eagle-collapse:hover { background: rgba(255, 255, 255, 0.1); }
   .eagle-hero .eagle-panel { background: rgba(255, 255, 255, 0.055); box-shadow: none; }
+  /* hoverable panels keep a visible affordance in the hero — the context rule
+     above nulls the component hover's shadow, so lift the surface instead */
+  .eagle-hero .eagle-panel-hover:hover { background: rgba(255, 255, 255, 0.1); }
   .eagle-hero textarea { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
   .eagle-hero textarea::placeholder { color: rgba(255, 255, 255, 0.42); }
   .eagle-hero .eagle-chip { background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.9); }
