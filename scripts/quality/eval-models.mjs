@@ -81,7 +81,7 @@ console.log(`model evals: ${API} is serving (${access === 'server' ? 'server-hel
 const run = spawnSync('pnpm', ['--filter', '@eagle/web', 'exec', 'vitest', 'run', '--config', 'vitest.eval.config.ts', 'eval/'], {
   cwd: ROOT,
   stdio: 'inherit',
-  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? 'glm-5p3-flash', EVAL_FIREWORKS_KEY: access === 'byok' ? BYOK : '' },
+  env: { ...process.env, EVAL_LIVE: '1', EVAL_API_URL: API, EVAL_MODEL: MODEL, EVAL_FAST_MODEL: process.env.EVAL_FAST_MODEL ?? 'glm-5p3-flash', EVAL_REPAIR_MODEL: process.env.EVAL_REPAIR_MODEL ?? 'glm-5p3', EVAL_FIREWORKS_KEY: access === 'byok' ? BYOK : '' },
 });
 const code = run.status ?? 1;
 if (code !== 0) {
