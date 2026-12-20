@@ -2077,9 +2077,9 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                <div className="mt-4" data-testid="template-launchers">
+                <div className="@container mt-4" data-testid="template-launchers">
                   <div className="eagle-label mb-2">Studio templates — one click, the same kernel</div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
                     {(Object.values(TEMPLATES) as WorkspaceTemplate[]).filter((t) => t.id !== 'combined-workstation').map((t) => (
                       <button key={t.id} data-testid={`template-${t.id}`} onClick={() => void launchTemplate(t.id)} disabled={busy}
                         className="eagle-panel eagle-panel-hover p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
@@ -2631,7 +2631,8 @@ export default function App() {
                           business constraints: {snapshot.businessVerification.toUpperCase()}
                         </div>
                         <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
-                          execution: {snapshot.executionVerified ? 'VERIFIED' : 'INCOMPLETE'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                          {/* the matrix is the single source of truth — same label as the header badge, never a parallel "VERIFIED" */}
+                          execution: {badge.label}{snapshot.executionVerified ? '' : ' · nodes incomplete'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
                         </div>
                         {receipt && receipt.modelCalls.length > 0 && (
                           <div className="text-muted">
@@ -2688,7 +2689,8 @@ export default function App() {
                     business constraints: {snapshot.businessVerification.toUpperCase()}
                   </div>
                   <div className={snapshot.executionVerified ? 'text-emerald-600' : 'text-amber-600'}>
-                    execution: {snapshot.executionVerified ? 'VERIFIED' : 'INCOMPLETE'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
+                    {/* matrix label — identical to the header badge (kernel contract #4: one verification vocabulary) */}
+                    execution: {badge.label}{snapshot.executionVerified ? '' : ' · nodes incomplete'} · run {snapshot.runId.slice(0, 8)} · inputVersion {snapshot.inputVersion}
                   </div>
                   {receipt?.nodes.map((n) => (
                     <div key={n.nodeId} className="flex items-center gap-2">

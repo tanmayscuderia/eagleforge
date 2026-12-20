@@ -364,11 +364,13 @@ const TextBlock: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({
 );
 
 const StatusBadge: React.FC<{ comp: WorkspaceComponent; ctx: RenderContext }> = ({ comp, ctx }) => {
+  const bound = !!comp.bindings?.value;
   const value = resolveBinding(ctx, comp.bindings?.value) ?? comp.props.value;
   return (
     <Card comp={comp} label={String(comp.props.label ?? 'Status')} prominence={comp.props.prominence as string}
       actions={<span className="eagle-mono rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs text-sky-700">{String(value ?? '—')}</span>}>
-      <div className="text-xs text-muted">bound status value</div>
+      {/* honest provenance: a bound badge reads the committed snapshot — never a placeholder line */}
+      {bound ? <div className="text-xs text-muted">from the committed snapshot</div> : null}
     </Card>
   );
 };
