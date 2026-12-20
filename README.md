@@ -6,16 +6,16 @@
 | | |
 |---|---|
 | Automated tests | **190 unit · 78 browser** (fail: 0) |
-| Tested commit | aad3109 · deployed d1782b4 ⚠️ |
+| Tested commit | 46fdf4c · deployed 46fdf4c ✅ |
 | Gates executed | local (equivalent CI commands) |
-| Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **mismatch** → submission **not-ready** |
+| Qualifications | deterministic **verified** · model-enabled **blocked** · deployment identity **verified** → submission **ready-with-limitations** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ⛔ blocked (no provider access) — not verified |
-| Generated | 2026-12-20T11:17:48.307Z |
+| Generated | 2026-12-20T11:28:47.039Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
