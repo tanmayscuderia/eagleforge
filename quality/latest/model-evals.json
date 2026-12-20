@@ -2,13 +2,13 @@
   "status": "measured-partial",
   "harness": "grounded (real validator + executor)",
   "access": "server",
-  "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
+  "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
   "records": [
     {
       "testId": "MODEL-EVAL-A",
       "title": "bare model",
       "status": "failed",
-      "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
+      "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
       "model": "glm-5p3-flash",
       "provider": "server",
       "servedModels": [
@@ -16,9 +16,9 @@
       ],
       "fastModelUsed": true,
       "modelCalls": 1,
-      "latencyMs": 8969,
+      "latencyMs": 4463,
       "inputTokens": 162,
-      "outputTokens": 1334,
+      "outputTokens": 574,
       "validFirstAttempt": false,
       "validAfterRepair": null,
       "repairRounds": 0,
@@ -43,14 +43,14 @@
         "Single objective (pricing) — a corpus, not a benchmark",
         "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
       ],
-      "startedAt": "2026-12-20T21:30:18.747Z",
-      "completedAt": "2026-12-20T21:30:27.729Z"
+      "startedAt": "2026-12-20T21:39:25.780Z",
+      "completedAt": "2026-12-20T21:39:30.245Z"
     },
     {
       "testId": "MODEL-EVAL-B",
       "title": "+ composition contract",
       "status": "failed",
-      "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
+      "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
       "model": "glm-5p3-flash",
       "provider": "server",
       "servedModels": [
@@ -58,9 +58,9 @@
       ],
       "fastModelUsed": true,
       "modelCalls": 1,
-      "latencyMs": 9239,
+      "latencyMs": 6947,
       "inputTokens": 362,
-      "outputTokens": 1438,
+      "outputTokens": 1133,
       "validFirstAttempt": false,
       "validAfterRepair": null,
       "repairRounds": 0,
@@ -79,23 +79,22 @@
         "at18": "not-applicable"
       },
       "errors": [
-        "unknown capability: finance.discountedRevenue",
-        "unknown capability: finance.grossProfit",
-        "unknown capability: finance.grossMargin",
-        "unknown capability: rules.marginFloor"
+        "unknown capability: pricing.discountedRevenue",
+        "unknown capability: pricing.grossProfit",
+        "unknown capability: pricing.grossMargin"
       ],
       "limitations": [
         "Single objective (pricing) — a corpus, not a benchmark",
         "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
       ],
-      "startedAt": "2026-12-20T21:30:27.729Z",
-      "completedAt": "2026-12-20T21:30:36.970Z"
+      "startedAt": "2026-12-20T21:39:30.245Z",
+      "completedAt": "2026-12-20T21:39:37.192Z"
     },
     {
       "testId": "MODEL-EVAL-C",
       "title": "+ retrieval (bounded inventory + template)",
       "status": "failed",
-      "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
+      "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
       "model": "glm-5p3-flash",
       "provider": "server",
       "servedModels": [
@@ -103,9 +102,9 @@
       ],
       "fastModelUsed": true,
       "modelCalls": 1,
-      "latencyMs": 10122,
+      "latencyMs": 13309,
       "inputTokens": 501,
-      "outputTokens": 1529,
+      "outputTokens": 2072,
       "validFirstAttempt": true,
       "validAfterRepair": null,
       "repairRounds": 0,
@@ -128,14 +127,14 @@
         "Single objective (pricing) — a corpus, not a benchmark",
         "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
       ],
-      "startedAt": "2026-12-20T21:30:36.970Z",
-      "completedAt": "2026-12-20T21:30:47.092Z"
+      "startedAt": "2026-12-20T21:39:37.192Z",
+      "completedAt": "2026-12-20T21:39:50.501Z"
     },
     {
       "testId": "MODEL-EVAL-D",
       "title": "+ DAG rules",
       "status": "failed",
-      "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
+      "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
       "model": "glm-5p3-flash",
       "provider": "server",
       "servedModels": [
@@ -143,18 +142,18 @@
       ],
       "fastModelUsed": true,
       "modelCalls": 1,
-      "latencyMs": 17681,
+      "latencyMs": 16754,
       "inputTokens": 565,
-      "outputTokens": 2770,
+      "outputTokens": 2593,
       "validFirstAttempt": true,
       "validAfterRepair": null,
       "repairRounds": 0,
-      "executableDag": false,
+      "executableDag": true,
       "bindingIntegrity": true,
       "templateSelection": "decision-studio",
       "groundTruth": {
-        "marginAt12": null,
-        "marginAt18": null,
+        "marginAt12": 39.6,
+        "marginAt18": 42.5,
         "expected12": 25.97,
         "expected18": 20.55,
         "pass": false
@@ -168,14 +167,14 @@
         "Single objective (pricing) — a corpus, not a benchmark",
         "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
       ],
-      "startedAt": "2026-12-20T21:30:47.092Z",
-      "completedAt": "2026-12-20T21:31:04.773Z"
+      "startedAt": "2026-12-20T21:39:50.501Z",
+      "completedAt": "2026-12-20T21:40:07.255Z"
     },
     {
       "testId": "MODEL-EVAL-E",
       "title": "+ real validator repair",
-      "status": "failed",
-      "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
+      "status": "passed",
+      "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
       "model": "glm-5p3-flash",
       "provider": "server",
       "servedModels": [
@@ -183,49 +182,9 @@
       ],
       "fastModelUsed": true,
       "modelCalls": 1,
-      "latencyMs": 14325,
+      "latencyMs": 12643,
       "inputTokens": 586,
-      "outputTokens": 2175,
-      "validFirstAttempt": true,
-      "validAfterRepair": null,
-      "repairRounds": 0,
-      "executableDag": false,
-      "bindingIntegrity": true,
-      "templateSelection": "decision-studio",
-      "groundTruth": {
-        "marginAt12": null,
-        "marginAt18": null,
-        "expected12": 25.97,
-        "expected18": 20.55,
-        "pass": false
-      },
-      "businessRule": {
-        "at12": "failed",
-        "at18": "failed"
-      },
-      "errors": [],
-      "limitations": [
-        "Single objective (pricing) — a corpus, not a benchmark",
-        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
-      ],
-      "startedAt": "2026-12-20T21:31:04.773Z",
-      "completedAt": "2026-12-20T21:31:19.098Z"
-    },
-    {
-      "testId": "MODEL-EVAL-F",
-      "title": "+ two-phase routing",
-      "status": "passed",
-      "commitSha": "010292b3569a096af40d365a807b6216dbd04a21",
-      "model": "glm-5p3-flash",
-      "provider": "server",
-      "servedModels": [
-        "glm-5p3-flash"
-      ],
-      "fastModelUsed": true,
-      "modelCalls": 2,
-      "latencyMs": 20594,
-      "inputTokens": 841,
-      "outputTokens": 2686,
+      "outputTokens": 2050,
       "validFirstAttempt": true,
       "validAfterRepair": null,
       "repairRounds": 0,
@@ -248,8 +207,48 @@
         "Single objective (pricing) — a corpus, not a benchmark",
         "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
       ],
-      "startedAt": "2026-12-20T21:31:19.098Z",
-      "completedAt": "2026-12-20T21:31:39.692Z"
+      "startedAt": "2026-12-20T21:40:07.255Z",
+      "completedAt": "2026-12-20T21:40:19.898Z"
+    },
+    {
+      "testId": "MODEL-EVAL-F",
+      "title": "+ two-phase routing",
+      "status": "passed",
+      "commitSha": "d921848f7a98ebb9521ca38d238b20cf78ee80a1",
+      "model": "glm-5p3-flash",
+      "provider": "server",
+      "servedModels": [
+        "glm-5p3-flash"
+      ],
+      "fastModelUsed": true,
+      "modelCalls": 2,
+      "latencyMs": 14433,
+      "inputTokens": 841,
+      "outputTokens": 2051,
+      "validFirstAttempt": true,
+      "validAfterRepair": null,
+      "repairRounds": 0,
+      "executableDag": true,
+      "bindingIntegrity": true,
+      "templateSelection": "decision-studio",
+      "groundTruth": {
+        "marginAt12": 25.97,
+        "marginAt18": 20.55,
+        "expected12": 25.97,
+        "expected18": 20.55,
+        "pass": true
+      },
+      "businessRule": {
+        "at12": "failed",
+        "at18": "failed"
+      },
+      "errors": [],
+      "limitations": [
+        "Single objective (pricing) — a corpus, not a benchmark",
+        "Ground truth executed with the REAL PlanExecutor + validateComposition — not a prompt-only check"
+      ],
+      "startedAt": "2026-12-20T21:40:19.898Z",
+      "completedAt": "2026-12-20T21:40:34.331Z"
     }
   ]
 }
