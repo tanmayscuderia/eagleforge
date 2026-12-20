@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** 46fdf4cb8338d3edf5209335c5791dd7913cf7ba
-- **Deployed commit:** 46fdf4cb8338d3edf5209335c5791dd7913cf7ba
-- **Generated:** 2026-12-20T11:28:47.039Z
+- **Tested commit:** 149822c03a6a4b7be9902dd53c4edef57f9980c9
+- **Deployed commit:** 18027068fe7c1e583af717055a478360354c67d3 ⚠️ MISMATCH
+- **Generated:** 2026-12-20T11:51:58.642Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -12,9 +12,9 @@
 |---|---|
 | Deterministic execution | verified |
 | Model-enabled execution | blocked |
-| Deployment identity | verified |
+| Deployment identity | mismatch |
 | Evidence matches tested tree | yes |
-| Submission readiness | **ready-with-limitations** |
+| Submission readiness | **not-ready** |
 
 - ℹ Model-enabled execution NOT verified: the eval harness was blocked (no provider access). Deterministic gates are independent of this.
 - ℹ Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).
