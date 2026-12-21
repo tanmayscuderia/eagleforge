@@ -957,14 +957,15 @@ test('DOCVIEW-E2E-001: a PDF drop lands in workstation by default — the real p
   // the copilot's left rule is a separator carrying its width; a drag left widens it and the width is kept
   const handle = page.getByRole('separator', { name: 'Resize the copilot' });
   await expect(handle).toHaveAttribute('aria-valuenow', '320');
-  const copilot = page.locator('aside', { has: page.getByTestId('copilot-thread') });
   const hb = (await handle.boundingBox())!;
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
   await page.mouse.down();
   await page.mouse.move(hb.x + hb.width / 2 - 80, hb.y + hb.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(handle).toHaveAttribute('aria-valuenow', '400');
-  await expect.poll(async () => Math.round((await copilot.boundingBox())!.width)).toBe(400);
+  // the separator lives inside the copilot aside — measure that element directly
+  const copilotWidth = () => handle.evaluate((el) => Math.round((el.parentElement as HTMLElement).getBoundingClientRect().width));
+  await expect.poll(copilotWidth).toBe(400);
   expect(await page.evaluate(() => localStorage.getItem('eagleforge.copilotW'))).toBe('400');
 });
 
