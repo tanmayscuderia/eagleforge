@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | Automated tests | **209 unit · 87 browser** (fail: 0) |
-| Tested commit | 8034220 · deployed 8034220 ✅ |
+| Tested commit | 9befcf2 · deployed 9befcf2 ✅ |
 | Gates executed | local (equivalent CI commands) |
 | Qualifications | deterministic **verified** · model-enabled **partial** · deployment identity **verified** → submission **ready-with-limitations** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
@@ -15,7 +15,7 @@
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ✅ 1/6 grounded (real validator + executor) |
-| Generated | 2026-12-21T04:07:16.238Z |
+| Generated | 2026-12-21T04:36:16.348Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
