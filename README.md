@@ -20,6 +20,8 @@
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
 
+[![EagleForge — drop a file, get a verified studio](apps/web/public/shots/hero.gif)](https://srv1300765.hstgr.cloud/eagleforge/)
+
 **Software that forms like a liquid — and proves it.** Drop anything (28
 formats): a deterministic studio lands in ~150–260 ms, then the model — if
 you connected one — reasons about your data and recomposes the workspace
