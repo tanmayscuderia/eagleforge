@@ -933,4 +933,56 @@ test('TPL-01: Home template launchers build Decision Studio and Data Intelligenc
   await expect(page.getByText('VERIFIED').first()).toBeVisible({ timeout: 30_000 });
 });
 
+/* ── Sketch round: workstation by default · resizable panes · the document on stage · local PDF merge ── */
+
+test('DOCVIEW-E2E-001: a PDF drop lands in workstation by default — the real page on stage, the Analysis rail, a copilot that drags and stays', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([{ name: 'policy.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(FIX('generated/policy.pdf')) }]);
+  await expect(page.getByText('Document Studio')).toBeVisible({ timeout: 45_000 });
+  // no mode click: a fresh profile IS the workstation (the default, not a stored choice)
+  await expect(page.locator('div[data-mode="workstation"]')).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => localStorage.getItem('eagleforge.mode'))).toBeNull();
+  // the document itself — a rasterized page, rendered locally
+  const viewer = page.locator('[data-testid="doc-viewer"]');
+  await expect(viewer).toBeVisible();
+  await expect(viewer).toContainText('policy.pdf');
+  await expect(page.locator('[data-testid="doc-page"] canvas').first()).toBeVisible({ timeout: 30_000 });
+  // the analysis rail is named and sits under the stage with the verification + export
+  const rail = page.locator('[data-testid="analysis-rail"]');
+  await expect(rail).toBeVisible();
+  await expect(rail).toContainText('Analysis');
+  await expect(rail).toContainText('Export extracted text');
+  // the copilot's left rule is a separator carrying its width; a drag left widens it and the width is kept
+  const handle = page.getByRole('separator', { name: 'Resize the copilot' });
+  await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  const copilot = page.locator('aside', { has: page.getByTestId('copilot-thread') });
+  const hb = (await handle.boundingBox())!;
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hb.x + hb.width / 2 - 80, hb.y + hb.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute('aria-valuenow', '400');
+  await expect.poll(async () => Math.round((await copilot.boundingBox())!.width)).toBe(400);
+  expect(await page.evaluate(() => localStorage.getItem('eagleforge.copilotW'))).toBe('400');
+});
+
+test('DOCMERGE-E2E-001: two PDFs in one drop → the options bar → merge into ONE PDF → a single Document Studio carrying every page', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#file-input').setInputFiles([
+    { name: 'products-sheet.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(FIX('generated/products-sheet.pdf')) },
+    { name: 'policy.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(FIX('generated/policy.pdf')) },
+  ]);
+  const options = page.locator('[data-testid="doc-options"]');
+  await expect(options).toBeVisible({ timeout: 90_000 }); // two studios from one drop → the options bar
+  await expect(options).toContainText('2 workspaces');
+  await expect(options).toContainText('Combine into one workstation');
+  await page.getByRole('button', { name: /Merge 2 PDFs into one/ }).click();
+  const viewer = page.locator('[data-testid="doc-viewer"]');
+  await expect(viewer).toContainText('products-sheet +1 merged.pdf', { timeout: 60_000 });
+  await expect(viewer).toContainText('2 pages'); // one page per source — nothing lost, nothing re-rendered
+  await expect(page.locator('[data-testid="doc-page"] canvas')).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Document Studio' })).toBeVisible();
+  await expect(page.locator('[data-testid="analysis-rail"]')).toBeVisible();
+});
+
 

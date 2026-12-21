@@ -1,7 +1,7 @@
 # UI Contract — frozen hooks (Phase 0 freeze)
 
-**Source of truth:** `e2e/*.spec.mts` — 91 tests across 6 specs (agent 9 ·
-recipes 2 · llm 6 · user-journeys 12 · workspace 25 · workstation 38).
+**Source of truth:** `e2e/*.spec.mts` — 93 tests across 6 specs (agent 9 ·
+recipes 2 · llm 6 · user-journeys 12 · workspace 25 · workstation 40).
 
 **Rule:** a hook listed here may only change in the same commit that updates
 the specs using it **and** this document. Anything NOT listed may change
