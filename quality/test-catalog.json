@@ -723,6 +723,18 @@
         "mergedPdfPages": 2,
         "singleDocumentStudio": true
       }
+    },
+    {
+      "id": "AGENT-E2E-010",
+      "title": "AGENT-E2E-010: Copilot at rest, Agent at work — the turn streams on the wire, the thinking panel shows while busy, the reply lands whole",
+      "priority": "P0",
+      "expected": {
+        "headingAgentWhileBusy": true,
+        "thinkingPanelWhileBusy": true,
+        "wireStreams": true,
+        "replyLandsWhole": true,
+        "reasoningNeverPaintedAsReply": true
+      }
     }
   ],
   "smoke": [

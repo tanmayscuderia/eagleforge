@@ -1835,7 +1835,7 @@ export default function App() {
   // The copilot — agent loop + layered memory + task tree (shell hook). Declared
   // AFTER dispatchAction/buildWorkspace: agentAct's dep array reads them here.
   const {
-    agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, taskTree, memTick,
+    agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, agentThinking, taskTree, memTick,
     agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct, agentNewChat,
   } = useAgentCopilot({
     objective, mediaFile, selection, ingestedKindsRef, currentKeys, ensureServerProbe,
@@ -3067,7 +3067,11 @@ export default function App() {
                 <div className={copilotInnerCls}>
                   {/* ── header — controls only; diagnostics never lead ── */}
                   <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-[var(--hairline)] px-3 py-2">
-                    <span className="font-display text-[17px] leading-none text-ink">Copilot</span>
+                    {/* Copilot at rest, Agent at work — the heading names the state honestly */}
+                    <span data-testid="copilot-heading" className="inline-flex items-center gap-1.5 font-display text-[17px] leading-none text-ink">
+                      {agentBusy ? 'Agent' : 'Copilot'}
+                      {agentBusy && <span aria-hidden className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />}
+                    </span>
                     <div className="flex items-center gap-1">
                       {agentBusy && (
                         <button data-testid="agent-stop" title="Stop the agent loop — it reports what completed" className="eagle-btn eagle-btn-danger px-2 py-1 text-[11px]" onClick={() => { const c = agentAbortRef.current; if (c) c.abort(); }}>■ stop</button>
@@ -3151,8 +3155,19 @@ export default function App() {
                       </div>
                     )}
                     {agentBusy && (
-                      <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2" role="status" aria-label="The agent is working">
-                        <span className="eagle-typing" aria-hidden><span /><span /><span /></span>
+                      // The thinking stream: the model's REAL reasoning tokens, live (SSE).
+                      // Answer tokens are withheld — the reply lands whole when the turn ends.
+                      <div data-testid="agent-thinking" data-phase={agentThinking?.phase ?? 'thinking'} className="eagle-settle mt-2 w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2" role="status" aria-label="The agent is working">
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="eagle-typing" aria-hidden><span /><span /><span /></span>
+                          <span className="eagle-label">{agentThinking?.phase === 'writing' ? 'writing the answer…' : agentThinking?.phase === 'working' ? 'running tools…' : 'thinking…'}</span>
+                          <span className="eagle-mono ml-auto text-muted">{agentThinking?.phase === 'writing' ? 'lands whole' : 'live'}</span>
+                        </div>
+                        {agentThinking?.text && (
+                          <div className="mt-1.5 flex max-h-28 flex-col justify-end overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, transparent, black 24%)', WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 24%)' }}>
+                            <div className="eagle-mono whitespace-pre-wrap break-words text-[11px] leading-relaxed text-muted">{agentThinking.text}</div>
+                          </div>
+                        )}
                       </div>
                     )}
                     <div ref={threadEndRef} />

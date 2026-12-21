@@ -57,7 +57,16 @@ Every mutation — human or model — flows through `dispatchWorkspaceAction` /
 tool loop over the same chat-completions lane. The loop carries layered memory
 (see `docs/AGENT-MEMORY.md`), maintains a session task tree, reflects
 (thinking enabled, bounded) after tool failures, and is stoppable
-(AbortController → Jobs panel → honest "what completed" reply). Tools:
+(AbortController → Jobs panel → honest "what completed" reply).
+
+**Thinking stream.** When the host passes `onThinking`, every model turn of the
+run streams (SSE through `apps/api` — `chat({ stream: true, onDelta })` in
+`@eagle/intelligence-router`; the assembled outcome is identical to the buffered
+path's, and a non-stream JSON body is accepted as a fallback). Phases:
+`thinking` (reasoning tokens, live) → `working` (tools executing) → `writing`
+(answer tokens arriving but WITHHELD). Replies are always returned whole —
+reasoning is a stream, never a conversation turn. The panel names itself
+**Agent** while it runs. Tools:
 
 | Tool | Effect |
 |---|---|

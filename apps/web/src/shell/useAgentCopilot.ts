@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { useEagle, routerConfig } from '../state/store';
-import { runAgentTurn } from '../lib/agentLoop';
+import { runAgentTurn, type AgentThinking } from '../lib/agentLoop';
 import {
   saveFact, recallFacts, findPlaybook, loadThread, appendThread, loadTasks, saveTasks,
   taskOutcomeSummary, hydrateFacts, hydratePlaybooks, renderMemoryBlock, redactSecrets, datasetFingerprint, type AgentTask,
@@ -71,6 +71,8 @@ export function useAgentCopilot({
   const [agentMessages, setAgentMessages] = useState<Array<{ id: number; role: 'you' | 'agent' | 'tool'; text: string }>>([]);
   const agentAbortRef = useRef<AbortController | null>(null); // stop plumbing — the loop + tools see this signal
   const [agentBusy, setAgentBusy] = useState(false);
+  /** Live thinking stream — the model's reasoning while the loop runs; cleared when the reply lands whole. */
+  const [agentThinking, setAgentThinking] = useState<AgentThinking | null>(null);
   const [taskTree, setTaskTree] = useState<AgentTask[]>([]); // L2 task state — persisted per session
   const [memTick, setMemTick] = useState(0); // re-render tick after async memory hydration
   const [agentInput, setAgentInput] = useState('');
@@ -234,6 +236,25 @@ export function useAgentCopilot({
       agentAbortRef.current = abort;
       setAgentBusy(true);
       const jobA = jobs.begin('agent loop — ' + t.slice(0, 40), 'agent');
+      // Thinking stream → the UI at ≤ ~11 fps: every token is accounted for, the
+      // render cost is not. Owner-bound like every other paint in this turn.
+      let pendThinking: AgentThinking | null = null;
+      let thinkTimer: ReturnType<typeof setTimeout> | null = null;
+      const flushThinking = () => {
+        thinkTimer = null;
+        const next = pendThinking;
+        pendThinking = null;
+        if (next && isCurrentChat()) setAgentThinking(next);
+      };
+      const emitThinking = (next: AgentThinking) => {
+        pendThinking = next;
+        if (thinkTimer == null) thinkTimer = setTimeout(flushThinking, 90);
+      };
+      const clearThinking = () => {
+        if (thinkTimer != null) { clearTimeout(thinkTimer); thinkTimer = null; }
+        pendThinking = null;
+        setAgentThinking(null);
+      };
       try {
       note('Operating the kernel…');
       // Layered memory: L0 thread (persisted) · L1 episodic · L2 facts + tree · L3 playbook
@@ -258,6 +279,7 @@ export function useAgentCopilot({
         history: hist.slice(-8).map((h) => ({ role: h.role, text: h.text })),
         signal: abort.signal,
         onTasks: (next) => { setTaskTree(next); void saveTasks(sid, next); },
+        onThinking: emitThinking,
         workspaceBrief: (() => {
           const s = useEagle.getState();
           return [
@@ -438,6 +460,7 @@ export function useAgentCopilot({
         // only the turn that owns the slot releases it — a newer turn in a newer chat keeps its own controller
         if (agentAbortRef.current === abort) {
           setAgentBusy(false);
+          clearThinking(); // the reply has landed whole — the stream is over
           agentAbortRef.current = null;
         }
       }
@@ -524,7 +547,7 @@ export function useAgentCopilot({
   }, [pushMsg]);
 
   return {
-    agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, taskTree, memTick,
+    agentStream, setAgentStream, agentMessages, pushMsg, agentBusy, agentThinking, taskTree, memTick,
     agentInput, setAgentInput, lastReasoning, setLastReasoning, threadEndRef, agentAbortRef, agentAct, agentNewChat,
   };
 }
