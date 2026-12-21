@@ -119,9 +119,26 @@ status (pair with the exact words: VERIFIED, ⚠ FAIL).
 
 ## 6 · Modes
 
-`[data-mode='liquid'|'focus'|'workstation']` on the root. Workstation density
-overrides live ONLY in eagle-context (padding/numeral size). The layout
-switcher is `SegmentedControl`-style chips — active accent + `--accent-fg`.
+`[data-mode='liquid'|'focus'|'workstation']` on the root — **`workstation`
+is the default** (every studio, every device; a stored choice is kept).
+Workstation density overrides live ONLY in eagle-context (padding/numeral
+size). The layout switcher is `SegmentedControl`-style chips — active accent
++ `--accent-fg`.
+
+**Resizable panes.** Three edges drag and stay where the user leaves them:
+the copilot's left rule (`copilot-resize`), the rule between the stage and
+the **Analysis** rail (`analysis-rail`, workstation), and the bottom edge of
+the document **Source** pane (`doc-viewer`). The handle is `SplitHandle` — a
+hairline at rest, copper on hover or drag, 8px wide, `role="separator"`
+carrying the size as its aria value, arrows/Home/End on the keyboard. No
+grip icons, no double borders: the rule is the affordance. Sizes persist
+(`eagleforge.copilotW` · `analysisH` · `docViewH`); the rail's `auto height`
+returns to content height.
+
+**The document itself.** A Document Studio shows the source above its
+analysis: real PDF pages (white sheets on the ground, locally rasterized,
+"show more" rather than all at once) or Word blocks, each labelled honestly
+about what it is.
 
 ## 7 · The copilot is a chat
 

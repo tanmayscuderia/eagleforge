@@ -14,7 +14,7 @@ pnpm install
 pnpm --filter @eagle/api dev                      # :8787 (deterministic w/o key)
 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev
 pnpm --filter @eagle/web dev                      # :5173 (proxies /eagleforge/api)
-pnpm --filter @eagle/web test                     # 206 unit tests (217 workspace-wide: 206 web · 8 api · 3 mcp)
+pnpm --filter @eagle/web test                     # 209 unit tests (220 workspace-wide: 209 web · 8 api · 3 mcp)
 pnpm test:e2e                                     # 91 browser tests (85 + 6 llm-tier) · nightly live audit via quality-report
 E2E_LOCAL=1 E2E_BASE_URL=http://127.0.0.1:4173/eagleforge/ pnpm test:e2e   # the LOCAL preview instead of live — BOTH vars, see below
 pnpm quality:stamp quality/raw/unit-results.json quality/raw/browser-results.json quality/raw/model-evals.json   # bind evidence to the tree key

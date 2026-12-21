@@ -9,6 +9,10 @@ const S: React.FC<{ d: string; size?: number; className?: string }> = ({ d, size
 );
 
 export const IconHome = (p: { size?: number; className?: string }) => <S {...p} d="M4 11 12 4l8 7M6 10v9h12v-9" />
+/** Two sheets becoming one — the PDF merge action. */
+export const IconMerge = (p: { size?: number; className?: string }) => <S {...p} d="M8 3h7l4 4v12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3v4h4M4 7v13a1 1 0 0 0 1 1h11" />
+/** A grip of dots — the drag affordance label for resizable panes. */
+export const IconGrip = (p: { size?: number; className?: string }) => <S {...p} d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
 export const IconGrid = (p: { size?: number; className?: string }) => <S {...p} d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />;
 export const IconLens = (p: { size?: number }) => (
   <svg width={p?.size ?? 16} height={p?.size ?? 16} viewBox="0 0 24 24" fill="none" stroke="currentColor"

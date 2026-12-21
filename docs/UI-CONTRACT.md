@@ -35,6 +35,12 @@ freely during the rewrite. Baselines: `apps/web/design-baseline/`.
 | `[data-testid="recipe-banner"]` · `recipe-steps` · `recipe-followups` · `recipe-sample-note` | 7 | the recipe the current workspace runs under |
 | `window.__eagleforge.identity()` | 3 | read-only test affordance: `{workspaceId, sessionId, artifacts, runId, recipeId}` |
 | `[data-testid="agent-trace-toggle"]` · `[data-testid="agent-trace"]` | 2 | copilot diagnostics on demand — the conversation leads; the trace (jobs · events · memory · reasoning · execution) is one toggle away |
+| `[data-testid="copilot-resize"]` · `[data-testid="analysis-rail"]` | — | resizable panes: `role="separator"` whose `aria-valuenow` is the size in px; a dragged width/height persists (`eagleforge.copilotW` · `eagleforge.analysisH`). `div[data-region="bottom"]` is now the rail's wrapper — its grid sits one level deeper (text/role lookups are unaffected) |
+| `[data-testid="doc-viewer"]` · `doc-viewer-pages` · `doc-page` · `[data-testid="doc-options"]` | — | the document itself on stage — PDF pages rasterized locally, Word as blocks (height persists: `eagleforge.docViewH`) — and the multi-drop options bar: merge the PDFs into one · combine into one workstation · switch |
+
+**Default layout mode is `workstation`** (every studio, every device). A stored
+`eagleforge.mode` choice is honoured; a `liquid` stored before the switch is
+migrated once (`eagleforge.mode.v2`), and an explicit later choice always sticks.
 
 ## 2. Text anchors — exact strings
 

@@ -38,7 +38,7 @@ import { mortarCapabilitiesCap } from './lib/eaglekitCaps';
 import { agentDocumentCaps } from './lib/documentCapabilities';
 import { kitEmbedCap } from './lib/jellykit/embedCapability';
 import { makeLocalTranscribeCap } from './lib/localTranscribe';
-import { dedupeFiles, pagesToCsv } from './lib/documents';
+import { dedupeFiles, pagesToCsv, mergePdfs } from './lib/documents';
 import { detectKind, SUPPORTED_SUMMARY, SIZE_CAPS, isDocumentKind, isTableKind, type FileKind } from './lib/detect';
 import { filesFromZip, fileFromGz } from './lib/archives';
 import { listTables, registerDataset, warmDuckDB, setDuckDBWorkspace } from './lib/duckdb';
@@ -47,7 +47,9 @@ import { WorkspaceComponent, verificationBadge } from '@eagle/contracts';
 import { validateComponentSpec } from '@eagle/contracts';
 import type { WorkspaceSelection, ActionRequest } from '@eagle/contracts';
 import { classifyDrop, type DropBrief } from './lib/classifyDrop';
-import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck } from './ui/icons';
+import { IconHome, IconGrid, IconLens, IconVault, IconBrand, IconUpload, IconBolt, IconMic, IconHistory, IconCheck, IconMerge } from './ui/icons';
+import { SplitHandle } from './ui/primitives';
+import { DocumentSourceViewer } from './shell/DocumentSourceViewer';
 import type { ExecutionPlan, ExecutionReceipt, ExecutionSnapshot, WorkspaceAction, WorkspaceSpec, ActionType, NodeStatus, ExecutionNode, WorkspaceBinding } from '@eagle/contracts';
 import { useActivityLog } from './shell/useActivityLog';
 import { useSessions } from './shell/useSessions';
@@ -151,6 +153,18 @@ export default function App() {
   const [kitPanel, setKitPanel] = useState(false);
   const [headerMenu, setHeaderMenu] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  /** Copilot width in px — dragged once, kept (PR-RESIZE). */
+  const [copilotW, setCopilotW] = useState(() => { try { const n = Number(localStorage.getItem('eagleforge.copilotW')); return Number.isFinite(n) && n >= 280 && n <= 720 ? n : 320; } catch { return 320; } });
+  /** Source-pane height for the document viewer (px) — dragged once, kept. */
+  const [docViewH, setDocViewH] = useState(() => { try { const n = Number(localStorage.getItem('eagleforge.docViewH')); return Number.isFinite(n) && n >= 220 ? n : 560; } catch { return 560; } });
+  /**
+   * The document the CURRENT workspace was built from (PR-DOCVIEW) — keyed
+   * by workspace id, so a restored or replaced studio never shows a stale
+   * source. Null for every non-document studio.
+   */
+  const [docSource, setDocSource] = useState<{ file: File; kind: FileKind; workspaceId: string } | null>(null);
+  /** The files behind the LAST multi-workspace drop — the options bar acts on these, never on a later drop. */
+  const lastBatchFilesRef = useRef<Array<{ file: File; kind: string }>>([]);
 
   const [shotIdx, setShotIdx] = useState(0);
   const [traceOpen, setTraceOpen] = useState(() => { try { return localStorage.getItem('eagleforge.trace') === 'open'; } catch { return false; } }); // diagnostics sit behind the trace toggle — the conversation leads (the preference survives a reload)
@@ -258,14 +272,28 @@ export default function App() {
   } = useMediaOps({ appendSpecCards, addLog, setKeyPanel, setSuggested, getBuildEpoch });
   const jobsList = useJobs();
   const eventList = useEvents();
-  const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => ((localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus') ?? 'liquid'));
+  const [layoutMode, setLayoutModeState] = useState<'liquid' | 'workstation' | 'focus'>(() => {
+    // WORKSTATION IS THE DEFAULT — every studio, every device. A stored
+    // choice is honoured; a stored 'liquid' from before this switch is
+    // migrated once (flagged) so nobody is stranded on the old default,
+    // and an explicit later choice is always kept.
+    try {
+      const stored = localStorage.getItem('eagleforge.mode') as 'liquid' | 'workstation' | 'focus' | null;
+      if (stored === 'liquid' && !localStorage.getItem('eagleforge.mode.v2')) {
+        localStorage.setItem('eagleforge.mode', 'workstation');
+        localStorage.setItem('eagleforge.mode.v2', '1');
+        return 'workstation';
+      }
+      return stored ?? 'workstation';
+    } catch { return 'workstation'; }
+  });
 
   // Copilot placement (all class strings literal — Tailwind scans source):
   // liquid → slide-over below xl, docked at xl · workstation (dense pro
   // surface) → slide-over below lg, docked at lg · focus → hidden.
   const copilotAsideCls = layoutMode === 'focus'
     ? 'hidden'
-    : `w-80 max-w-[85vw] shrink-0 fixed inset-y-2 right-2 z-40 transition-transform duration-300 ${
+    : `max-w-[85vw] shrink-0 fixed inset-y-2 right-2 z-40 transition-transform duration-300 ${
         copilotOpen
           ? layoutMode === 'workstation' ? 'translate-x-0 max-lg:visible' : 'translate-x-0 max-xl:visible'
           : layoutMode === 'workstation' ? 'translate-x-[110%] max-lg:invisible' : 'translate-x-[110%] max-xl:invisible'
@@ -281,7 +309,7 @@ export default function App() {
   const copilotFabCls = layoutMode === 'workstation' ? 'eagle-btn eagle-btn-primary fixed bottom-24 right-4 z-30 shadow-lg lg:hidden' : 'eagle-btn eagle-btn-primary fixed bottom-24 right-4 z-30 shadow-lg xl:hidden';
   const copilotBackdropCls = layoutMode === 'workstation' ? 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] lg:hidden' : 'fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] xl:hidden';
   const copilotCloseCls = layoutMode === 'workstation' ? 'eagle-chip px-2 lg:hidden' : 'eagle-chip px-2 xl:hidden';
-  const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); } catch { /* ignore */ } };
+  const setLayoutMode = (m: 'liquid' | 'workstation' | 'focus') => { setLayoutModeState(m); try { localStorage.setItem('eagleforge.mode', m); localStorage.setItem('eagleforge.mode.v2', '1'); } catch { /* ignore */ } };
   /** Server-held key state — a lazy probe decides honestly whether THIS deployment serves (models + STT) without BYOK. */
   const serverModelRef = useRef(false);
   const serverProbeRef = useRef<Promise<boolean> | null>(null);
@@ -725,7 +753,9 @@ export default function App() {
     setPlan(plan);
     setWorkspaceSpec(spec);
     setInputs({});
-    mintWorkspace(keepRecipe); // a document studio is its own workspace (+ chat)
+    const { workspaceId: docWsId } = mintWorkspace(keepRecipe); // a document studio is its own workspace (+ chat)
+    // the source document goes on stage (PR-DOCVIEW) — keyed to THIS workspace, so a later drop can never leave a stale source behind
+    void detectKind(file).then((k) => setDocSource((prev) => (useEagle.getState().world.workspaceId === docWsId ? { file, kind: k, workspaceId: docWsId } : prev))).catch(() => { /* the extracted text below is complete on its own */ });
     setWorld({ artifacts: [{ id: crypto.randomUUID(), kind: 'document', name: file.name, byteSize: file.size }] });
     setArea('canvas');
     const runId = crypto.randomUUID();
@@ -1993,6 +2023,29 @@ export default function App() {
   const archiveDepth = useRef(0);
   const routeDroppedRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
 
+  /**
+   * Merge the PDFs of the last multi-file drop into ONE PDF (byte-level and
+   * local — pages are copied, layout preserved) and open it as a single
+   * Document Studio, so the analysis, the SQL search and the source viewer
+   * all cover every page. Non-PDF documents of that drop keep their studios.
+   */
+  const mergeBatchPdfs = useCallback(async () => {
+    const pdfs = lastBatchFilesRef.current.filter((f) => f.kind === 'pdf');
+    if (pdfs.length < 2) return;
+    invalidatePending();
+    const jobM = jobs.begin(`Merge ${pdfs.length} PDFs`, 'document');
+    addLog(`merging ${pdfs.length} PDFs locally — pages are copied, never re-rendered…`);
+    try {
+      const merged = await mergePdfs(pdfs.map((p) => p.file));
+      jobs.done(jobM, `${merged.numPages} pages`);
+      addLog(`✓ ${merged.file.name} — ${merged.numPages} pages from ${pdfs.length} files`);
+      await buildDocumentStudio(merged.file, false);
+    } catch (e) {
+      jobs.fail(jobM, (e as Error).message);
+      addLog(`⚠ PDF merge failed: ${(e as Error).message} — the separate studios are untouched`);
+    }
+  }, [addLog, buildDocumentStudio, invalidatePending]);
+
   const routeDropped = useCallback(async (incoming: File[]): Promise<void> => {
     const files = dedupeFiles(incoming); // dt.files AND webkitGetAsEntry double-collect
     const keepRecipe = !!queuedRecipeRef.current; // a recipe launch is waiting for this drop
@@ -2067,6 +2120,7 @@ export default function App() {
     for (const v of videos) track(await buildMedia(v.file, 'video', keepRecipe), `Video Inspector · ${v.file.name}`, 'video');
     for (const img of images) track(await buildImageStudio(img.file, keepRecipe), `Image Studio · ${img.file.name}`, 'image');
     if (batch.length > 1) {
+      lastBatchFilesRef.current = lastFilesRef.current; // the options bar acts on THIS drop's files, never a later one
       setLastBatch(batch);
       setViewingId(batch[batch.length - 1].id);
       addLog(`📦 ${batch.length} workspaces built from this drop — use the bar above the canvas to switch`);
@@ -2711,12 +2765,23 @@ export default function App() {
                     </div>
                   </div>
                 )}
-                {lastBatch && lastBatch.length > 1 && (
-                  <div className="mb-3 flex items-center gap-2">
-                    <button onClick={() => void buildCombinedStudio(lastFilesRef.current)} disabled={!!batchProgress} className="eagle-btn eagle-btn-primary px-3 py-1 text-xs disabled:opacity-40" title="Merge this drop into one linked workstation">⎘ Combine into one workstation</button>
-                    <span className="text-[11px] text-muted">one plan · one snapshot · region-docked in Workstation mode</span>
-                  </div>
-                )}
+                {lastBatch && lastBatch.length > 1 && (() => {
+                  const batchPdfs = lastBatchFilesRef.current.filter((f) => f.kind === 'pdf').length;
+                  return (
+                    <div data-testid="doc-options" className="eagle-panel mb-3 flex flex-wrap items-center gap-2 px-3 py-2">
+                      <span className="eagle-label">This drop · {lastBatch.length} workspaces</span>
+                      <span className="text-[11px] text-muted">switch between them above, or</span>
+                      {batchPdfs >= 2 && (
+                        <button onClick={() => void mergeBatchPdfs()} disabled={!!batchProgress} className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs disabled:opacity-40" title={`Copy all ${batchPdfs} PDFs into one PDF — locally, layout preserved — and open it as a single Document Studio`}>
+                          <IconMerge size={14} className="mr-1 inline" />Merge {batchPdfs} PDFs into one
+                        </button>
+                      )}
+                      <button onClick={() => void buildCombinedStudio(lastBatchFilesRef.current)} disabled={!!batchProgress} className="eagle-btn eagle-btn-ghost px-3 py-1 text-xs disabled:opacity-40" title="Merge this drop into one linked workstation">
+                        <IconGrid size={14} className="mr-1 inline" />Combine into one workstation
+                      </button>
+                    </div>
+                  );
+                })()}
                 {(plan?.workspaceId === 'audio-studio' || plan?.workspaceId === 'video-inspector') && mediaFile && (
                   <div className="eagle-card eagle-settle mb-3 p-4" style={{ background: 'var(--tint-media)' }}>
                     <div className="eagle-label">✦ What can I do with this {plan?.workspaceId === 'audio-studio' ? 'audio' : 'video'}?</div>
@@ -2873,6 +2938,13 @@ export default function App() {
                     <div className="mt-2 text-[11px] text-muted">Verify: {activeRecipe.verification} · {activeRecipe.limitations[0]}</div>
                   </div>
                 )}
+                {plan?.workspaceId === 'document-studio' && docSource && docSource.workspaceId === world.workspaceId && (
+                  <DocumentSourceViewer
+                    file={docSource.file} kind={docSource.kind} height={docViewH}
+                    onHeightChange={(h) => { setDocViewH(h); try { localStorage.setItem('eagleforge.docViewH', String(h)); } catch { /* preference only */ } }}
+                    onHeightReset={() => { setDocViewH(560); try { localStorage.setItem('eagleforge.docViewH', '560'); } catch { /* preference only */ } }}
+                  />
+                )}
                 <WorkspaceRenderer spec={workspaceSpec} ctx={renderContext} mode={layoutMode} />
               </>
               ) : (
@@ -2984,7 +3056,14 @@ export default function App() {
           )}
         </main>
         {area === 'canvas' && (
-              <aside className={copilotAsideCls}>
+              <aside className={copilotAsideCls} style={{ width: copilotW }}>
+                {/* the rule between the stage and the copilot — drag it (or focus it and use the arrows); the width persists */}
+                <SplitHandle
+                  orientation="vertical" invert value={copilotW} min={280} max={720} step={16}
+                  onChange={setCopilotW} onCommit={(w) => { try { localStorage.setItem('eagleforge.copilotW', String(w)); } catch { /* preference only */ } }}
+                  label="Resize the copilot" data-testid="copilot-resize"
+                  className={`inset-y-0 -left-1 ${layoutMode === 'workstation' ? 'hidden lg:block' : 'hidden xl:block'}`}
+                />
                 <div className={copilotInnerCls}>
                   {/* ── header — controls only; diagnostics never lead ── */}
                   <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-[var(--hairline)] px-3 py-2">

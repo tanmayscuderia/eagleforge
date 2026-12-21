@@ -13,6 +13,7 @@ import {
   Row,
   SegmentedControl,
   Slider,
+  SplitHandle,
   Stat,
   Table,
 } from './primitives';
@@ -117,5 +118,19 @@ describe('UI primitives (PRIM)', () => {
 
   it('PRIM-11: Chip is the neutral pill', () => {
     expect(html(<Chip>rev 1</Chip>)).toContain('eagle-chip');
+  });
+
+  it('PRIM-12: SplitHandle is a focusable separator carrying its size bounds and a hairline grip', () => {
+    const out = html(<SplitHandle orientation="vertical" invert value={320} min={280} max={720} onChange={() => undefined} label="Resize the copilot" className="inset-y-0 -left-1" />);
+    expect(out).toContain('role="separator"');
+    expect(out).toContain('aria-orientation="vertical"');
+    expect(out).toContain('aria-label="Resize the copilot"');
+    expect(out).toContain('aria-valuenow="320"');
+    expect(out).toContain('aria-valuemin="280"');
+    expect(out).toContain('aria-valuemax="720"');
+    expect(out).toContain('tabindex="0"');
+    expect(out).toContain('cursor-col-resize');
+    expect(out).toContain('aria-hidden="true"'); // the grip line is decorative; the name and value are the semantics
+    expect(html(<SplitHandle orientation="horizontal" value={480} min={160} max={900} onChange={() => undefined} label="Resize the analysis pane" className="inset-x-0 -top-1" />)).toContain('cursor-row-resize');
   });
 });
