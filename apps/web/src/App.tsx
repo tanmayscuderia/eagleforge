@@ -25,6 +25,7 @@ import type { ComposeOutcome } from './lib/composeOutcome';
 import { loadCatalog, retrieveCatalog } from './lib/catalog';
 import { renderFeasibilityBlock, suggestCapabilities, capabilitiesForKind, fwUsableProvider, type CapabilitySuggestion } from './lib/feasibility';
 import { tierOf, unlockFor, unplannableCapabilityIds, unknownCapabilitySummary, type KeyContext } from './lib/actionSpace';
+import { byokCredentials } from './lib/feasibility';
 import { makeTranscribeCap, makeSpectrogramCap, makeTtsCap } from './lib/sttCapability';
 import { codeRunCap, CODE_CAP_ID, revokeCodePermits } from './lib/codeCapability';
 import { jobs, useJobs } from './lib/jobs';
@@ -516,7 +517,7 @@ export default function App() {
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, { file }, {
-      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+      credentials: byokCredentials(routerConfig),
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) staging.set(id, result.output);
@@ -582,7 +583,7 @@ export default function App() {
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, {}, {
-      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+      credentials: byokCredentials(routerConfig),
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) staging.set(id, result.output);
@@ -679,7 +680,7 @@ export default function App() {
       markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
       const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, {}, {
-        credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+        credentials: byokCredentials(routerConfig),
         onNodeStatus: (id, status, result) => {
           setNodeStatus(id, status);
           if (result?.output !== undefined) staging.set(id, result.output);
@@ -763,7 +764,7 @@ export default function App() {
     markRunning({ workspaceId: plan.workspaceId, revision: plan.revision, inputVersion, runId, status: 'running', inputs: {}, outputs: useEagle.getState().snapshot?.outputs ?? {}, nodeStatuses: {}, executionVerified: false, businessVerification: 'unknown', validationResults: [], cachedNodes: [], startedAt: Date.now() });
     const staging = new Map<string, unknown>(); // run-local — never the shared map
     const receipt = await executor.run(plan, registry, { file }, {
-      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+      credentials: byokCredentials(routerConfig),
       onNodeStatus: (id, status, result) => {
         setNodeStatus(id, status);
         if (result?.output !== undefined) staging.set(id, result.output);
@@ -919,7 +920,7 @@ export default function App() {
     const cachedNodes: string[] = [];
     const localStatuses: Record<string, NodeStatus> = {};
     const receipt = await executor.run(plan, registry, baseInputs, {
-      credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+      credentials: byokCredentials(routerConfig),
       onNodeStatus: (id, status, result) => {
         if (result?.output !== undefined) staging.set(id, result.output);
         if (result?.cached) cachedNodes.push(id);
@@ -1504,7 +1505,7 @@ export default function App() {
     try {
       const props = Object.keys((cap.inputSchema.properties ?? {}) as Record<string, unknown>);
       const input: Record<string, unknown> = props.includes('fileRef') ? { fileRef: 'active' } : {};
-      const r = await registry.invoke(id, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'chip', credentials: { apiBase: routerConfig.apiBase, ...(keys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+      const r = await registry.invoke(id, input, { workspaceId: useEagle.getState().world.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: 'chip', credentials: byokCredentials(routerConfig) });
       // OUTPUT VALIDATION IS THE TRUTH — an invalid output is never rendered or logged as a result
       const failed = r.validation.filter((v) => !v.valid);
       if (failed.length) {
@@ -1797,7 +1798,7 @@ export default function App() {
         try {
           const r = await registry.invoke(capId, (req.arguments.input ?? {}) as Record<string, unknown>, {
             workspaceId: req.workspaceId, sessionId: useEagle.getState().world.sessionId, runId: crypto.randomUUID(), nodeId: req.actionId,
-            credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+            credentials: byokCredentials(routerConfig),
           });
           const valid = r.validation.every((v) => v.valid);
           (window as unknown as Record<string, unknown>).__eagleforgeLastToolResult = { capabilityId: capId, output: r.output, valid };
@@ -1900,7 +1901,7 @@ export default function App() {
       });
       const invoked = await registry.invoke('eagle.search.query.v1', { query, topK: 8 }, {
         workspaceId: 'doc-search', sessionId: 'doc-search', runId, nodeId: 'search',
-        credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle` },
+        credentials: byokCredentials(routerConfig),
       });
       const rows = (invoked.output as { results: unknown[] }).results ?? [];
       lastNodeOutputs.current.set('search', { results: rows });
@@ -2332,13 +2333,19 @@ export default function App() {
           </label>
           <button
             onClick={() => setKeyPanel((v) => !v)}
-            title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). Keys are held in this browser and sent only to the hardened proxy for the calls you start — never stored server-side."
+            title="Model Access hub — bring your own key (Fireworks · Nexus · Z.ai). A key you add is used for YOUR calls (BYOK-first: router, speech-to-text, executor nodes); the deployment's own key only serves when nobody brought one. Keys are held in this browser and sent only to the hardened proxy — never stored server-side."
+            data-key-source={routerConfig.fireworksKey ? 'byok' : serverModel ? 'server' : 'none'}
             className={`eagle-chip ${modelStatus === 'available' ? 'bg-ok/10 text-ok' : modelStatus === 'unavailable' ? 'bg-warn/10 text-warn' : 'hover:text-ink'}`}
           >
             <span className="sm:hidden">✦ AI</span>
             <span className="hidden sm:inline">✦ AI · {modelStatus === 'available'
               ? (modelSettingsUi.mode === 'pinned' ? `${shortModel(modelSettingsUi.pinnedModel)} · ${modelSettingsUi.activeSlot}` : `auto · ${modelSettingsUi.activeSlot}`)
-              : modelStatus === 'unavailable' ? 'deterministic fallback' : 'off — add a key'}</span>
+              : modelStatus === 'unavailable' ? 'deterministic fallback' : 'off — add a key'}
+              {/* WHOSE key serves — named, never guessed: a browser key is used for your calls; the env key is only the fallback */}
+              {modelStatus === 'available' && (routerConfig.fireworksKey
+                ? <span data-testid="ai-key-source"> · your key</span>
+                : serverModel ? <span data-testid="ai-key-source"> · server key</span> : null)}
+            </span>
           </button>
           <button
             onClick={() => setKitPanel((v) => !v)}

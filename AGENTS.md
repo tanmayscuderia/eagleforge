@@ -187,6 +187,7 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   numerals/titles, copper accent. The bento/glass look is retired; the serif-E
   mark stays. The tokens in `apps/web/src/styles.css` are the source of truth —
   never re-theme from prose (pack under gitignored `tests/Template Inspiration/`).
+- **BYOK-first, server fallback** (`byokCredentials` in `lib/feasibility.ts` ↔ `resolveUpstreamKey` in `apps/api/src/key.js`): a key added in the browser is used for THAT user's calls — it travels as the bearer on every model/STT request (router, direct calls, executor nodes); the env key serves only when no bearer arrives. The header pill names the source (`ai-key-source`: your key · server key). Never hand-build a credentials literal — call `byokCredentials(routerConfig)`; only a Fireworks-usable slot's key may reach `/fw/*` (KEY-UNIT-01..03, BYOK-E2E-002/003).
 - **The server key lives in `/opt/ats/eagleforge/api.env`** (the API
   container's `env_file`). After editing it, RE-CREATE the container —
   `docker compose -f docker-compose.eagleforge.yml up -d api` — because

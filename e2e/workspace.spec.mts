@@ -375,3 +375,65 @@ test('BYOK-HUB-E2E-001: z.ai Coding Plan slot — plan badge, glm catalog, pin m
   await expect(page.locator('header')).toContainText('✦ AI · glm-4.6 · zai-coding');
 });
 
+
+/**
+ * BYOK-E2E-002 / 003 — WHOSE key serves. A key added in the browser is used for
+ * that user's own calls (it travels as the bearer on EVERY model request; the
+ * proxy prefers it — apps/api resolveUpstreamKey); the deployment's env key only
+ * serves when nobody brought one. The header names the source either way.
+ */
+test('BYOK-E2E-002: the browser-stored key travels on every model request (BYOK bearer on the wire) and the header names it "your key"', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route('**/eagleforge/api/fw/v1/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'accounts/fireworks/models/glm-5p3-flash' }] }) }));
+  const bearers: Array<string | undefined> = [];
+  const streamed: boolean[] = [];
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    bearers.push(route.request().headers()['authorization']);
+    streamed.push((JSON.parse(body) as { stream?: boolean }).stream === true);
+    const content = body.includes('EagleForge copilot') ? 'Served with your key — 7c1e.' : 'ok';
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-5p3-flash', choices: [{ message: { content } }] }) });
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: /✦ AI ·/ }).click();
+  await page.locator('#hub-provider').selectOption('fireworks');
+  await page.locator('#hub-key').fill('fw_e2e_byok_wire_key_0123456789abcdef');
+  await page.locator('#hub-connect').click();
+  await expect(page.getByText(/✦ AI · auto · fireworks/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('ai-key-source')).toContainText('your key');
+  await expect(page.getByRole('button', { name: /✦ AI ·/ })).toHaveAttribute('data-key-source', 'byok');
+  await page.getByRole('button', { name: 'Try sample data' }).click();
+  await page.getByRole('button', { name: 'Build workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  await page.getByPlaceholder(/Tell the agent/).fill('hello from my own key');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('copilot-thread').getByText('Served with your key — 7c1e.')).toBeVisible({ timeout: 25_000 });
+  expect(bearers.length).toBeGreaterThan(0);
+  for (const b of bearers) expect(b).toBe('Bearer fw_e2e_byok_wire_key_0123456789abcdef'); // every model request — never the env key
+  expect(streamed.some(Boolean)).toBe(true); // the copilot turn streams (AGENT-E2E-010)
+});
+
+test('BYOK-E2E-003: with no browser key the header names the deployment key "server key" honestly and no bearer is sent — the proxy resolves its own', async ({ page }) => {
+  test.setTimeout(120_000);
+  // GET /fw/v1/models without a bearer answers for the DEPLOYMENT (the lazy server-key probe)
+  await page.route('**/eagleforge/api/fw/v1/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'accounts/fireworks/models/glm-5p3-flash' }] }) }));
+  const bearers: Array<string | undefined> = [];
+  await page.route('**/chat/completions*', async (route) => {
+    bearers.push(route.request().headers()['authorization']);
+    const content = (route.request().postData() ?? '').includes('EagleForge copilot') ? 'Served by the deployment key — 91bd.' : 'ok';
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'glm-5p3-flash', choices: [{ message: { content } }] }) });
+  });
+  await page.goto('./');
+  // at rest the lazy boot probe has answered for the deployment — the pill names whose key this is
+  await expect(page.getByText(/✦ AI · auto · fireworks/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('ai-key-source')).toContainText('server key');
+  await expect(page.getByRole('button', { name: /✦ AI ·/ })).toHaveAttribute('data-key-source', 'server');
+  await page.getByRole('button', { name: 'Try sample data' }).click();
+  await page.getByRole('button', { name: 'Build workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  await page.getByPlaceholder(/Tell the agent/).fill('which key is serving me');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('copilot-thread').getByText('Served by the deployment key — 91bd.')).toBeVisible({ timeout: 25_000 });
+  expect(bearers.length).toBeGreaterThan(0);
+  for (const b of bearers) expect(b).toBeUndefined(); // nothing claimed to be the user's key
+});
