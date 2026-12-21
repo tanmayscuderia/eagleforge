@@ -114,3 +114,16 @@ key steps).
 - Each provider slot (Fireworks, Nexus, Z.ai Coding, Z.ai API) is stored separately: plaintext ONLY in sessionStorage for the tab lifetime; the encrypted blob in localStorage covers all remembered slots as one AES-GCM payload keyed by a non-extractable WebCrypto key in IndexedDB.
 - Threat model: defeats casual localStorage copying and XSS dump-and-exfiltrate of persisted keys; NOT a defense against full device or browser-profile compromise. The session map remains readable by same-tab script by design.
 - Proxy surface: GET /fw/v1/models (client key or server key), GET/POST /zai/v1/models|chat/completions?plan=coding|api (client id.secret key required, validated server-side, glm-* allowlist, same token bucket + 256 KB body cap). Provider keys are never logged; fw_ patterns are scrubbed from error passthroughs. Chat-only plans (Z.ai Coding) expose no catalog endpoint: the proxy verifies the key with a 1-token chat call and returns the known GLM set, labeled `eagleNote`; invalid keys receive the provider's own 401, unmasked.
+
+## Key precedence — BYOK-first, server fallback
+
+A key the user adds in the browser (Model Access hub, validated against the live
+catalog before it is applied, AES-GCM at rest) is used for THAT user's calls: it
+travels as the bearer on every model and speech-to-text request — router calls,
+direct calls and executor-run nodes (`byokCredentials(routerConfig)` in
+`lib/feasibility.ts` is the single rule). The proxy (`apps/api/src/key.js`
+`resolveUpstreamKey`) prefers a valid client bearer; the deployment's env key
+serves only when no bearer arrives. The header pill names the source (`your key`
+· `server key`) so nobody has to guess. Only a Fireworks-usable slot's key may
+reach `/fw/*`; a z.ai bearer never does. The approved-code sandbox never receives
+any key. Keys are never logged, exported, ledgerized or stored server-side.

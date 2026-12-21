@@ -735,6 +735,25 @@
         "replyLandsWhole": true,
         "reasoningNeverPaintedAsReply": true
       }
+    },
+    {
+      "id": "BYOK-E2E-002",
+      "title": "BYOK-E2E-002: the browser-stored key travels on every model request (BYOK bearer on the wire) and the header names it \"your key\"",
+      "priority": "P0",
+      "expected": {
+        "bearerIsBrowserKey": true,
+        "headerNamesYourKey": true,
+        "copilotStreams": true
+      }
+    },
+    {
+      "id": "BYOK-E2E-003",
+      "title": "BYOK-E2E-003: with no browser key the header names the deployment key \"server key\" honestly and no bearer is sent — the proxy resolves its own",
+      "priority": "P0",
+      "expected": {
+        "noBearerSent": true,
+        "headerNamesServerKey": true
+      }
     }
   ],
   "smoke": [

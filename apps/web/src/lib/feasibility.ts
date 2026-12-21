@@ -27,6 +27,22 @@ export function fwUsableProvider(provider: string | undefined): boolean {
   return provider === 'fireworks' || provider === 'nexus' || provider === 'server';
 }
 
+/**
+ * Credentials for executor-run nodes and direct capability calls — BYOK-first
+ * exactly like the router and the direct STT call: a key the user added in the
+ * browser travels to the proxy as the STT bearer (`sttKey`), so the call bills
+ * THEIR quota; the deployment's env key is only the proxy's fallback when no
+ * bearer arrives. Only a Fireworks-usable key travels here — a z.ai bearer
+ * must never be sent to /fw/* (the proxy would silently fall back to the env
+ * key). ONE rule for every non-router path (apps/api resolveUpstreamKey is the
+ * server half).
+ */
+export function byokCredentials(cfg: { apiBase: string; provider: string; fireworksKey?: string }): { apiBase: string; eagleGatewayUrl: string; sttKey?: string } {
+  const out: { apiBase: string; eagleGatewayUrl: string; sttKey?: string } = { apiBase: cfg.apiBase, eagleGatewayUrl: `${cfg.apiBase}/eagle` };
+  if (cfg.fireworksKey && fwUsableProvider(cfg.provider)) out.sttKey = cfg.fireworksKey;
+  return out;
+}
+
 export interface FeasibilityEntry {
   /** A REGISTERED capability id — never a hand-invented chip id. */
   id: string;

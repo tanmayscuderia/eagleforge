@@ -28,6 +28,7 @@ import {
 import { remember, memoryBlock } from '../lib/memory';
 import { renderFeasibilityBlock, checkFeasibility, suggestCapabilities } from '../lib/feasibility';
 import { catalogBlock, listCapabilities, unknownCapabilitySummary, nearestIds, type KeyContext } from '../lib/actionSpace';
+import { byokCredentials } from '../lib/feasibility';
 import { issueCodePermit, CODE_CAP_ID } from '../lib/codeCapability';
 import { createCodeProposal, resolveApproval, type CodeProposal } from '../lib/codeApproval';
 import type { ComposeOutcome } from '../lib/composeOutcome';
@@ -372,7 +373,7 @@ export function useAgentCopilot({
               return { ok: false, summary: 'eagle.code.run.v1 requires user APPROVAL of THIS exact payload (the code is model-authored). An approval button was shown — do not re-attempt until the user approves; an approved permit is one-shot and bound to this code + tables.', data: { codePreview: code.slice(0, 400), proposalId: proposal.id, codeHash: proposal.codeHash } };
             }
             try {
-              const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: owner.workspaceId, sessionId: owner.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: { apiBase: routerConfig.apiBase, eagleGatewayUrl: `${routerConfig.apiBase}/eagle`, ...(loopKeys.hasFireworksKey && routerConfig.fireworksKey ? { sttKey: routerConfig.fireworksKey } : {}) } });
+              const r = await registry.invoke(capId, (args.input ?? {}) as Record<string, unknown>, { workspaceId: owner.workspaceId, sessionId: owner.sessionId, runId: crypto.randomUUID(), nodeId: 'copilot', credentials: byokCredentials(routerConfig) });
               // OUTPUT VALIDATION IS THE TRUTH — the registry does not throw on an
               // invalid output; it reports it. Nothing invalid is ever "validated".
               const failed = r.validation.filter((v) => !v.valid);
