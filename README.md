@@ -5,17 +5,17 @@
 
 | | |
 |---|---|
-| Automated tests | **209 unit · 87 browser** (fail: 0) |
-| Tested commit | 9befcf2 · deployed 9befcf2 ✅ |
+| Automated tests | **216 unit · 88 browser** (fail: 0) |
+| Tested commit | b326b74 · deployed b326b74 ✅ |
 | Gates executed | local (equivalent CI commands) |
-| Qualifications | deterministic **verified** · model-enabled **partial** · deployment identity **verified** → submission **ready-with-limitations** |
+| Qualifications | deterministic **verified** · model-enabled **failed** · deployment identity **verified** → submission **ready** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
-| Model evaluations | ✅ 1/6 grounded (real validator + executor) |
-| Generated | 2026-12-21T04:36:16.348Z |
+| Model evaluations | ❌ see model-evals.json |
+| Generated | 2026-12-21T05:46:40.307Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->

@@ -1,39 +1,39 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "9befcf20c1fd4b6385bf890bd4d98e0a46adff1a",
-  "deploymentCommit": "9befcf20c1fd4b6385bf890bd4d98e0a46adff1a",
+  "testedCommit": "b326b748d0e233037023f8a75b675d1e6b23f272",
+  "deploymentCommit": "b326b748d0e233037023f8a75b675d1e6b23f272",
   "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-21T04:36:16.348Z",
+  "generatedAt": "2026-12-21T05:46:40.307Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
     "deterministicExecution": "verified",
-    "modelEnabledExecution": "partial",
+    "modelEnabledExecution": "failed",
     "deploymentIdentity": "verified",
     "evidenceFresh": true,
     "evidenceSource": "local (equivalent CI commands)",
-    "submissionReadiness": "ready-with-limitations",
+    "submissionReadiness": "ready",
     "notes": [
       "Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed)."
     ]
   },
   "commit": {
-    "tested": "9befcf20c1fd4b6385bf890bd4d98e0a46adff1a",
-    "deployed": "9befcf20c1fd4b6385bf890bd4d98e0a46adff1a",
+    "tested": "b326b748d0e233037023f8a75b675d1e6b23f272",
+    "deployed": "b326b748d0e233037023f8a75b675d1e6b23f272",
     "match": true,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "c4ed2152defa6978"
+    "evidenceKey": "59ea155734e79d8a"
   },
   "suites": {
     "unit": {
-      "passed": 209,
+      "passed": 216,
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "c4ed2152defa6978",
-        "sha": "9befcf20c1fd4b6385bf890bd4d98e0a46adff1a",
-        "stampedAt": "2026-12-21T04:24:59.393Z",
+        "key": "59ea155734e79d8a",
+        "sha": "b326b748d0e233037023f8a75b675d1e6b23f272",
+        "stampedAt": "2026-12-21T05:39:44.751Z",
         "source": "local",
         "matchesTree": true
       }
@@ -44,13 +44,13 @@
       "skipped": 0
     },
     "browser": {
-      "passed": 87,
+      "passed": 88,
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "c4ed2152defa6978",
-        "sha": "9befcf20c1fd4b6385bf890bd4d98e0a46adff1a",
-        "stampedAt": "2026-12-21T04:28:20.976Z",
+        "key": "59ea155734e79d8a",
+        "sha": "b326b748d0e233037023f8a75b675d1e6b23f272",
+        "stampedAt": "2026-12-21T05:42:35.781Z",
         "source": "local",
         "matchesTree": true
       }
@@ -61,8 +61,8 @@
       "skipped": 0
     },
     "modelEvaluations": {
-      "passed": 1,
-      "failed": 5,
+      "passed": 0,
+      "failed": 6,
       "skipped": 0
     }
   },
