@@ -94,7 +94,8 @@ labs, slider latency) — drift gets caught within a day, not by accident.
 
 | Variable | Purpose |
 |---|---|
-| `FIREWORKS_API_KEY` | enables model mode (absent = deterministic mode) |
+| `FIREWORKS_API_KEY` | the deployment's own key — **inert for visitors on a public deploy** (serves only with `SERVER_KEY_FALLBACK=1`; absent = nothing to fall back to) |
+| `SERVER_KEY_FALLBACK` | `1` = let the env key serve requests WITHOUT a BYOK bearer — **local dev / private deployments only**. Unset (default — the public VPS) = BYOK-only: `/health` reports `byok-only` and keyless model/STT calls answer 503 |
 | `FIREWORKS_BASE` | override inference base URL |
 | `EAGLE_GATEWAY_URL` | Eagle engine gateway — enables search / z3 / Mortar |
 | `EAGLE_TOKEN` | gateway bearer token |
@@ -102,16 +103,22 @@ labs, slider latency) — drift gets caught within a day, not by accident.
 
 On the deployment these live in `/opt/ats/eagleforge/api.env` — the API
 container's `env_file` (see the re-create note under **VPS**); locally, pass
-them in the environment (`FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev`).
-The web bundle never contains a key: the browser learns whether a server key
-exists from the zero-token `/models` probe.
+them in the environment (`SERVER_KEY_FALLBACK=1 FIREWORKS_API_KEY=fw_... pnpm --filter @eagle/api dev`
+— the fallback flag is for LOCAL DEV only).
+The web bundle never contains a key: the browser learns whether THIS deployment
+serves without a key from the zero-token `/models` probe — 200 only on a
+dev/private deployment that opted into the fallback; the public deploy answers
+503 and the header honestly reads `off — add a key`.
 
-## Keying a model run (server key or BYOK)
+## Keying a model run (BYOK — the server key is dev-only)
 
-- **Deployment** — add `FIREWORKS_API_KEY=fw_…` to `/opt/ats/eagleforge/api.env`
-  on the box and **re-create** the API container (command under **VPS**). The
-  app then decides with its zero-token `/models` probe — no key ever reaches
-  the bundle or the logs.
+- **Deployment (public = BYOK-only)** — visitors add their own key in Model
+  Access; it travels as the bearer on their calls (docs/SECURITY.md). The env
+  key in `/opt/ats/eagleforge/api.env` is INERT for visitors: the proxy uses it
+  only with `SERVER_KEY_FALLBACK=1`, which must never be set on the public box.
+  After editing `api.env`, **re-create** the API container (command under
+  **VPS**) — a restart does not reload `env_file`. No key ever reaches the
+  bundle or the logs.
 - **Local eval BYOK** — `pnpm eval:models` reads `EVAL_FIREWORKS_KEY` or
   `FIREWORKS_API_KEY` from the environment, or `FIREWORKS_API_KEY=` from the
   gitignored `apps/api/.env.local`. The key is sent only as a bearer to the

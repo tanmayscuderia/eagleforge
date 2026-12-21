@@ -754,6 +754,17 @@
         "noBearerSent": true,
         "headerNamesServerKey": true
       }
+    },
+    {
+      "id": "BYOK-E2E-004",
+      "title": "BYOK-E2E-004: public deployment is BYOK-only — the header says \"off — add a key\", no key is implied or fabricated, and the deterministic studio still verifies keyless",
+      "priority": "P0",
+      "expected": {
+        "headerOffAddAKey": true,
+        "noKeySourceImplied": true,
+        "noBearerFabricated": true,
+        "keylessStudioVerifies": true
+      }
     }
   ],
   "smoke": [

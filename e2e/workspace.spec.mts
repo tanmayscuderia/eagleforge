@@ -437,3 +437,35 @@ test('BYOK-E2E-003: with no browser key the header names the deployment key "ser
   expect(bearers.length).toBeGreaterThan(0);
   for (const b of bearers) expect(b).toBeUndefined(); // nothing claimed to be the user's key
 });
+
+/**
+ * BYOK-E2E-004 — a PUBLIC deployment is BYOK-only: the proxy never hands its
+ * env key to a visitor (503 without a bearer — apps/api resolveUpstreamKey,
+ * SERVER_KEY_FALLBACK unset). The header says so honestly, nothing is
+ * fabricated on the wire, and the deterministic product still works keyless.
+ */
+test('BYOK-E2E-004: public deployment is BYOK-only — the header says "off — add a key", no key is implied or fabricated, and the deterministic studio still verifies keyless', async ({ page }) => {
+  test.setTimeout(120_000);
+  const noKey = { error: { message: 'No Fireworks key on this request — this deployment is BYOK-only: add your own key in the Model Access panel.' } };
+  await page.route('**/eagleforge/api/fw/v1/models', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify(noKey) }));
+  const bearers: Array<string | undefined> = [];
+  await page.route('**/chat/completions*', async (route) => {
+    bearers.push(route.request().headers()['authorization']);
+    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify(noKey) });
+  });
+  await page.goto('./');
+  const pill = page.getByRole('button', { name: /✦ AI ·/ });
+  await expect(page.getByText(/✦ AI · off — add a key/)).toBeVisible({ timeout: 20_000 });
+  await expect(pill).toHaveAttribute('data-key-source', 'none');
+  await expect(page.getByTestId('ai-key-source')).toHaveCount(0); // neither "your key" nor "server key" is implied
+  await page.getByRole('button', { name: 'Try sample data' }).click();
+  await page.getByRole('button', { name: 'Build workspace' }).click();
+  await expect(page.getByText('Enterprise Pricing Studio')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('VERIFIED').first()).toBeVisible({ timeout: 30_000 }); // model-optional: keyless still verifies
+  // once the app has probed (503) it names the honest keyless state — and never implies a server key,
+  // even though this deployment HAS one configured: the proxy refused to serve it to a visitor
+  await expect(page.getByText(/✦ AI · (off — add a key|deterministic fallback)/)).toBeVisible();
+  await expect(pill).toHaveAttribute('data-key-source', 'none');
+  await expect(page.getByTestId('ai-key-source')).toHaveCount(0);
+  for (const b of bearers) expect(b).toBeUndefined(); // the app never invents a key to unlock the server one
+});
