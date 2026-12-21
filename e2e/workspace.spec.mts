@@ -200,12 +200,13 @@ test('bento canvas: trust rings, dark hero, collapse override', async ({ page })
   await expect(page.locator('.eagle-hero').first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Execution', { exact: true })).toBeVisible();
   await expect(page.getByText('Cache', { exact: true })).toBeVisible();
-  // manual override: collapsing a card hides its body, keeps its header
-  const discount = page.getByText('Customer discount', { exact: true }).first();
-  const chevron = page.locator('.eagle-collapse').first();
-  await chevron.click();
+  // manual override: collapsing a card hides its body, keeps its header — the trust card's OWN chevron
+  // (the first chevron in DOM order depends on the layout mode: the bottom region renders last in workstation)
+  const trustCard = page.locator('.eagle-panel.eagle-tint', { hasText: 'Execution' }).first();
+  await trustCard.locator('.eagle-collapse').click();
   await expect(page.getByText('Execution', { exact: true })).toBeHidden({ timeout: 5_000 });
-  await chevron.click();
+  // the header (and its chevron, now "Expand card") survives the collapse — that is the control to click
+  await page.locator('button.eagle-collapse[title="Expand card"]').click();
   await expect(page.getByText('Execution', { exact: true })).toBeVisible({ timeout: 5_000 });
 });
 
