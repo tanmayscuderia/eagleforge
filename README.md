@@ -5,8 +5,8 @@
 
 | | |
 |---|---|
-| Automated tests | **216 unit · 88 browser** (fail: 0) |
-| Tested commit | b326b74 · deployed b326b74 ✅ |
+| Automated tests | **219 unit · 90 browser** (fail: 0) |
+| Tested commit | 3746400 · deployed 3746400 ✅ |
 | Gates executed | local (equivalent CI commands) |
 | Qualifications | deterministic **verified** · model-enabled **failed** · deployment identity **verified** → submission **ready** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
@@ -15,7 +15,7 @@
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ❌ see model-evals.json |
-| Generated | 2026-12-21T05:46:40.307Z |
+| Generated | 2026-12-21T06:47:33.389Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
