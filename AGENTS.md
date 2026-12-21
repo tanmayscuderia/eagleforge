@@ -56,7 +56,7 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   staging, mutex-serialized SQL alias (see lib/duckdb.ts)
 - `packages/context-fabric` — world state + bounded context compiler
 - `packages/intelligence-router` — lanes + Fireworks client (open-weight only)
-- `apps/web` — Premium Workspace Studio UI (30-component renderer incl. the `kittool` embed card + the hairline Card shell; Carbon & Copper / Studio Ivory + 4 selectable pack palettes; the copilot is a chat with diagnostics behind a trace toggle; workstation is the DEFAULT layout, with drag-resizable copilot / Analysis panes, the document Source viewer and a local PDF merge),
+- `apps/web` — Premium Workspace Studio UI (30-component renderer incl. the `kittool` embed card + the hairline Card shell; Carbon & Copper / Studio Ivory + 4 selectable pack palettes; the copilot is a chat with diagnostics behind a trace toggle, and **Agent** while it runs — the model's reasoning streams live as thinking (SSE through the proxy, `onThinking` in `lib/agentLoop.ts`) and the reply lands whole; workstation is the DEFAULT layout, with drag-resizable copilot / Analysis panes, the document Source viewer and a local PDF merge),
   kernel (`state/store.ts`), DuckDB layer (`lib/duckdb.ts`), universal
   ingestion (`lib/detect.ts` → `lib/tabular.ts` / `lib/docformats.ts` /
   `lib/archives.ts`), local OCR (`lib/ocr.ts`), voice intents

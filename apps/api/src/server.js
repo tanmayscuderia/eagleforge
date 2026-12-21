@@ -173,6 +173,22 @@ const server = http.createServer(async (req, res) => {
       res.end(scrub(pingText));
       return;
     }
+    // Streamed completions pass through UNBUFFERED (SSE) — the browser shows the
+    // model's reasoning live. The allowlist, rate limit and token cap above still
+    // apply to the streamed request exactly as to a buffered one.
+    if (action === 'chat/completions' && body?.stream && up.ok && up.body) {
+      res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'text/event-stream' });
+      const reader = up.body.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+      } catch { /* client vanished mid-stream */ }
+      res.end();
+      return;
+    }
     const text = await up.text();
     res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
     res.end(text);

@@ -111,3 +111,40 @@ describe('AGENT-UNIT: agent loop v2', () => {
     expect(desc).toContain('E_KIT_ABSENT');
   });
 });
+describe('AGENT-UNIT: thinking stream (onThinking)', () => {
+  it('AGENT-UNIT-037: reasoning deltas stream live (thinking → writing), the reply is returned WHOLE, and answer tokens never leak into the thinking text', async () => {
+    const seen: Array<{ phase: string; text: string }> = [];
+    routedMock.mockImplementationOnce(async (_cfg: unknown, _req: unknown, _msgs: unknown[], opts: { stream?: boolean; onDelta?: (d: { reasoning?: string; content?: string }) => void }) => {
+      expect(opts.stream).toBe(true); // streaming is requested on the wire
+      opts.onDelta?.({ reasoning: 'margin ' });
+      opts.onDelta?.({ reasoning: '25.97% vs 25%' });
+      opts.onDelta?.({ content: 'The ' }); // answer tokens — shown as "writing", never as text
+      opts.onDelta?.({ content: 'margin passes.' });
+      return { ...outcomeWith(undefined, 'The margin passes.'), decision: {} };
+    });
+    const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool: okTool(), onThinking: (t) => seen.push(t) });
+    expect(out.replies).toEqual(['The margin passes.']); // whole, once
+    expect(seen[0]).toEqual({ phase: 'thinking', text: '' }); // immediate — the UI never waits for the first token
+    expect(seen.map((t) => t.phase)).toEqual(['thinking', 'thinking', 'thinking', 'writing', 'writing']);
+    expect(seen.at(-1)?.text).toBe('margin 25.97% vs 25%'); // reasoning accumulates
+    for (const t of seen) expect(t.text).not.toContain('margin passes');
+  });
+
+  it('AGENT-UNIT-038: nothing streams without onThinking; a tool turn reports working between the thinking phases', async () => {
+    let streamFlag: boolean | string | undefined = 'unset';
+    routedMock.mockImplementationOnce(async (_c: unknown, _r: unknown, _m: unknown[], opts: { stream?: boolean }) => {
+      streamFlag = opts.stream;
+      return { ...outcomeWith([{ id: 'c1', name: 'get_workspace_state', arguments: '{}' }]), decision: {} };
+    });
+    routedMock.mockReturnValueOnce({ ...outcomeWith(undefined, 'done'), decision: {} }); // the tool turn's follow-up
+    await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool: okTool() });
+    expect(streamFlag).toBe(false); // buffered callers stay buffered
+    const phases: string[] = [];
+    routedMock
+      .mockReturnValueOnce({ ...outcomeWith([{ id: 'c1', name: 'get_workspace_state', arguments: '{}' }]), decision: {} })
+      .mockReturnValueOnce({ ...outcomeWith(undefined, 'done'), decision: {} });
+    const out = await runAgentTurn({ config: cfg, question: 'q', workspaceBrief: 'b', executeTool: okTool(), onThinking: (t) => phases.push(t.phase) });
+    expect(out.replies).toEqual(['done']);
+    expect(phases).toEqual(['thinking', 'working', 'thinking']); // turn 1: think → tools; turn 2: think → reply lands whole
+  });
+});

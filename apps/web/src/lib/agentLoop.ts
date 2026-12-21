@@ -85,6 +85,20 @@ export interface RunAgentTurnOpts {
   executeTool: (name: string, args: Record<string, unknown>) => Promise<{ ok: boolean; summary: string; data?: unknown }>;
   /** Fires on every update_tasks mutation — the app persists + renders the tree. */
   onTasks?: (tasks: AgentTask[]) => void;
+  /**
+   * Live thinking stream. `thinking` carries the model's reasoning tokens as
+   * they arrive (SSE through the proxy), `working` covers tool execution,
+   * `writing` means the answer is streaming but WITHHELD — replies are
+   * returned whole, never token-by-token. Providing it switches every model
+   * turn of this run to streaming.
+   */
+  onThinking?: (t: AgentThinking) => void;
+}
+
+export interface AgentThinking {
+  phase: 'thinking' | 'writing' | 'working';
+  /** The reasoning text so far this turn (bounded; empty until the first token). */
+  text: string;
 }
 
 const REFLECTION_CAP = 2;
@@ -128,6 +142,10 @@ export async function runAgentTurn(opts: RunAgentTurnOpts): Promise<AgentTurnRes
     if (Date.now() > deadline) { out.stopped = true; out.replies.push('Time budget reached — stopping here. ' + taskOutcomeSummary(tasks)); break; }
 
     let outcome;
+    // Thinking stream: reasoning tokens stream live; answer tokens are withheld
+    // (phase "writing") so the reply lands whole when the turn completes.
+    let thought = '';
+    opts.onThinking?.({ phase: 'thinking', text: '' });
     try {
       outcome = await routed<{ text?: string }>(
         opts.config,
@@ -140,6 +158,14 @@ export async function runAgentTurn(opts: RunAgentTurnOpts): Promise<AgentTurnRes
           signal: opts.signal,
           // deep thinking ON for the bounded reflection turn only — compose stays fast
           reasoning: reflectNext ? 'enable' : 'disable',
+          stream: !!opts.onThinking,
+          onDelta: opts.onThinking
+            ? (d) => {
+                if (d.reasoning) thought = (thought + d.reasoning).slice(-1500);
+                const phase: AgentThinking['phase'] = d.reasoning ? 'thinking' : d.content ? 'writing' : 'working';
+                opts.onThinking?.({ phase, text: thought });
+              }
+            : undefined,
         },
       );
     } catch (e) {
@@ -173,6 +199,7 @@ export async function runAgentTurn(opts: RunAgentTurnOpts): Promise<AgentTurnRes
         function: { name: c.name, arguments: c.arguments || '{}' },
       })),
     });
+    opts.onThinking?.({ phase: 'working', text: thought });
     let failedThisTurn = false;
     for (let ci = 0; ci < calls.length; ci++) {
       const call = calls[ci];

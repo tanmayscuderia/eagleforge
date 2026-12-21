@@ -105,12 +105,170 @@ export function normalizeTool(t: Record<string, unknown>): Record<string, unknow
   };
 }
 
+/** A streamed token delta: reasoning streams as thinking; callers that answer whole buffer `content`. */
+export interface ModelDelta {
+  /** Reasoning tokens: `reasoning_content` (GLM and DeepSeek-style reasoning models) or `reasoning`. */
+  reasoning?: string;
+  /** Answer tokens. */
+  content?: string;
+}
+
+export interface ChatOptions {
+  jsonSchemaHint?: boolean;
+  temperature?: number;
+  signal?: AbortSignal;
+  purpose?: string;
+  tools?: Array<Record<string, unknown>>;
+  toolChoice?: 'auto' | 'none';
+  reasoning?: 'enable' | 'disable';
+  /**
+   * Stream the upstream reply (SSE through apps/api: keys stay server-side,
+   * budgets and the allowlist still apply). Every token reaches `onDelta`; the
+   * assembled outcome is IDENTICAL to the buffered path's.
+   */
+  stream?: boolean;
+  onDelta?: (delta: ModelDelta) => void;
+}
+
+interface WireToolCall {
+  id?: string;
+  function?: { name?: string; arguments?: string };
+}
+
+interface WireChat {
+  model?: string;
+  choices?: Array<{
+    message?: { content?: string; tool_calls?: WireToolCall[] };
+    delta?: { content?: string | null; reasoning_content?: string; reasoning?: string; tool_calls?: Array<WireToolCall & { index?: number }> };
+  }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+interface Assembled {
+  data: unknown;
+  model?: string;
+  usage?: { inputTokens: number; outputTokens: number };
+  toolCalls: Array<{ id?: string; name: string; arguments: string }>;
+}
+
+/** One buffered completion, mapped to the shared outcome parts (the stream path yields the same shape). */
+function assemble(json: WireChat, opts: { jsonSchemaHint?: boolean; onDelta?: (delta: ModelDelta) => void }): Assembled {
+  const content = json.choices?.[0]?.message?.content ?? '';
+  if (content) opts.onDelta?.({ content });
+  let data: unknown = content;
+  if (opts.jsonSchemaHint) {
+    try {
+      data = JSON.parse(content);
+    } catch {
+      // keep raw string; the caller's validator decides
+    }
+  }
+  const toolCalls = (json.choices?.[0]?.message?.tool_calls ?? [])
+    .map((tc) => ({ id: typeof tc.id === 'string' && tc.id ? tc.id : undefined, name: tc.function?.name ?? '', arguments: tc.function?.arguments ?? '{}' }))
+    .filter((tc) => tc.name);
+  return {
+    data,
+    model: json.model,
+    usage: json.usage ? { inputTokens: json.usage.prompt_tokens ?? 0, outputTokens: json.usage.completion_tokens ?? 0 } : undefined,
+    toolCalls,
+  };
+}
+
+
+/**
+ * Read ONE streamed chat completion (SSE `data:` lines) into the same shape
+ * the buffered path returns: a caller cannot tell a streamed turn from a
+ * buffered one. Reasoning deltas are surfaced as they arrive; answer tokens
+ * and tool-call fragments are accumulated (tool calls stream index-keyed:
+ * id + name first, then argument fragments). A plain JSON body is accepted
+ * too: an upstream that ignores `stream:true` (and the E2E mocks) still
+ * yields a correct outcome, with one content delta for parity.
+ */
+export async function readStream(
+  res: Response,
+  opts: { jsonSchemaHint?: boolean; onDelta?: (delta: ModelDelta) => void } = {},
+): Promise<Assembled> {
+  const type = res.headers.get('content-type') ?? '';
+  if (!type.includes('text/event-stream')) return assemble((await res.json()) as WireChat, opts);
+  if (!res.body) return { data: '', toolCalls: [] };
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let content = '';
+  let model: string | undefined;
+  let usage: Assembled['usage'];
+  const toolAcc = new Map<number, { id?: string; name: string; arguments: string }>();
+
+  const handle = (line: string) => {
+    const raw = line.trim();
+    if (!raw.startsWith('data:')) return; // comments and keep-alives
+    const payload = raw.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    let chunk: WireChat;
+    try {
+      chunk = JSON.parse(payload) as WireChat;
+    } catch {
+      return; // a torn line never poisons the turn
+    }
+    if (chunk.model) model = chunk.model;
+    if (chunk.usage) usage = { inputTokens: chunk.usage.prompt_tokens ?? 0, outputTokens: chunk.usage.completion_tokens ?? 0 };
+    const delta = chunk.choices?.[0]?.delta;
+    const reasoning = delta?.reasoning_content || delta?.reasoning;
+    if (typeof reasoning === 'string' && reasoning) opts.onDelta?.({ reasoning });
+    if (typeof delta?.content === 'string' && delta.content) {
+      content += delta.content;
+      opts.onDelta?.({ content: delta.content });
+    }
+    for (const tc of delta?.tool_calls ?? []) {
+      const idx = typeof tc.index === 'number' ? tc.index : 0;
+      const acc = toolAcc.get(idx) ?? { name: '', arguments: '' };
+      if (typeof tc.id === 'string' && tc.id) acc.id = tc.id;
+      if (tc.function?.name) acc.name = tc.function.name;
+      if (tc.function?.arguments) acc.arguments += tc.function.arguments;
+      toolAcc.set(idx, acc);
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read(); // an abort rejects here; AbortError propagates to the loop
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl = buffer.indexOf('\n');
+      while (nl >= 0) {
+        handle(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 1);
+        nl = buffer.indexOf('\n');
+      }
+    }
+    if (buffer.trim()) handle(buffer);
+  } finally {
+    reader.releaseLock();
+  }
+
+  let data: unknown = content;
+  if (opts.jsonSchemaHint) {
+    try {
+      data = JSON.parse(content);
+    } catch {
+      // keep raw string; the caller's validator decides
+    }
+  }
+  const toolCalls = [...toolAcc.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, tc]) => ({ id: tc.id, name: tc.name, arguments: tc.arguments || '{}' }))
+    .filter((tc) => tc.name);
+  return { data, model, usage, toolCalls };
+}
+
+
 /** One model call through apps/api (or direct from the server). */
 export async function chat<T = { text: string }>(
   cfg: RouterConfig,
   decision: RouteDecision,
   messages: ChatMessage[],
-  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none'; reasoning?: 'enable' | 'disable' } = {},
+  opts: ChatOptions = {},
 ): Promise<ModelOutcome<T>> {
   const started = performance.now();
   const provider = cfg.provider ?? 'fireworks';
@@ -136,6 +294,9 @@ export async function chat<T = { text: string }>(
     // 80s per compose. Structured JSON tasks run with thinking disabled;
     // agentic reflection turns opt IN via opts.reasoning.
     ...(provider.startsWith('zai') ? { thinking: { type: opts.reasoning === 'enable' ? 'enabled' : 'disabled' } } : {}),
+    // Streaming: SSE through the proxy. Usage arrives in the final chunk when the
+    // upstream honours stream_options (OpenAI-compatible Fireworks path only).
+    ...(opts.stream ? { stream: true, ...(!provider.startsWith('zai') ? { stream_options: { include_usage: true } } : {}) } : {}),
   });
 
   let res = await fetch(endpoint, {
@@ -153,32 +314,16 @@ export async function chat<T = { text: string }>(
     const body = await res.text().catch(() => '');
     throw Object.assign(new Error(`model call ${res.status}: ${body.slice(0, 200)}`), { code: `E_MODEL_${res.status}`, recoverable: res.status === 429 || res.status >= 500 });
   }
-  const json = (await res.json()) as {
-    model?: string;
-    choices?: Array<{ message?: { content?: string; tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }> } }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
-  };
-  const content = json.choices?.[0]?.message?.content ?? '';
-  let data = content as unknown;
-  if (opts.jsonSchemaHint) {
-    try {
-      data = JSON.parse(content) as T;
-    } catch {
-      // keep raw string — the caller's validator decides
-    }
-  }
-  const toolCalls = (json.choices?.[0]?.message?.tool_calls ?? [])
-    .map((tc) => ({ id: typeof tc.id === 'string' && tc.id ? tc.id : undefined, name: tc.function?.name ?? '', arguments: tc.function?.arguments ?? '{}' }))
-    .filter((tc) => tc.name);
+  const parsed = opts.stream
+    ? await readStream(res, { jsonSchemaHint: !!opts.jsonSchemaHint, onDelta: opts.onDelta })
+    : assemble((await res.json()) as WireChat, { jsonSchemaHint: !!opts.jsonSchemaHint });
   return {
-    data: data as T,
-    servedModel: json.model ?? decision.model,
+    data: parsed.data as T,
+    servedModel: parsed.model ?? decision.model,
     servedProvider: provider,
     latencyMs: Math.round(performance.now() - started),
-    usage: json.usage
-      ? { inputTokens: json.usage.prompt_tokens ?? 0, outputTokens: json.usage.completion_tokens ?? 0 }
-      : undefined,
-    toolCalls: toolCalls.length ? toolCalls : undefined,
+    usage: parsed.usage,
+    toolCalls: parsed.toolCalls.length ? parsed.toolCalls : undefined,
   };
 }
 
@@ -187,7 +332,7 @@ export async function routed<T = { text: string }>(
   cfg: RouterConfig,
   req: ModelRequest,
   messages: ChatMessage[],
-  opts: { jsonSchemaHint?: boolean; temperature?: number; signal?: AbortSignal; purpose?: string; tools?: Array<Record<string, unknown>>; toolChoice?: 'auto' | 'none'; reasoning?: 'enable' | 'disable' } = {},
+  opts: ChatOptions = {},
 ): Promise<ModelOutcome<T> & { decision: RouteDecision }> {
   const decision = decide(req, cfg.modelOverride, cfg.provider);
   const outcome = await chat<T>(cfg, decision, messages, opts);

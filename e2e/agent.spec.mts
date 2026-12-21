@@ -343,3 +343,49 @@ test('AGENT-E2E-009: compose honesty — compose_workspace without a dataset rep
   expect(toolResults[0]).toContain('"ok":false'); // the model is told the truth too
   expect(toolResults[0]).toContain('no-dataset');
 });
+/**
+ * AGENT-E2E-010 — the panel is the Copilot at rest and the Agent at work.
+ * The loop asks the wire to STREAM (SSE); while the turn is in flight the
+ * heading reads Agent and the thinking panel is up; the reply then lands
+ * WHOLE (never token-by-token) and the reasoning is never painted as a reply.
+ * Keyless: the model endpoint is mocked with an SSE body, delivered late so
+ * the in-flight state is observable. The live token stream itself is pinned by
+ * AGENT-UNIT-032/037 and measured against the real model after deploy.
+ */
+test('AGENT-E2E-010: Copilot at rest, Agent at work — the turn streams on the wire, the thinking panel shows while busy, the reply lands whole', async ({ page }) => {
+  test.setTimeout(120_000);
+  let streamed = 0;
+  await page.route('**/chat/completions*', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('EagleForge copilot')) return modelOk(route);
+    const wire = JSON.parse(body) as { stream?: boolean };
+    if (wire.stream === true) streamed += 1;
+    await new Promise((r) => setTimeout(r, 1_500)); // a slow turn — the in-flight state must be visible meanwhile
+    const sse = [
+      'data: ' + JSON.stringify({ model: 'glm-mock', choices: [{ index: 0, delta: { reasoning_content: 'REASONING-MUST-STAY-PRIVATE: comparing the committed margin with the target' } }] }),
+      'data: ' + JSON.stringify({ model: 'glm-mock', choices: [{ index: 0, delta: { content: 'The margin is ' } }] }),
+      'data: ' + JSON.stringify({ model: 'glm-mock', choices: [{ index: 0, delta: { content: '25.97% against a 25% target — PASS.' } }] }),
+      'data: [DONE]',
+      '',
+    ].join('\n\n');
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: sse });
+  });
+  await buildPricing(page);
+  const heading = page.getByTestId('copilot-heading');
+  const thread = page.getByTestId('copilot-thread');
+  await expect(heading).toHaveText('Copilot'); // at rest
+  await ask(page, 'explain the margin check');
+  // at work — Agent in the heading, the thinking stream up, no reply yet
+  await expect(heading).toHaveText('Agent', { timeout: 15_000 });
+  await expect(page.getByTestId('agent-thinking')).toBeVisible();
+  await expect(page.getByTestId('agent-thinking')).toHaveAttribute('data-phase', 'thinking');
+  await expect(thread.getByText('PASS.', { exact: false })).toHaveCount(0); // nothing partial while streaming
+  // the reply lands whole — once — and the panel returns to rest
+  await expect(thread.getByText('The margin is 25.97% against a 25% target — PASS.')).toBeVisible({ timeout: 20_000 });
+  await expect(thread.getByText('25.97% against a 25% target — PASS.')).toHaveCount(1);
+  await expect(heading).toHaveText('Copilot');
+  await expect(page.getByTestId('agent-thinking')).toHaveCount(0);
+  // the model's reasoning is a stream, never a conversation turn
+  await expect(thread.getByText('REASONING-MUST-STAY-PRIVATE')).toHaveCount(0);
+  expect(streamed).toBe(1); // the copilot turn asked the wire for SSE
+});
