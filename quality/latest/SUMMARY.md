@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** b326b748d0e233037023f8a75b675d1e6b23f272
-- **Deployed commit:** b326b748d0e233037023f8a75b675d1e6b23f272
-- **Generated:** 2026-12-21T05:46:40.307Z
+- **Tested commit:** 3746400069f7de98ebb95f27b642af618f11a96f
+- **Deployed commit:** 3746400069f7de98ebb95f27b642af618f11a96f
+- **Generated:** 2026-12-21T06:47:33.389Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -22,9 +22,9 @@
 
 | Suite | Passed | Failed | Skipped/Blocked |
 |---|---|---|---|
-| unit | 216 | 0 | 0 |
+| unit | 219 | 0 | 0 |
 | integration | 0 | 0 | 0 |
-| browser | 88 | 0 | 6 |
+| browser | 90 | 0 | 6 |
 | smoke | 9 | 0 | 0 |
 | modelEvaluations | 0 | 6 | 0 |
 

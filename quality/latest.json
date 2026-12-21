@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1.0",
-  "testedCommit": "b326b748d0e233037023f8a75b675d1e6b23f272",
-  "deploymentCommit": "b326b748d0e233037023f8a75b675d1e6b23f272",
+  "testedCommit": "3746400069f7de98ebb95f27b642af618f11a96f",
+  "deploymentCommit": "3746400069f7de98ebb95f27b642af618f11a96f",
   "deploymentMatchesTested": true,
-  "generatedAt": "2026-12-21T05:46:40.307Z",
+  "generatedAt": "2026-12-21T06:47:33.389Z",
   "deploymentUrl": "https://srv1300765.hstgr.cloud/eagleforge/",
   "overallStatus": "pass",
   "qualifications": {
@@ -18,22 +18,22 @@
     ]
   },
   "commit": {
-    "tested": "b326b748d0e233037023f8a75b675d1e6b23f272",
-    "deployed": "b326b748d0e233037023f8a75b675d1e6b23f272",
+    "tested": "3746400069f7de98ebb95f27b642af618f11a96f",
+    "deployed": "3746400069f7de98ebb95f27b642af618f11a96f",
     "match": true,
     "url": null,
     "evidenceSource": "local (equivalent CI commands)",
-    "evidenceKey": "59ea155734e79d8a"
+    "evidenceKey": "240e551538fd166b"
   },
   "suites": {
     "unit": {
-      "passed": 216,
+      "passed": 219,
       "failed": 0,
       "skipped": 0,
       "evidence": {
-        "key": "59ea155734e79d8a",
-        "sha": "b326b748d0e233037023f8a75b675d1e6b23f272",
-        "stampedAt": "2026-12-21T05:39:44.751Z",
+        "key": "240e551538fd166b",
+        "sha": "3746400069f7de98ebb95f27b642af618f11a96f",
+        "stampedAt": "2026-12-21T06:39:57.106Z",
         "source": "local",
         "matchesTree": true
       }
@@ -44,13 +44,13 @@
       "skipped": 0
     },
     "browser": {
-      "passed": 88,
+      "passed": 90,
       "failed": 0,
       "skipped": 6,
       "evidence": {
-        "key": "59ea155734e79d8a",
-        "sha": "b326b748d0e233037023f8a75b675d1e6b23f272",
-        "stampedAt": "2026-12-21T05:42:35.781Z",
+        "key": "240e551538fd166b",
+        "sha": "3746400069f7de98ebb95f27b642af618f11a96f",
+        "stampedAt": "2026-12-21T06:42:27.114Z",
         "source": "local",
         "matchesTree": true
       }
