@@ -33,6 +33,7 @@ const switchTo = (page: Page, mode: 'liquid' | 'workstation' | 'focus') =>
 
 test('UI-01: layout mode switcher renders workstation over the same spec', async ({ page }) => {
   await buildPricing(page);
+  await switchTo(page, 'liquid'); // workstation is the DEFAULT — start the round-trip from an explicit liquid
   await page.setViewportSize({ width: 1100, height: 800 }); // below xl — liquid hides the copilot aside
   await expect(page.locator('aside')).not.toBeVisible();
   await switchTo(page, 'workstation');
@@ -48,6 +49,7 @@ test('UI-01: layout mode switcher renders workstation over the same spec', async
 
 test('UI-02: workspace state survives liquid → workstation → focus round-trip', async ({ page }) => {
   await buildPricing(page);
+  await switchTo(page, 'liquid'); // workstation is the DEFAULT — the round-trip starts from liquid
   await expect(page.locator('div[data-mode="liquid"]')).toBeVisible();
   const slider = page.locator('input[type=range]').first();
   await slider.fill('15');
