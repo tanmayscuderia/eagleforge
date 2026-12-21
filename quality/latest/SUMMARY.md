@@ -1,8 +1,8 @@
 # Quality Summary
 
-- **Tested commit:** 3746400069f7de98ebb95f27b642af618f11a96f
-- **Deployed commit:** 3746400069f7de98ebb95f27b642af618f11a96f
-- **Generated:** 2026-12-21T06:47:33.389Z
+- **Tested commit:** d032ca8e910dcdf09ee6aedaeb41b53b277ee7ab
+- **Deployed commit:** d032ca8e910dcdf09ee6aedaeb41b53b277ee7ab
+- **Generated:** 2026-12-21T08:01:05.127Z
 - **Evidence source:** local (equivalent CI commands)
 - **Overall (deterministic gates):** ✅ pass
 
@@ -11,10 +11,10 @@
 | Qualification | Status |
 |---|---|
 | Deterministic execution | verified |
-| Model-enabled execution | failed |
+| Model-enabled execution | partial |
 | Deployment identity | verified |
 | Evidence matches tested tree | yes |
-| Submission readiness | **ready** |
+| Submission readiness | **ready-with-limitations** |
 
 - ℹ Gates were executed locally with the exact CI commands; hosted GitHub Actions is quota-blocked (no hosted run is claimed).
 
@@ -24,9 +24,9 @@
 |---|---|---|---|
 | unit | 219 | 0 | 0 |
 | integration | 0 | 0 | 0 |
-| browser | 90 | 0 | 6 |
+| browser | 91 | 0 | 6 |
 | smoke | 9 | 0 | 0 |
-| modelEvaluations | 0 | 6 | 0 |
+| modelEvaluations | 1 | 5 | 0 |
 
 ## Known limitations
 

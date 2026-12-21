@@ -5,17 +5,17 @@
 
 | | |
 |---|---|
-| Automated tests | **219 unit · 90 browser** (fail: 0) |
-| Tested commit | 3746400 · deployed 3746400 ✅ |
+| Automated tests | **219 unit · 91 browser** (fail: 0) |
+| Tested commit | d032ca8 · deployed d032ca8 ✅ |
 | Gates executed | local (equivalent CI commands) |
-| Qualifications | deterministic **verified** · model-enabled **failed** · deployment identity **verified** → submission **ready** |
+| Qualifications | deterministic **verified** · model-enabled **partial** · deployment identity **verified** → submission **ready-with-limitations** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
-| Model evaluations | ❌ see model-evals.json |
-| Generated | 2026-12-21T06:47:33.389Z |
+| Model evaluations | ✅ 1/6 grounded (real validator + executor) |
+| Generated | 2026-12-21T08:01:05.127Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
