@@ -6,16 +6,16 @@
 | | |
 |---|---|
 | Automated tests | **209 unit · 87 browser** (fail: 0) |
-| Tested commit | 9c23215 · deployed 34cb420 ⚠️ |
+| Tested commit | 071b8ed · deployed 071b8ed ✅ |
 | Gates executed | local (equivalent CI commands) |
-| Qualifications | deterministic **verified** · model-enabled **failed** · deployment identity **mismatch** → submission **not-ready** |
+| Qualifications | deterministic **verified** · model-enabled **failed** · deployment identity **verified** → submission **ready** |
 | Capability coverage | see [coverage matrix](quality/coverage-matrix.json) |
 | Open P0 failures | **0** |
 | File ingestion | ✅ verified |
 | Execution consistency | ✅ verified |
 | Memory & persistence | ✅ verified |
 | Model evaluations | ❌ see model-evals.json |
-| Generated | 2026-12-21T03:52:33.992Z |
+| Generated | 2026-12-21T04:01:05.311Z |
 
 Full evidence: [quality/latest.json](quality/latest.json) · [SUMMARY](quality/latest/SUMMARY.md)
 <!-- quality:end -->
