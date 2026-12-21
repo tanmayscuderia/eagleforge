@@ -16,7 +16,7 @@ Plus: max-discount solver at 25% margin ≈ 13.13% · concurrent-runs race
 regression · unknown-capability refusal · **golden cross-format equivalence**
 (the Eagle Industries dataset in 9 tabular formats yields identical
 totals) · voice-intent fixtures (incl. Hinglish) · malformed-input refusals ·
-WAV trim math. **209 unit tests + 91 browser E2E (85 + 6 llm-tier; local preview or live) + nightly live audit against the deploy —
+WAV trim math. **209 unit tests + 93 browser E2E (87 + 6 llm-tier; local preview or live) + nightly live audit against the deploy —
 see the [Quality Ledger](QUALITY-LEDGER.md).**
 
 ## The question Eagle Lab answers

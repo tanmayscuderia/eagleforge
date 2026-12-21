@@ -48,7 +48,7 @@
 ## Submission state — 20 Dec 2026
 
 Live deployment = `origin` = `3b2e675` (deployed SHA verified against the
-tested tree). Ledger: 209 unit · 91 browser (85 passed + 6 llm-tier skipped) ·
+tested tree). Ledger: 209 unit · 93 browser (87 passed + 6 llm-tier skipped) ·
 9 live smoke checks — deterministic ✅ · deployment identity ✅ ·
 model-enabled execution ⛔ **blocked** (no server key; the harness and the BYOK
 eval path are ready — [EVALS.md](EVALS.md)). That blocked qualification is the

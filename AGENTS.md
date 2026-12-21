@@ -30,7 +30,7 @@ pnpm install
 pnpm -r typecheck                          # 0 errors expected
 pnpm --filter @eagle/web test              # 209 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
-pnpm test:e2e                              # 91 browser tests (85 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL=http://127.0.0.1:4173/eagleforge/ → local preview)
+pnpm test:e2e                              # 93 browser tests (87 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL=http://127.0.0.1:4173/eagleforge/ → local preview)
 pnpm eval:models                           # GROUNDED model eval (real router → validator → executor); BLOCKED honestly without provider access
 pnpm quality:stamp <raw…>                  # bind raw evidence to the tree key (ledger refuses stale attribution)
 pnpm quality:live-audit                     # standing audit vs the live deploy

@@ -90,7 +90,7 @@ export function DocumentSourceViewer({
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--hairline)] px-3 py-2">
         <span className="eagle-label">Source</span>
         <span className="max-w-[40ch] truncate text-xs text-ink" title={file.name}>{file.name}</span>
-        <span className="eagle-chip eagle-mono">{count ? `${count} ${unit}` : 'reading…'}</span>
+        <span className="eagle-chip eagle-mono">{count ? `${count} ${count === 1 ? unit.replace(/s$/, '') : unit}` : 'reading…'}</span>
         {count > 0 && <span className="text-[11px] text-muted">{note}</span>}
         {error && <span className="text-[11px] text-danger">page images unavailable — {error}. The extracted text below is complete.</span>}
         <span className="ml-auto" />

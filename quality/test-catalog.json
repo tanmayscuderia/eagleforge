@@ -702,6 +702,27 @@
         "followUpReachesCopilot": true,
         "recipeInBrief": true
       }
+    },
+    {
+      "id": "DOCVIEW-E2E-001",
+      "title": "DOCVIEW-E2E-001: a PDF drop lands in workstation by default — the real page on stage, the Analysis rail, a copilot that drags and stays",
+      "priority": "P1",
+      "expected": {
+        "workstationByDefault": true,
+        "sourcePagesRenderedLocally": true,
+        "analysisRail": true,
+        "copilotResizableAndPersisted": true
+      }
+    },
+    {
+      "id": "DOCMERGE-E2E-001",
+      "title": "DOCMERGE-E2E-001: two PDFs in one drop → the options bar → merge into ONE PDF → a single Document Studio carrying every page",
+      "priority": "P1",
+      "expected": {
+        "optionsBar": true,
+        "mergedPdfPages": 2,
+        "singleDocumentStudio": true
+      }
     }
   ],
   "smoke": [
