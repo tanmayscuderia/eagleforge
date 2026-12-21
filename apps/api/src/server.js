@@ -13,6 +13,17 @@ import { resolveUpstreamKey, scrub, isValidZaiKey, zaiBaseFor, zaiKnownModels } 
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787;
 const FIREWORKS_API_KEY = process.env.FIREWORKS_API_KEY ?? '';
+/**
+ * PUBLIC DEFAULT: the server-held key is never handed to a visitor. Every
+ * model / STT request must carry the visitor's own BYOK bearer. Set
+ * SERVER_KEY_FALLBACK=1 ONLY for local dev or a private deployment.
+ */
+const SERVER_KEY_FALLBACK = process.env.SERVER_KEY_FALLBACK === '1';
+const KEY_POLICY = { allowServerKey: SERVER_KEY_FALLBACK };
+const MODEL_ACCESS = !FIREWORKS_API_KEY ? 'not-configured' : SERVER_KEY_FALLBACK ? 'fallback' : 'byok-only';
+const NO_KEY_MSG = FIREWORKS_API_KEY && !SERVER_KEY_FALLBACK
+  ? 'No Fireworks key on this request — this deployment is BYOK-only: add your own key in the Model Access panel. It is used for your calls only.'
+  : 'No Fireworks key — add your own key in the Model Access panel (BYOK).';
 const EAGLE_GATEWAY_URL = process.env.EAGLE_GATEWAY_URL ?? '';
 const EAGLE_TOKEN = process.env.EAGLE_TOKEN ?? '';
 const FW_BASE = process.env.FIREWORKS_BASE ?? 'https://api.fireworks.ai/inference';
@@ -69,7 +80,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
   if (req.method === 'GET' && req.url === '/health') {
-    json(res, 200, { ok: true, modelAccess: FIREWORKS_API_KEY ? 'configured' : 'not-configured' });
+    json(res, 200, { ok: true, modelAccess: MODEL_ACCESS });
     return;
   }
 
@@ -96,9 +107,9 @@ const server = http.createServer(async (req, res) => {
 
   // ── Fireworks model catalog (BYOK or server key) ──
   if (req.method === 'GET' && req.url === '/fw/v1/models') {
-    const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization);
+    const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization, KEY_POLICY);
     if (!upstreamKey.key) {
-      json(res, 503, { error: { message: 'No Fireworks key — add one in the Model Access panel (BYOK).' } });
+      json(res, 503, { error: { message: NO_KEY_MSG } });
       return;
     }
     const up = await fetch(`${FW_BASE}/v1/models`, { headers: { authorization: `Bearer ${upstreamKey.key}` } });
@@ -202,9 +213,9 @@ const server = http.createServer(async (req, res) => {
       json(res, 429, { error: { message: 'Rate limit reached.' } });
       return;
     }
-    const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization);
+    const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization, KEY_POLICY);
     if (!upstreamKey.key) {
-      json(res, 503, { error: { message: 'No Fireworks key — speech-to-text unavailable (E_UNAVAILABLE).' } });
+      json(res, 503, { error: { message: 'No Fireworks key on this request — speech-to-text needs your own key (BYOK, Model Access); local whisper works without one (E_UNAVAILABLE).' } });
       return;
     }
     const chunks = [];
@@ -246,9 +257,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   // BYOK: a valid client bearer (fw_…) takes precedence — it bills the user's own quota.
-  const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization);
+  const upstreamKey = resolveUpstreamKey(FIREWORKS_API_KEY, req.headers.authorization, KEY_POLICY);
   if (!upstreamKey.key) {
-    json(res, 503, { error: { message: 'No Fireworks key — paste your own key (BYOK, header chip) or run in deterministic mode.' } });
+    json(res, 503, { error: { message: NO_KEY_MSG } });
     return;
   }
 
@@ -302,4 +313,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => console.log(`[eagleforge/api] :${PORT} (model: ${FIREWORKS_API_KEY ? 'configured' : 'deterministic'}, eagle-gateway: ${EAGLE_GATEWAY_URL ? 'configured' : 'off'}, allowlist enforced)`));
+server.listen(PORT, '0.0.0.0', () => console.log(`[eagleforge/api] :${PORT} (model: ${MODEL_ACCESS}, eagle-gateway: ${EAGLE_GATEWAY_URL ? 'configured' : 'off'}, allowlist enforced)`));

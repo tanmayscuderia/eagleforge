@@ -30,8 +30,9 @@ let probe;
  * `EVAL_FIREWORKS_KEY` / `FIREWORKS_API_KEY` in the environment, or
  * `FIREWORKS_API_KEY=` in a GITIGNORED apps/api/.env.local. The key is sent
  * ONLY as a bearer to the probe and to the harness — never printed, never
- * written to any record. Once the VPS container holds FIREWORKS_API_KEY the
- * server-held path answers and none of this is needed.
+ * written to any record. The server-held path answers ONLY on a dev/private
+ * deployment (SERVER_KEY_FALLBACK=1); the public deployment is BYOK-only, so
+ * the eval's own bearer is the normal way to run it.
  */
 const DOTENV = join(ROOT, 'apps', 'api', '.env.local');
 function byokKey() {
@@ -48,8 +49,8 @@ function byokKey() {
   }
 }
 const BYOK = byokKey();
-/** Zero-token probe. The SERVER-HELD path answers first — once the container carries
- *  FIREWORKS_API_KEY nothing local is needed; a BYOK bearer is the fallback only. */
+/** Zero-token probe. A dev/private deployment (SERVER_KEY_FALLBACK=1) answers without a
+ *  bearer; the public deployment answers 503 and the BYOK bearer is used. */
 async function probeModels(bearer) {
   try {
     const res = await fetch(`${API}/fw/v1/models`, { signal: AbortSignal.timeout(15_000), headers: bearer ? { authorization: `Bearer ${bearer}` } : undefined });
@@ -67,8 +68,8 @@ if (!access && BYOK) {
 
 if (!access) {
   const hint = BYOK
-    ? 'neither the deployment\'s server-held key nor the supplied BYOK key was accepted by the proxy (or the network is unreachable)'
-    : 'no server-side Fireworks key and no BYOK key supplied — set FIREWORKS_API_KEY on the VPS container, or put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun';
+    ? 'the supplied BYOK key was not accepted by the proxy (or the network is unreachable); the deployment\'s env key is never served to anonymous calls'
+    : 'public deployments are BYOK-only (the proxy never serves its env key to anonymous calls) and no BYOK key was supplied — put FIREWORKS_API_KEY=fw_… in the gitignored apps/api/.env.local (or export EVAL_FIREWORKS_KEY) and rerun';
   const reason = `BLOCKED: deployment proxy not serving models (${probe}) — ${hint}. Recorded as blocked, never as passed.`;
   const now = new Date().toISOString();
   const records = Object.keys(TITLES).map((id) => ({ testId: 'MODEL-EVAL-' + id, category: 'model-eval', title: TITLES[id], priority: 'P1', status: 'blocked', commitSha: tested, environment: 'live-deployment', model: MODEL, latencyMs: 0, usage: null, servedModel: null, errors: [reason], startedAt: now, completedAt: now }));

@@ -107,10 +107,11 @@ async function probeModel(apiBase: string, key: string): Promise<'available' | '
 }
 
 /**
- * Server-held key probe — the deployment's hardened proxy serves models AND
- * STT with its own key when no BYOK bearer arrives (BYOK-first, server
- * fallback — apps/api resolveUpstreamKey). GET /fw/v1/models costs zero
- * tokens and answers honestly whether THIS deployment can serve.
+ * Server-key probe — answers honestly whether THIS deployment serves models
+ * AND STT without a BYOK bearer. Public deployments are BYOK-only (the proxy
+ * never hands its env key to a visitor — apps/api resolveUpstreamKey with
+ * SERVER_KEY_FALLBACK unset answers 503 here); only a dev/private deployment
+ * that opted into the fallback answers 200. GET /fw/v1/models costs zero tokens.
  */
 async function probeServer(apiBase: string): Promise<'available' | 'unavailable'> {
   try {
