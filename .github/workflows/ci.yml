@@ -1,13 +1,8 @@
 name: CI
+# GitHub Actions quota is exhausted (owner decision 2026-12-21) — manual trigger only.
+# All gates (typecheck, unit, build, E2E, quality ledger) run LOCALLY on eagle-dev.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'quality/**'
-      - 'README.md'
-      - 'docs/**'
-  pull_request:
 jobs:
   ci:
     runs-on: ubuntu-latest
