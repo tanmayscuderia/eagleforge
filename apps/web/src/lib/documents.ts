@@ -157,3 +157,56 @@ export async function renderPdfPagesToCanvas(
   await doc.destroy();
   return out;
 }
+
+/**
+ * Page-by-page painter for the source viewer: ONE parsed PDF, pages
+ * rasterized lazily on request (the viewer never paints a page nobody
+ * scrolls to). Same worker setup as extraction; side length is capped.
+ */
+export async function openPdfPainter(file: Blob, maxSide = 1400): Promise<{
+  pageCount: number;
+  paint: (page: number) => Promise<HTMLCanvasElement>;
+  close: () => void;
+}> {
+  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  return {
+    pageCount: doc.numPages,
+    paint: async (page: number) => {
+      const p = await doc.getPage(page);
+      const base = p.getViewport({ scale: 1 });
+      const scale = Math.min(2.5, Math.max(0.5, maxSide / Math.max(base.width, base.height)));
+      const viewport = p.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw Object.assign(new Error('canvas 2d unavailable'), { code: 'E_OCR' });
+      await p.render({ canvas, viewport }).promise;
+      return canvas;
+    },
+    close: () => { void doc.destroy(); },
+  };
+}
+
+/**
+ * Merge PDFs at the byte level with pdf-lib (lazy import — the library is
+ * only fetched when the user asks for a merge). Page order follows the
+ * drop order; pages are COPIED, never re-rendered, so layout is preserved
+ * exactly. Everything stays in the browser.
+ */
+export async function mergePdfs(files: File[]): Promise<{ file: File; numPages: number }> {
+  if (files.length < 2) throw new Error('merge needs at least two PDFs');
+  const { PDFDocument } = await import('pdf-lib');
+  const out = await PDFDocument.create();
+  for (const f of files) {
+    const src = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+    for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page);
+  }
+  const bytes = await out.save();
+  const base = (files[0].name || 'document').replace(/\.pdf$/i, '');
+  const name = `${base} +${files.length - 1} merged.pdf`;
+  return { file: new File([new Uint8Array(bytes)], name, { type: 'application/pdf' }), numPages: out.getPageCount() };
+}

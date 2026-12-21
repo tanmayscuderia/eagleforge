@@ -28,7 +28,7 @@ are dead config there). Every scripted dep in this repo has an explicit
 ```bash
 pnpm install
 pnpm -r typecheck                          # 0 errors expected
-pnpm --filter @eagle/web test              # 206 tests expected (unit incl. golden cross-format)
+pnpm --filter @eagle/web test              # 209 tests expected (unit incl. golden cross-format)
 pnpm --filter @eagle/web build             # production bundle + vendor OCR assets
 pnpm test:e2e                              # 91 browser tests (85 pass + 6 llm-tier skip; E2E_LOCAL=1 + E2E_BASE_URL=http://127.0.0.1:4173/eagleforge/ → local preview)
 pnpm eval:models                           # GROUNDED model eval (real router → validator → executor); BLOCKED honestly without provider access
@@ -56,7 +56,7 @@ LIVE deployment and commits the ledger with `[skip ci]`.
   staging, mutex-serialized SQL alias (see lib/duckdb.ts)
 - `packages/context-fabric` — world state + bounded context compiler
 - `packages/intelligence-router` — lanes + Fireworks client (open-weight only)
-- `apps/web` — Premium Workspace Studio UI (30-component renderer incl. the `kittool` embed card + the hairline Card shell; Carbon & Copper / Studio Ivory + 4 selectable pack palettes; the copilot is a chat with diagnostics behind a trace toggle),
+- `apps/web` — Premium Workspace Studio UI (30-component renderer incl. the `kittool` embed card + the hairline Card shell; Carbon & Copper / Studio Ivory + 4 selectable pack palettes; the copilot is a chat with diagnostics behind a trace toggle; workstation is the DEFAULT layout, with drag-resizable copilot / Analysis panes, the document Source viewer and a local PDF merge),
   kernel (`state/store.ts`), DuckDB layer (`lib/duckdb.ts`), universal
   ingestion (`lib/detect.ts` → `lib/tabular.ts` / `lib/docformats.ts` /
   `lib/archives.ts`), local OCR (`lib/ocr.ts`), voice intents

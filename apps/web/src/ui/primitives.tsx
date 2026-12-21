@@ -4,17 +4,122 @@
  * and sits on the cascade contract: @layer components < utilities.
  * See DESIGN.md for the rules; docs/UI-CONTRACT.md for frozen hooks.
  */
+import { useRef, useState } from 'react';
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
   HTMLAttributes,
   InputHTMLAttributes,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
   ReactNode,
   TableHTMLAttributes,
 } from 'react';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
+}
+
+/* ── SplitHandle — the edge between two panes ───────────────────────── */
+
+export type SplitHandleProps = Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onKeyDown'> & {
+  /** `vertical` separates left|right panes (drag horizontally); `horizontal` separates top|bottom. */
+  orientation: 'vertical' | 'horizontal';
+  /** Current pane size in px — the aria value and the keyboard base. */
+  value: number;
+  min: number;
+  max: number;
+  /** Keyboard step in px. */
+  step?: number;
+  /** Dragging toward the positive axis SHRINKS the pane (one anchored right or at the bottom). */
+  invert?: boolean;
+  /** Live size read at drag start — for a pane that is auto-sized until first dragged. */
+  readValue?: () => number;
+  /** Fires on every pointer move and key press (already clamped). */
+  onChange: (next: number) => void;
+  /** Fires once at the end of a drag or a key press — persist here. */
+  onCommit?: (final: number) => void;
+  label: string;
+};
+
+/**
+ * SplitHandle — drag a pane edge (PR-RESIZE). The owner positions it
+ * absolutely on the edge (`inset-y-0 -left-1`, `inset-x-0 -top-1`) and
+ * stores the size, so the layout stays where the user left it. A hairline
+ * at rest, copper while hovered or dragging — the only weight a splitter
+ * needs. Pointer capture keeps the drag alive outside the handle; the
+ * keyboard (arrows, Home/End) moves the same value.
+ */
+export function SplitHandle({ orientation, value, min, max, step = 16, invert = false, readValue, onChange, onCommit, label, className, ...rest }: SplitHandleProps) {
+  const drag = useRef<{ x: number; y: number; from: number } | null>(null);
+  const last = useRef<number | null>(null);
+  const [active, setActive] = useState(false);
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
+  const sign = invert ? -1 : 1;
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture is best-effort */ }
+    drag.current = { x: e.clientX, y: e.clientY, from: readValue ? readValue() : value };
+    last.current = null;
+    setActive(true);
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    const delta = orientation === 'vertical' ? e.clientX - drag.current.x : e.clientY - drag.current.y;
+    const next = clamp(drag.current.from + delta * sign);
+    last.current = next;
+    onChange(next);
+  };
+  const end = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    drag.current = null;
+    setActive(false);
+    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    if (last.current !== null) onCommit?.(last.current);
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = clamp(value + step);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = clamp(value - step);
+    else if (e.key === 'Home') next = min;
+    else if (e.key === 'End') next = max;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(next);
+    onCommit?.(next);
+  };
+  return (
+    <div
+      {...rest}
+      role="separator"
+      aria-orientation={orientation}
+      aria-label={label}
+      aria-valuenow={Math.round(value)}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      tabIndex={0}
+      data-dragging={active ? 'true' : 'false'}
+      className={cx(
+        'group absolute z-20 touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+        orientation === 'vertical' ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize',
+        className,
+      )}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onKeyDown={onKeyDown}
+    >
+      <span
+        aria-hidden="true"
+        className={cx(
+          'absolute transition-colors duration-150',
+          orientation === 'vertical' ? 'inset-y-0 left-1/2 w-px -translate-x-1/2' : 'inset-x-0 top-1/2 h-px -translate-y-1/2',
+          active ? 'bg-[var(--accent)]' : 'bg-[var(--hairline)] group-hover:bg-[var(--accent)]',
+        )}
+      />
+    </div>
+  );
 }
 
 /* ── Card — the bento tile. Tint + shadow, never borders ─────────── */

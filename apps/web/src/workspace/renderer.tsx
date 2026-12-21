@@ -8,6 +8,7 @@
 import React from 'react';
 import type { ActionType, ExecutionResult, WorkspaceComponent, WorkspaceSelection, WorkspaceSpec } from '@eagle/contracts';
 import { IconCheck, IconWarn, IconExport } from '../ui/icons';
+import { SplitHandle } from '../ui/primitives';
 import { runKitTool, resolveKitEmbed, kitPageUrl } from '../lib/jellykit/kitEmbed';
 import { PSP_URL } from '../lib/psp';
 
@@ -1290,8 +1291,22 @@ export const placementOf = (type: string): PlacementRule => COMPONENT_PLACEMENT[
 /** Stage surfaces never dock into the narrow side columns. */
 export const isStageType = (type: string): boolean => placementOf(type).cls === 'stage';
 
-export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext; mode?: 'liquid' | 'workstation' | 'focus' }> = ({ spec, ctx, mode = 'liquid' }) => {
+export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderContext; mode?: 'liquid' | 'workstation' | 'focus' }> = ({ spec, ctx, mode = 'workstation' }) => {
   const [focusId, setFocusId] = React.useState<string | null>(null);
+  /**
+   * ANALYSIS RAIL height (PR-RESIZE): the workstation's bottom region is a
+   * named, resizable pane. `null` = content height until the user drags the
+   * rule above it; a dragged height is persisted so it stays where they
+   * left it ("auto height" returns to content height).
+   */
+  const [analysisH, setAnalysisH] = React.useState<number | null>(() => {
+    try { const n = Number(localStorage.getItem('eagleforge.analysisH')); return Number.isFinite(n) && n >= 160 ? n : null; } catch { return null; }
+  });
+  const analysisGridRef = React.useRef<HTMLDivElement>(null);
+  const commitAnalysisH = (h: number | null) => {
+    setAnalysisH(h);
+    try { if (h === null) localStorage.removeItem('eagleforge.analysisH'); else localStorage.setItem('eagleforge.analysisH', String(h)); } catch { /* preference only */ }
+  };
   /**
    * CONTAINER-QUERY spans (audit Phase 5): a card takes its fractional width
    * only when the CANVAS itself is wide enough. Narrow canvas — copilot docked
@@ -1377,8 +1392,25 @@ export const WorkspaceRenderer: React.FC<{ spec: WorkspaceSpec; ctx: RenderConte
           {right.length > 0 && <div data-region="right" className="w-72 shrink-0 space-y-3">{right.map((c) => renderComp(c))}</div>}
         </div>
         {bottom.length > 0 && (
-          <div data-region="bottom" className="eagle-grid mt-3 grid grid-flow-row-dense grid-cols-12 @container">
-            {bottom.map((comp) => renderComp(comp, 'col-span-12'))}
+          <div data-region="bottom" data-testid="analysis-rail" className="relative mt-3">
+            {/* the rule between the stage and the analysis — drag it (or focus it and use the arrows); the height persists */}
+            <SplitHandle
+              orientation="horizontal" invert value={analysisH ?? 320} min={160}
+              max={Math.max(240, (typeof window === 'undefined' ? 900 : window.innerHeight) - 200)} step={24}
+              readValue={() => analysisGridRef.current?.getBoundingClientRect().height ?? 320}
+              onChange={(h) => setAnalysisH(h)} onCommit={commitAnalysisH} label="Resize the analysis pane"
+              className="inset-x-0 -top-[10px]"
+            />
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+              <span className="eagle-label">Analysis</span>
+              <span className={`eagle-chip ${ctx.badge.tone === 'ok' ? 'bg-ok/10 text-ok' : 'bg-[var(--chip)] text-muted'}`}>{ctx.badge.tone === 'ok' ? '✓ done' : ctx.badge.label.toLowerCase()}</span>
+              {analysisH !== null && (
+                <button className="eagle-chip bg-[var(--chip)] text-[10px] text-muted hover:text-ink" onClick={() => commitAnalysisH(null)} title="Back to content height">auto height</button>
+              )}
+            </div>
+            <div ref={analysisGridRef} className="eagle-grid grid grid-flow-row-dense grid-cols-12 @container" style={analysisH !== null ? { height: analysisH, overflowY: 'auto', overscrollBehavior: 'contain' } : undefined}>
+              {bottom.map((comp) => renderComp(comp, 'col-span-12'))}
+            </div>
           </div>
         )}
       </div>
