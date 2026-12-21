@@ -1,5 +1,5 @@
 {
-  "commitSha": "7d7c1f6987f3fabf12e5e0923ba7cb552290e321",
+  "commitSha": "80342208199c8ef551b0c37f2950b4248c2a6805",
   "note": "SQL policy executed through the real DuckDB engine via INGEST/ISOLATION browser tests; parser-level policy unit tests included in the unit suite.",
   "sqlPolicy": "enforced"
 }
